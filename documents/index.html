@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dendrite · Library</title>
+<link rel="stylesheet" href="books/assets/book.css">
+<script>try{if(localStorage.getItem('dendrite-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
+</head>
+<body data-page="library">
+<a href="#shelf" class="skip">Skip to the books</a>
+<main id="top">
+<article>
+<div class="coverBook">
+<div class="eyebrow">DENDRITE &nbsp; / &nbsp; LIBRARY</div>
+<h1>Learn it,<br><i>then build it</i></h1>
+<p>The specification says what Dendrite must do. These books teach the ideas you need to build it, one runnable Go program at a time.</p>
+<div class="heroLinks"><a href="#shelf">Choose a book ↓</a><a href="dendrite.html">Read the specification</a></div>
+<svg viewBox="0 0 340 260" aria-hidden="true">
+<defs><pattern id="library-grid" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#a7d4f5" opacity=".2"/></pattern></defs>
+<rect width="340" height="260" fill="url(#library-grid)"/>
+<g stroke-width="2">
+<rect x="40" y="64" width="38" height="150" rx="5" fill="#174053" stroke="#94e5cb"/>
+<rect x="86" y="84" width="38" height="130" rx="5" fill="#14283f" stroke="#acd8f7" stroke-dasharray="5 5"/>
+<rect x="132" y="50" width="38" height="164" rx="5" fill="#583d32" stroke="#ffb476"/>
+<rect x="178" y="74" width="38" height="140" rx="5" fill="#14283f" stroke="#acd8f7" stroke-dasharray="5 5"/>
+<rect x="224" y="94" width="38" height="120" rx="5" fill="#14283f" stroke="#acd8f7" stroke-dasharray="5 5"/>
+<path d="M28 214H300" stroke="#8abada"/>
+</g>
+<g fill="#ffb476"><circle cx="59" cy="88" r="5"/><circle cx="151" cy="74" r="5"/></g>
+</svg>
+</div>
+
+<section class="chapter" id="library" data-title="Library">
+<small>Library &nbsp; / &nbsp; Five books</small>
+<p>Each book takes one part of Dendrite and teaches what is underneath it, assuming you can program but have not studied operating systems, networks or concurrency. Every idea comes with a Go program you can run, a figure you can play with and an exercise that checks your work.</p>
+
+<h2 id="shelf">The shelf</h2>
+<div class="shelf">
+<a class="volume" href="simulation-engine.html"><em>1</em><b>One request, ten packets</b><span>Discrete-event simulation. Follow one lookup from a client to a database and back, then build the clock, the event queue and the station that the other books rely on. Chapters 12 and 13 cover caches, expiry and counting results honestly.</span><i>13 chapters</i></a>
+<div class="volume planned"><em>2</em><b>Request, reply and the code in between</b><span>Messages, correlation and timeouts. Which reply belongs to which request, what silence means, how a trace records cause and effect, and how handler code becomes a state machine.</span><i>Planned</i></div>
+<a class="volume" href="books/one-goroutine/index.html"><em>3</em><b>One goroutine owns the world</b><span>Concurrency in Go. Goroutines, data races, channels, owners, cancellation, Ctrl-C, slow readers and pacing, ending with the controller that runs a simulation.</span><i>9 lessons</i></a>
+<div class="volume planned"><em>4</em><b>Running someone else's code</b><span>Processes, limits and sandboxes. Compile Go to WebAssembly, run it inside your program, stop it when it misbehaves, and prove that the walls hold.</span><i>Planned</i></div>
+<div class="volume planned"><em>5</em><b>What survives a crash</b><span>Durability and recovery. When a write is really saved, leases and generations, retries and idempotency, and crash testing at every boundary.</span><i>Planned</i></div>
+</div>
+
+<h2 id="order">What to read before each milestone</h2>
+<p>The <a href="dendrite.html#roadmap">roadmap</a> builds Dendrite in milestones, starting with the simulation backend. Read the books in the order the milestones need them. The quoted work comes from the roadmap.</p>
+<div class="scroll table" tabindex="0"><table>
+<thead><tr><th>Milestone</th><th>What it builds</th><th>Read first</th></tr></thead>
+<tbody>
+<tr><td>M1 Native path</td><td>“Project loader, registry, clock, FIFO, links, echo and CLI.”</td><td><a href="simulation-engine.html">Book 1</a>, chapters 1–11. <a href="books/one-goroutine/index.html">Book 3</a>, lessons 01–06. Book 2, lessons 1–3, when written.</td></tr>
+<tr><td>M2 Isolation trial</td><td>“Isolated build, repeated WASI invocation, cancellation and restart.”</td><td><a href="books/one-goroutine/05-cancellation/index.html">Book 3</a>, lessons 05–09. Book 4, when written.</td></tr>
+<tr><td>M3 Application path</td><td>“SDK, storage, client, balancer, cache and database.”</td><td><a href="simulation-engine.html">Book 1</a>, chapter 12. Books 2 and 5, when written.</td></tr>
+<tr><td>M4 Failure laboratory</td><td>“Scheduling, queue leases, capacity, assertions and CLI reports.”</td><td><a href="simulation-engine.html">Book 1</a>, chapter 13. <a href="books/one-goroutine/06-ctrl-c/index.html">Book 3</a>, lesson 06. Book 5, when written.</td></tr>
+</tbody></table></div>
+<p>The workspace in the browser comes after these milestones, so none of the books covers front-end code.</p>
+
+<h2 id="how">How the books work</h2>
+<ul>
+<li><strong>Questions first.</strong> Every chapter or lesson opens with a question and answers it with a story set in Dendrite.</li>
+<li><strong>Real code.</strong> Listings are taken from the programs by name, and the outputs on the page were captured by running them.</li>
+<li><strong>Figures you can drive.</strong> Plates step through code a line at a time. Labs let you change the settings. Charts show measurements and offer a table view.</li>
+<li><strong>Exercises that check themselves.</strong> Each exercise folder holds the program with a function or two left for you, and tests that name the likely mistake.</li>
+</ul>
+<p>All the programs live in one Go module, <code>documents/go.mod</code>, and need Go 1.26 or newer. Serve this folder with <code>python3 -m http.server -d documents 8000</code>, or open the pages straight from disk.</p>
+</section>
+</article>
+</main>
+<script src="books/assets/book.js"></script>
+</body>
+</html>
