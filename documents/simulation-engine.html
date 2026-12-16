@@ -121,7 +121,7 @@ nav .shortcuts a{color:#b0c9df;font-size:13px}
 <a href="#first" class="skip">Skip to first chapter</a>
 <aside>
 <a class="brand" href="#top"><svg viewBox="0 0 38 38" width="34" height="34" fill="currentColor"><path d="M6 19H18L30 7M18 19L30 31" stroke="currentColor" stroke-width="3" fill="none"/><circle cx="6" cy="19" r="5"/><circle cx="30" cy="7" r="5"/><circle cx="30" cy="31" r="5"/></svg>Dendrite</a>
-<nav aria-label="Chapters"><div class="cat">The guided story</div><a href="#first"><em>01</em>A single lookup</a><a href="#future"><em>02</em>A clock you control</a><a href="#values"><em>03</em>Packets in memory</a><a href="#ordering"><em>04</em>Go’s heap interface</a><a href="#database-read"><em>05</em>The database read</a><a href="#return"><em>06</em>Following the reply</a><a href="#program"><em>07</em>Run the program</a><div class="cat">Interactive exercises</div><a href="#practice-time"><em>08</em>Events and links</a><a href="#practice-waits"><em>09</em>Waiting and failure</a><a href="#practice-load"><em>10</em>Load experiments</a><div class="shortcuts"><a href="dendrite.html">Project specification ↗</a><a href="#book-journey">Play the journey</a><a href="#lab-cpu">Explore contention</a><a href="#lab-scale">Compare 5,000 requests</a></div></nav>
+<nav aria-label="Chapters"><div class="cat">The guided story</div><a href="#first"><em>01</em>A single lookup</a><a href="#future"><em>02</em>A clock you control</a><a href="#values"><em>03</em>Packets in memory</a><a href="#ordering"><em>04</em>Go’s heap interface</a><a href="#database-read"><em>05</em>The database read</a><a href="#return"><em>06</em>Following the reply</a><a href="#program"><em>07</em>Run the program</a><div class="cat">Interactive exercises</div><a href="#practice-time"><em>08</em>Events and links</a><a href="#practice-waits"><em>09</em>Waiting and failure</a><a href="#practice-load"><em>10</em>Load experiments</a><div class="cat">Build your own</div><a href="#next-steps"><em>11</em>From toy to simulator</a><div class="shortcuts"><a href="dendrite.html">Project specification ↗</a><a href="#book-journey">Play the journey</a><a href="#lab-cpu">Explore contention</a><a href="#lab-scale">Compare 5,000 requests</a></div></nav>
 </aside>
 <main id="top">
 <header><div class="bar">
@@ -160,7 +160,7 @@ nav .shortcuts a{color:#b0c9df;font-size:13px}
 <ul>
 <li><strong>A packet</strong> crosses one link in one direction. M5 carries the database read. M6 carries its answer. Here “packet” means a whole application message. We leave IP headers and fragmentation out of the model.</li>
 <li><strong>A call</strong> joins a question to its eventual answer. Both M5 and M6 belong to call R4. You can now tell which question a late answer belongs to.</li>
-<li><strong>A trace</strong> joins all the calls caused by the original tap. This program runs just one root lookup, so every line belongs to that trace. Dendrite will give each trace its own ID when there are thousands of them.</li>
+<li><strong>A trace</strong> joins all the calls caused by the original tap. This program runs just one root lookup, so every line belongs to that trace. Dendrite will give each trace its own ID when there are thousands of them. Tracing tools such as OpenTelemetry use the same idea: a call here is roughly a span, and a trace is a tree of spans.</li>
 </ul>
 <p>Think of following a single function call in a debugger. You step into another function and eventually step back out. Across a network there is no shared call stack. We will build just enough of one to get Alice back to the phone.</p>
 <h2>Read the drawing as a program</h2>
@@ -169,9 +169,26 @@ nav .shortcuts a{color:#b0c9df;font-size:13px}
 <blockquote>
 <p>Keep that five-millisecond gap in mind. It is the central idea in this book. Once you understand the jump from 9 to 14, the same idea will explain how thousands of requests can all be waiting at once.</p>
 </blockquote>
+<h2>What kind of simulator is this?</h2>
+<p>There are three common ways to make a program imitate time. A <strong>real-time</strong> simulation sleeps. A 5 ms read takes 5 ms of your life, and no two runs line up exactly. A <strong>fixed-step</strong> simulation moves a counter forward by a small tick, say 1 ms, and asks every component on every tick whether anything happened. It is easy to write, but it does work at every tick where nothing changes, and anything shorter than a tick is rounded to a whole one. With 1 ms ticks, the one-hour read in the next chapter's checkpoint would take 3.6 million ticks. A <strong>discrete-event simulation</strong> keeps a list of the moments at which something will change and jumps straight from one to the next. The same one-hour read takes one step. This book builds the third kind.</p>
+<p>Every discrete-event simulator has the same three parts. The <strong>state</strong> is everything the simulated services know. Here it is a <code>World</code> value with its maps. The <strong>future event list</strong> holds the changes that are already scheduled, each stamped with a time. Here it is a heap called <code>future</code>. The <strong>clock</strong> is a single number, <code>now</code>, that moves only when the loop takes the next event. The time it measures is <strong>virtual time</strong>. It has nothing to do with the clock on your laptop.</p>
 <h2>How to read this book</h2>
-<p>The first seven chapters build a working example in small pieces. Every numbered listing comes from the <a href="#program">complete Go program</a>. The diagrams have playback controls so you can stop and predict the next change. Afterwards, <a href="#practice-time">eleven exercises</a> let you change the rules and see the consequences. The separate <a href="dendrite.html">project specification</a> describes the proposed Dendrite engine.</p>
-<p>We start with an empty cache, a 1 ms delay on each link and a 1 ms processing cost at each stop except the 5 ms database read. Our first client waits for the cache fill before getting the result. Later we will add the extra work of publishing an audit job. That distinction explains the two different cold-read times you will see in the book.</p><div class="turn"><a href="#top">← Cover</a><a href="#future">Next · A clock you control →</a></div></section><section class="chapter" id="future" data-title="A clock you control"><small>Chapter 02 &nbsp; / &nbsp; A clock you control</small><h1>Five milliseconds in one assignment</h1><p>Suppose you already know how to write an HTTP handler. A natural first attempt at simulating a database is to have a Go function sleep for five milliseconds and then look in a map. Now try pausing that world halfway through the sleep. Should the read finish while you are inspecting it?</p>
+<p>The first seven chapters build a working example in small pieces. Every numbered listing comes from the <a href="#program">complete Go program</a>. The diagrams have playback controls so you can stop and predict the next change. Afterwards, <a href="#practice-time">eleven exercises</a> let you change the rules and see the consequences. A final chapter, <a href="#next-steps">From toy to simulator</a>, adds what a real experiment needs: random inputs you can replay, a queue with a limited number of cores and ways to check the numbers. The separate <a href="dendrite.html">project specification</a> describes the proposed Dendrite engine.</p>
+<p>We start with an empty cache, a 1 ms delay on each link and a 1 ms processing cost at each stop except the 5 ms database read. Our first client waits for the cache fill before getting the result. Later we will add the extra work of publishing an audit job. That distinction explains the two different cold-read times you will see in the book.</p>
+<p>Every model leaves things out on purpose, and knowing what it leaves out tells you which questions it can answer. Here is what the first program assumes.</p>
+<div class="scroll table" tabindex="0"><table style="overflow-wrap: normal;">
+<thead>
+<tr><th>Aspect</th><th>What the first program assumes</th><th>Where the book relaxes it</th></tr>
+</thead>
+<tbody>
+<tr><td>Network</td><td>Every link delivers a whole message in exactly 1 ms. Nothing is lost, slowed by its size or reordered.</td><td><a href="#lab-link">Link transmission</a> in Chapter 8</td></tr>
+<tr><td>Processing</td><td>Every service starts work the moment a packet arrives. There is no queue and no limit on cores.</td><td><a href="#lab-cpu">CPU lanes</a> in Chapter 9 and the queue in Chapter 11</td></tr>
+<tr><td>Traffic</td><td>One client sends one lookup. The balancer has one server to choose from.</td><td><a href="#practice-load">Load experiments</a> in Chapter 10</td></tr>
+<tr><td>Failures</td><td>Nothing crashes, times out or retries.</td><td><a href="#practice-waits">Waiting and failure</a> in Chapter 9</td></tr>
+<tr><td>Data</td><td>One key. A read sees the record as it is when the read finishes.</td><td>The checkpoint at the end of <a href="#database-read">Chapter 5</a></td></tr>
+<tr><td>Randomness</td><td>None. Every run prints exactly the same lines.</td><td><a href="#next-steps">From toy to simulator</a> in Chapter 11</td></tr>
+</tbody>
+</table></div><div class="turn"><a href="#top">← Cover</a><a href="#future">Next · A clock you control →</a></div></section><section class="chapter" id="future" data-title="A clock you control"><small>Chapter 02 &nbsp; / &nbsp; A clock you control</small><h1>Five milliseconds in one assignment</h1><p>Suppose you already know how to write an HTTP handler. A natural first attempt at simulating a database is to have a Go function sleep for five milliseconds and then look in a map. Now try pausing that world halfway through the sleep. Should the read finish while you are inspecting it?</p>
 <p>A simulator can represent waiting with a value. At virtual time 9 ms, write down “finish this database operation at 14 ms.” Keep the record of work and return to the loop. If the earliest thing left to do is at 14, we can move the clock there immediately.</p>
 <div class="story lab" id="book-jump" data-story="jump"></div>
 <h2>The loop that makes time pass</h2>
@@ -197,17 +214,34 @@ nav .shortcuts a{color:#b0c9df;font-size:13px}
 }</code></pre></div>
 <p>A <strong>goroutine</strong> is an independently scheduled execution of a Go function. The example needs just the one that runs <code>main</code>. Start with the line <code>w.now = e.At</code>. This assignment is the only place the running example advances its clock. No timer ticks in the background. The time at which you start the program, your CPU's clock speed and how long you spend looking at the animation have no part in that value.</p>
 <p>Now read the two branches. On arrival, the receiver chooses a cost and puts a completion into the future. On completion, the receiver calls <code>handle</code>, which can read state and send another packet. That send creates a new arrival. Eventually the client accepts an answer without scheduling more work. The list becomes empty and the loop ends.</p>
+<p>Why split one hop into two events? Arrival is the moment the receiver <em>could</em> start. Completion is the moment its work takes effect. Here every receiver starts at once, so the split can look like ceremony. It is the hook for everything about load. When the receiver is busy, arrival is where a packet joins a queue, and completion is where the receiver frees a core and takes the next packet. Chapter 11 builds exactly that.</p>
 <p>If an unrelated server finishes at 11 ms, the scheduler visits 11 before 14. The read still takes five virtual milliseconds. The two operations overlapped even though a single goroutine made both changes. <strong>Concurrency in the model comes from overlapping intervals.</strong> Host goroutines are a separate implementation choice.</p>
 <h2>How Go represents a duration</h2>
 <div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; lookup.go · lines 15–15<button class="copy">Copy</button></div><pre><code><span class="kw">const</span> ms = time.<span class="ty">Millisecond</span></code></pre></div>
 <p>A <code>time.Duration</code> is a signed integer number of nanoseconds with methods such as <code>String</code>. The expression <code>5 * ms</code> is a duration of five milliseconds. The expression <code>time.Duration(5)</code> is five <strong>nanoseconds</strong>. A conversion changes the type of the number. It does not guess its units.</p>
 <p>When <code>n</code> is an <code>int</code> variable, write <code>time.Duration(n) * time.Millisecond</code>. With a literal, <code>5 * time.Millisecond</code> works because the untyped constant 5 can take the other operand's type. This small Go rule matters when a cost moves from a literal in a demo to an integer in a configuration file.</p>
+<p>Why an integer at all? A <code>float64</code> number of seconds looks simpler, but floating point cannot represent most decimal fractions exactly. Add two <code>float64</code> variables holding 0.1 and 0.2 and Go prints 0.30000000000000004. Two events that should happen at the same instant can land a hair apart, and which one runs first then depends on rounding. Integer nanoseconds make equal times exactly equal. Chapter 4's tie-breaking rules rely on that, and Dendrite's specification makes the same choice.</p>
 <div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; lookup.go · lines 75–79<button class="copy">Copy</button></div><pre><code><span class="kw">func</span> (w *<span class="ty">World</span>) later(d time.<span class="ty">Duration</span>, phase <span class="ty">Phase</span>, p <span class="ty">Packet</span>) {
 	w.seq++
 	e := <span class="ty">Event</span>{<span class="ty">At</span>: w.now + d, <span class="ty">Phase</span>: phase, <span class="ty">Seq</span>: w.seq, <span class="ty">P</span>: p}
 	heap.<span class="ty">Push</span>(&amp;w.future, e)
 }</code></pre></div>
 <p>The receiver <code>w *World</code> means this method gets a pointer to the same world the loop owns. The method increments a sequence number, adds the delay to the current time, and queues a value containing that absolute timestamp. It leaves <code>w.now</code> alone. If scheduling a future operation advanced the clock, the first slow service would accidentally delay all the others.</p>
+<h2>Guard the arrow of time</h2>
+<p>Nothing stops a caller from passing a negative delay. A typo in a configuration file, or a cost computed as <code>end - start</code> with the operands swapped, would schedule an event before <code>now</code>. The loop would then move the clock backwards and replay history in a different order. Nothing would crash. You would get a believable, wrong trace. Three extra lines turn that silent corruption into a loud failure.</p>
+<div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; Hardening · a safer later<button class="copy">Copy</button></div><pre><code><span class="kw">func</span> (w *<span class="ty">World</span>) later(d time.<span class="ty">Duration</span>, phase <span class="ty">Phase</span>, p <span class="ty">Packet</span>) {
+	<span class="kw">if</span> d &lt; <span class="num">0</span> {
+		panic(fmt.<span class="ty">Sprintf</span>(<span class="str">&quot;causality: M%d scheduled %v before now&quot;</span>, p.<span class="ty">ID</span>, -d))
+	}
+	w.seq++
+	e := <span class="ty">Event</span>{<span class="ty">At</span>: w.now + d, <span class="ty">Phase</span>: phase, <span class="ty">Seq</span>: w.seq, <span class="ty">P</span>: p}
+	heap.<span class="ty">Push</span>(&amp;w.future, e)
+}</code></pre></div>
+<p>A negative delay now stops the run with a message such as <code>causality: M5 scheduled 3ms before now</code>. Dendrite's <a href="dendrite.html#kernel-scheduler">scheduler</a> goes further. It rejects any event earlier than the current time and checks that <code>now + d</code> cannot overflow. The same instinct applies elsewhere in the example. The <code>switch</code> in <code>handle</code> has no <code>default</code>, so a packet addressed to a service it does not know simply disappears. The lookup would never settle, and you could spend an afternoon looking for a network fault that does not exist. In a simulator, prefer failing loudly.</p>
+<h2>When does the loop stop?</h2>
+<p>Our loop ends when the future is empty. That works for one lookup, because every chain of events eventually stops creating new ones. Add anything periodic, such as a heartbeat every second, a cache entry that expires or a load generator that never stops, and the future never empties. Real simulators therefore run to a <strong>horizon</strong>: a virtual time after which they stop, even if work remains.</p>
+<div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; Hardening · a loop with a horizon<button class="copy">Copy</button></div><pre><code><span class="kw">for</span> w.future.<span class="ty">Len</span>() &gt; <span class="num">0</span> &amp;&amp; w.future[<span class="num">0</span>].<span class="ty">At</span> &lt;= until {</code></pre></div>
+<p><code>w.future[0]</code> reads the earliest event without removing it. Chapter 4 explains why the earliest event always sits at index zero. Set <code>until</code> to 14 ms and the last line printed is the database sending M6. Its arrival at 15 ms is still in the heap when the loop stops, so a report can count the lookup as unfinished instead of pretending it never started.</p>
 <details class="checkpoint"><summary><small>Predict the result</small>What happens if we replace the five-millisecond read with a one-hour read?</summary><div>Arrival still occurs at 9 ms. With nothing else scheduled, the next clock value is one hour and 9 ms. The loop still performs one pop for the completion. The small program has no deadline. In the full design a timeout could occur first.</div></details><div class="turn"><a href="#first">← A single lookup</a><a href="#values">Next · Packets in memory →</a></div></section><section class="chapter" id="values" data-title="Packets in memory"><small>Chapter 03 &nbsp; / &nbsp; Packets in memory</small><h1>What exactly did the client send?</h1><p>The client wants a profile, but it has no reference to the database. It knows the key and the name of its neighbour. Let's put that information into a value we can inspect between two function calls.</p>
 <div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; lookup.go · lines 19–24<button class="copy">Copy</button></div><pre><code><span class="kw">type</span> <span class="ty">Packet</span> <span class="kw">struct</span> {
 	<span class="ty">ID</span>, <span class="ty">Call</span>     <span class="kw">int</span>
@@ -297,6 +331,7 @@ fmt.<span class="ty">Println</span>(<span class="kw">string</span>(queued)) <spa
 <span class="kw">func</span> (q <span class="ty">Events</span>) <span class="ty">Swap</span>(i, j <span class="kw">int</span>) { q[i], q[j] = q[j], q[i] }</code></pre></div>
 <p><code>type Events []Event</code> defines a new named slice type. We can give it methods, which is how it can satisfy an interface. <code>type Phase int</code> similarly lets us name the two kinds of work. Inside a constant group, <code>iota</code> starts at zero and advances with each constant specification. The missing expression on the line for <code>arrive</code> repeats the previous expression with the new value. So <code>finish</code> is 0 and <code>arrive</code> is 1.</p>
 <p>Look at <code>Less</code>. Earlier time wins. At the same time a completion wins over an arrival. If both fields match, the smaller sequence number wins. Without that last comparison a heap need not preserve insertion order. The full engine expands the two phases to <a href="dendrite.html#kernel-scheduler">six</a> to make deadlines and crashes unambiguous.</p>
+<p>Why should a completion beat an arrival at the same instant? A completion releases whatever the finished work was holding and makes its effects visible. Running it first means an arrival at that instant finds the core free and sees the new state, which matches the intuition that the earlier work really is done. The opposite rule would also be consistent. What matters is that the rule is fixed and written down, so that every run breaks the tie the same way. The specification uses the same order: completions are phase 3 and arrivals phase 4.</p>
 <h2>Why Swap and Push have different receivers</h2>
 <div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; lookup.go · lines 54–64<button class="copy">Copy</button></div><pre><code><span class="kw">func</span> (q *<span class="ty">Events</span>) <span class="ty">Push</span>(x <span class="kw">any</span>)   { *q = append(*q, x.(<span class="ty">Event</span>)) }
 <span class="kw">func</span> (q *<span class="ty">Events</span>) <span class="ty">Pop</span>() <span class="kw">any</span> {
@@ -315,6 +350,17 @@ fmt.<span class="ty">Println</span>(<span class="kw">string</span>(queued)) <spa
 <p>Why does our method take the <strong>last</strong> element when the earliest event is at the front? There are two functions here. The package function <code>heap.Pop(&amp;w.future)</code> moves the root to the end and repairs the remaining heap. It then calls our method to shorten the slice and return the item it just moved. Calling <code>w.future.Pop()</code> directly would skip that preparation.</p>
 <p><code>any</code> is an alias for the empty interface. The package can use it for different element types. The expression <code>x.(Event)</code> asserts that the dynamic value stored in that interface has the exact type <code>Event</code>. It would panic for <code>*Event</code>. This example consistently pushes values. The <a href="dendrite.html#kernel-scheduler">proposed scheduler</a> pushes pointers because cancellation needs a stable handle.</p>
 <p>The last line, <code>var _ heap.Interface = (*Events)(nil)</code>, is a compile-time check. We assign a typed nil pointer to the interface and discard the result. It checks that <code>*Events</code> provides all required methods. A plain <code>Events</code> does not have the pointer receiver methods in its method set. Go can automatically take an address for some ordinary method calls, but it will not do that to make an interface assignment work.</p>
+<h2>Determinism is a feature</h2>
+<p>A simulator is <strong>deterministic</strong> when the same inputs always produce the same trace, byte for byte. That property is what makes a simulator good for debugging: a strange result can be replayed, inspected and explained. It is easy to lose by accident. These are the usual culprits.</p>
+<ul>
+<li><strong>Map iteration.</strong> Go deliberately randomises the order in which <code>range</code> visits a map, so the order can change between runs. Sort the keys first, as <code>record</code> does.</li>
+<li><strong>Ties without a tie-breaker.</strong> A heap does not keep insertion order. That is why every <code>Event</code> carries <code>Seq</code>.</li>
+<li><strong>The host clock.</strong> One call to <code>time.Now()</code> inside a handler makes the result depend on when you ran the program. Only <code>w.now</code> may tell the time.</li>
+<li><strong>Goroutines.</strong> If two goroutines change the world, the Go scheduler picks the order. One loop that owns every change avoids the question.</li>
+<li><strong>Unseeded randomness.</strong> Random numbers are fine when they come from a generator with a recorded seed. Chapter 11 shows how.</li>
+<li><strong>Floating-point sums.</strong> Adding the same numbers in a different order can change the last digit of the result, and a changed digit can flip a comparison.</li>
+</ul>
+<p>Dendrite's specification records its seed but leaves exact replay out of scope. For a learning simulator, aim for exact determinism. Every check in Chapter 11 depends on it.</p>
 <details class="checkpoint"><summary><small>Predict the result</small>If two events have the same timestamp and phase, can we assign their sequence numbers by ranging over a map?</summary><div>That would give an order, but Go leaves map iteration order unspecified. Walk a declared slice of IDs, or sort the keys first. The example sorts its pending IDs before printing so a change in printing order cannot masquerade as a change in the run.</div></details><div class="turn"><a href="#values">← Packets in memory</a><a href="#database-read">Next · The database read →</a></div></section><section class="chapter" id="database-read" data-title="The database read"><small>Chapter 05 &nbsp; / &nbsp; The database read</small><h1>From the phone to the database</h1><p>Now we have the pieces to follow the cold request without skipping a step. Put a finger on the key <code>user:42</code> and follow it through the program. There are three things to keep separate as you read. Who has the packet? What can that service do right now? What has it scheduled for later?</p>
 <h2>0–4 ms · Two links and two handlers</h2>
 <p>At <strong>0 ms</strong> the client sends M1. The earliest event becomes “deliver M1 at 1 ms.” At <strong>1 ms</strong> the loop removes that event. It copies <code>e.At</code> into <code>w.now</code> and schedules a finish at 2 ms. The balancer now has the request. It has not chosen a server yet.</p>
@@ -364,6 +410,7 @@ fmt.<span class="ty">Println</span>(<span class="kw">string</span>(queued)) <spa
 }</code></pre></div>
 <p>At <strong>14 ms</strong> the method indexes the database's own map. This is the exact point where the profile name enters the trace. The database calls <code>reply</code> with <code>"Alice"</code> and <code>true</code>. The destination of the reply is the VM, the sender of M5. The database never received the address of the phone as its direct caller.</p>
 <p>The example puts both maps in <code>World</code> so that you can read the entire path in one file. Only the database branch reads the records during the lookup. In the full design a service receives a restricted context that enforces that boundary.</p>
+<p>Notice the decision hidden in this step. An operation that takes time has to take effect at some instant: when it starts, when it finishes or somewhere between. This book reads the record when the read finishes. Call that instant the operation's <strong>visibility point</strong>, and write the choice down. (Texts on concurrency use a related term, the <em>linearisation point</em>.) It decides what a reader sees whenever two operations overlap, as the next question shows.</p>
 <details class="checkpoint"><summary><small>Predict the result</small>Suppose another write changes the name to Ada at 12 ms. Which value should this read return?</summary><div>With the book's completion-time read, Ada. At 9 ms we scheduled work using a key. We did not save a copy of Alice. A database modelling a snapshot taken at read start would need to retain that earlier view. The one-lookup program has no competing writer, so this is a design exercise.</div></details><div class="turn"><a href="#ordering">← Go’s heap interface</a><a href="#return">Next · Following the reply →</a></div></section><section class="chapter" id="return" data-title="Following the reply"><small>Chapter 06 &nbsp; / &nbsp; Following the reply</small><h1>How Alice gets back to the phone</h1><p>A normal Go function remembers where to return because its caller is still on the stack. The function that sent M5 has already returned. What does the VM use instead?</p>
 <h2>Save the question before you send the next one</h2>
 <div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; lookup.go · lines 113–116<button class="copy">Copy</button></div><pre><code><span class="kw">func</span> (w *<span class="ty">World</span>) reply(p <span class="ty">Packet</span>, value <span class="kw">string</span>, found <span class="kw">bool</span>) {
@@ -374,6 +421,7 @@ fmt.<span class="ty">Println</span>(<span class="kw">string</span>(queued)) <spa
 <div class="story lab" id="book-parents" data-story="parents"></div>
 <p>Look closely at what is stored under R4. It is M2, the packet that asked the VM for a profile. M4 reported a cache miss. M2 is the request we still owe an answer to. Saving M4 as the parent would route Alice back to the cache as though the cache had asked the question.</p>
 <p>The saved context and the rule for what to do next form a <strong>continuation</strong>. Here the context is a single packet, and the rule is a switch over the reply. A more elaborate handler might also remember a retry count or how many independent results are still missing.</p>
+<p>If storing continuations by hand feels laborious, you have met the main design choice in simulation software. This book writes <strong>event-oriented</strong> code. A handler runs to completion at one instant, and anything that must happen later is saved as data and scheduled. The alternative is <strong>process-oriented</strong> code. Each service is an ordinary sequential function that can pause, as with <code>yield env.timeout(5)</code> in Python's SimPy library, and the language keeps the call stack for you. In Go the natural way to pause is a goroutine, but then the Go scheduler decides which paused service resumes first. Keeping one loop in charge would need a hand-off between goroutines at every step. Writing continuations down costs more typing, but one loop stays in control of the order, and every waiting call is plain data that you can print, as the figure above does.</p>
 <h2>16–20 ms · A deliberate delay</h2>
 <div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; lookup.go · lines 141–159<button class="copy">Copy</button></div><pre><code><span class="kw">func</span> (w *<span class="ty">World</span>) resume(p <span class="ty">Packet</span>) {
 	<span class="kw">if</span> p.<span class="ty">To</span> == <span class="str">&quot;client&quot;</span> {
@@ -445,8 +493,9 @@ fmt.<span class="ty">Println</span>(<span class="kw">string</span>(queued)) <spa
 </tbody>
 </table></div>
 <p>The table lets you predict a warm read without running it. Remove the two round trips for the read and the fill. They cost four link traversals, five milliseconds of database work, one cache write and two VM callbacks. That removes 12 ms. The warm read should finish in 12 ms.</p>
-<p>When several branches run in parallel, adding every duration would count overlapping time twice. Instead, follow the chain the last required answer depended on. The next chapter shows why that same reasoning matters for thousands of users.</p>
-<details class="checkpoint"><summary><small>Predict the result</small>What happens if the database has no matching key either?</summary><div>Its answer still reaches the VM. The second switch condition is false, so the VM returns a missing result without filling the cache. That saves the 4 ms fill round trip. Try Missing key in the first figure. You should see 20 ms and an empty cache.</div></details><div class="turn"><a href="#database-read">← The database read</a><a href="#program">Next · Run the program →</a></div></section><section class="chapter" id="program" data-title="Run the program"><small>Chapter 07 &nbsp; / &nbsp; Run the program</small><h1>Take the simulator apart</h1><p>You have now read the whole request path. Here is the program in one piece. It runs with the Go standard library and writes one line whenever a packet is sent, arrives or settles the original lookup.</p>
+<p>When several branches run in parallel, adding every duration would count overlapping time twice. Instead, follow the chain of steps that the last required answer depended on. That chain is the <strong>critical path</strong>. Speeding up anything off it leaves the latency unchanged. The next chapter shows why that same reasoning matters for thousands of users.</p>
+<details class="checkpoint"><summary><small>Predict the result</small>What happens if the database has no matching key either?</summary><div>Its answer still reaches the VM. The second switch condition is false, so the VM returns a missing result without filling the cache. That saves the 4 ms fill round trip. Try Missing key in the first figure. You should see 20 ms and an empty cache.</div></details>
+<details class="checkpoint"><summary><small>Predict the result</small>Suppose the VM answers the balancer as soon as Alice arrives, and fills the cache at the same time. When does the client finish?</summary><div>At 20 ms, the same as a missing key. At 16 ms the VM sends two packets at once, so for the first time the heap holds two events and its ordering rules matter. The fill is now off the critical path. The bookkeeping has to change too. With the current <code>resume</code>, the set acknowledgement would recover M2 and answer it a second time. The duplicate would reach the balancer at 21 ms, after it has already settled R2, and the program would panic with <code>unexpected reply</code> when the balancer handles it at 22 ms. A fire-and-forget call needs a continuation that ends without replying: one extra case, <code>case p.Op == "set": return</code>.</div></details><div class="turn"><a href="#database-read">← The database read</a><a href="#program">Next · Run the program →</a></div></section><section class="chapter" id="program" data-title="Run the program"><small>Chapter 07 &nbsp; / &nbsp; Run the program</small><h1>Take the simulator apart</h1><p>You have now read the whole request path. Here is the program in one piece. It runs with the Go standard library and writes one line whenever a packet is sent, arrives or settles the original lookup.</p>
 <a class="download" download="lookup.go" href="data:application/octet-stream;base64,Ly8gT25lIHByb2ZpbGUgbG9va3VwIGluIGEgdGlueSBkaXNjcmV0ZS1ldmVudCBzaW11bGF0b3IuCi8vIFJ1biB3aXRoIEdvIDEuMjErLiBUcnkgLXdhcm0sIC1taXNzaW5nLCAtcmVhZD0xMm1zIG9yIC1qc29uLgpwYWNrYWdlIG1haW4KCmltcG9ydCAoCgkiY29udGFpbmVyL2hlYXAiCgkiZW5jb2RpbmcvanNvbiIKCSJmbGFnIgoJImZtdCIKCSJvcyIKCSJzb3J0IgoJInRpbWUiCikKCmNvbnN0IG1zID0gdGltZS5NaWxsaXNlY29uZAoKLy8gVGhlIHRlYWNoaW5nIG1vZGVsIGNhcnJpZXMgb25lIGtleSBhbmQgYW4gb3B0aW9uYWwgc3RyaW5nIHJlc3VsdC4KLy8gRXZlcnkgY2FsbCBhbmQgZXZlcnkgcGFja2V0IGdldHMgaXRzIG93biBudW1iZXIuCnR5cGUgUGFja2V0IHN0cnVjdCB7CglJRCwgQ2FsbCAgICAgaW50CglGcm9tLCBUbywgT3Agc3RyaW5nCglLZXksIFZhbHVlICAgc3RyaW5nCglSZXBseSwgRm91bmQgYm9vbAp9Cgp0eXBlIFBoYXNlIGludAoKY29uc3QgKAoJZmluaXNoIFBoYXNlID0gaW90YQoJYXJyaXZlCikKCnR5cGUgRXZlbnQgc3RydWN0IHsKCUF0ICAgIHRpbWUuRHVyYXRpb24KCVBoYXNlIFBoYXNlCglTZXEgICBpbnQKCVAgICAgIFBhY2tldAp9Cgp0eXBlIEV2ZW50cyBbXUV2ZW50CgpmdW5jIChxIEV2ZW50cykgTGVuKCkgaW50IHsgcmV0dXJuIGxlbihxKSB9CmZ1bmMgKHEgRXZlbnRzKSBMZXNzKGksIGogaW50KSBib29sIHsKCWEsIGIgOj0gcVtpXSwgcVtqXQoJaWYgYS5BdCAhPSBiLkF0IHsKCQlyZXR1cm4gYS5BdCA8IGIuQXQKCX0KCWlmIGEuUGhhc2UgIT0gYi5QaGFzZSB7CgkJcmV0dXJuIGEuUGhhc2UgPCBiLlBoYXNlCgl9CglyZXR1cm4gYS5TZXEgPCBiLlNlcQp9CmZ1bmMgKHEgRXZlbnRzKSBTd2FwKGksIGogaW50KSB7IHFbaV0sIHFbal0gPSBxW2pdLCBxW2ldIH0KZnVuYyAocSAqRXZlbnRzKSBQdXNoKHggYW55KSAgIHsgKnEgPSBhcHBlbmQoKnEsIHguKEV2ZW50KSkgfQpmdW5jIChxICpFdmVudHMpIFBvcCgpIGFueSB7CglvbGQgOj0gKnEKCWxhc3QgOj0gbGVuKG9sZCkgLSAxCgllIDo9IG9sZFtsYXN0XQoJb2xkW2xhc3RdID0gRXZlbnR7fQoJKnEgPSBvbGRbOmxhc3RdCglyZXR1cm4gZQp9Cgp2YXIgXyBoZWFwLkludGVyZmFjZSA9ICgqRXZlbnRzKShuaWwpCgp0eXBlIFdvcmxkIHN0cnVjdCB7Cglub3csIHJlYWRDb3N0ICAgICAgICB0aW1lLkR1cmF0aW9uCglmdXR1cmUgICAgICAgICAgICAgICBFdmVudHMKCXNlcSwgbWVzc2FnZXMsIGNhbGxzIGludAoJY2FjaGUsIHJlY29yZHMgICAgICAgbWFwW3N0cmluZ11zdHJpbmcKCXBlbmRpbmcgICAgICAgICAgICAgIG1hcFtpbnRdUGFja2V0IC8vIGNoaWxkIGNhbGwgLT4gdXBzdHJlYW0gcmVxdWVzdAoJanNvbk91dHB1dCAgICAgICAgICAgYm9vbAp9CgpmdW5jICh3ICpXb3JsZCkgbGF0ZXIoZCB0aW1lLkR1cmF0aW9uLCBwaGFzZSBQaGFzZSwgcCBQYWNrZXQpIHsKCXcuc2VxKysKCWUgOj0gRXZlbnR7QXQ6IHcubm93ICsgZCwgUGhhc2U6IHBoYXNlLCBTZXE6IHcuc2VxLCBQOiBwfQoJaGVhcC5QdXNoKCZ3LmZ1dHVyZSwgZSkKfQoKZnVuYyBsaW5rZWQoYSwgYiBzdHJpbmcpIGJvb2wgewoJaWYgYSA+IGIgewoJCWEsIGIgPSBiLCBhCgl9Cglzd2l0Y2ggWzJdc3RyaW5ne2EsIGJ9IHsKCWNhc2UgWzJdc3RyaW5neyJjbGllbnQiLCAibGIifSwgWzJdc3RyaW5neyJsYiIsICJ2bSJ9LAoJCVsyXXN0cmluZ3siY2FjaGUiLCAidm0ifSwgWzJdc3RyaW5neyJkYiIsICJ2bSJ9OgoJCXJldHVybiB0cnVlCgl9CglyZXR1cm4gZmFsc2UKfQoKZnVuYyAodyAqV29ybGQpIHNlbmQocCBQYWNrZXQpIHsKCWlmICFsaW5rZWQocC5Gcm9tLCBwLlRvKSB7CgkJcGFuaWMoIm5vIGRpcmVjdCBsaW5rIikKCX0KCXcubWVzc2FnZXMrKwoJcC5JRCA9IHcubWVzc2FnZXMKCXcubGF0ZXIobXMsIGFycml2ZSwgcCkKCXcucmVjb3JkKCJzZW5kIiwgcCkKfQoKZnVuYyAodyAqV29ybGQpIGFzayhwYXJlbnQgUGFja2V0LCB0bywgb3AsIHZhbHVlIHN0cmluZykgewoJdy5jYWxscysrCglpZCA6PSB3LmNhbGxzCglpZiBwYXJlbnQuQ2FsbCAhPSAwIHsKCQl3LnBlbmRpbmdbaWRdID0gcGFyZW50Cgl9Cgl3LnNlbmQoUGFja2V0e0NhbGw6IGlkLCBGcm9tOiBwYXJlbnQuVG8sIFRvOiB0bywgT3A6IG9wLAoJCUtleTogcGFyZW50LktleSwgVmFsdWU6IHZhbHVlfSkKfQoKZnVuYyAodyAqV29ybGQpIHJlcGx5KHAgUGFja2V0LCB2YWx1ZSBzdHJpbmcsIGZvdW5kIGJvb2wpIHsKCXcuc2VuZChQYWNrZXR7Q2FsbDogcC5DYWxsLCBGcm9tOiBwLlRvLCBUbzogcC5Gcm9tLCBPcDogcC5PcCwKCQlLZXk6IHAuS2V5LCBWYWx1ZTogdmFsdWUsIFJlcGx5OiB0cnVlLCBGb3VuZDogZm91bmR9KQp9CgovLyBDYWxsZWQgb25seSBhZnRlciB0aGUgZGVzdGluYXRpb24gaGFzIHBhaWQgaXRzIHByb2Nlc3NpbmcgY29zdC4KZnVuYyAodyAqV29ybGQpIGhhbmRsZShwIFBhY2tldCkgewoJaWYgcC5SZXBseSB7CgkJdy5yZXN1bWUocCkKCQlyZXR1cm4KCX0KCXN3aXRjaCBwLlRvIHsKCWNhc2UgImxiIjoKCQl3LmFzayhwLCAidm0iLCAibG9va3VwIiwgIiIpCgljYXNlICJ2bSI6CgkJdy5hc2socCwgImNhY2hlIiwgImdldCIsICIiKQoJY2FzZSAiY2FjaGUiOgoJCWlmIHAuT3AgPT0gInNldCIgewoJCQl3LmNhY2hlW3AuS2V5XSA9IHAuVmFsdWUKCQl9CgkJdiwgb2sgOj0gdy5jYWNoZVtwLktleV0KCQl3LnJlcGx5KHAsIHYsIG9rKQoJY2FzZSAiZGIiOgoJCXYsIG9rIDo9IHcucmVjb3Jkc1twLktleV0KCQl3LnJlcGx5KHAsIHYsIG9rKQoJfQp9CgpmdW5jICh3ICpXb3JsZCkgcmVzdW1lKHAgUGFja2V0KSB7CglpZiBwLlRvID09ICJjbGllbnQiIHsKCQl3LnJlY29yZCgic2V0dGxlZCIsIHApCgkJcmV0dXJuCgl9CglwYXJlbnQsIG9rIDo9IHcucGVuZGluZ1twLkNhbGxdCglpZiAhb2sgewoJCXBhbmljKCJ1bmV4cGVjdGVkIHJlcGx5IikKCX0KCWRlbGV0ZSh3LnBlbmRpbmcsIHAuQ2FsbCkKCXN3aXRjaCB7CgljYXNlIHAuT3AgPT0gImdldCIgJiYgIXAuRm91bmQ6CgkJdy5hc2socGFyZW50LCAiZGIiLCAicmVhZCIsICIiKQoJY2FzZSBwLk9wID09ICJyZWFkIiAmJiBwLkZvdW5kOgoJCXcuYXNrKHBhcmVudCwgImNhY2hlIiwgInNldCIsIHAuVmFsdWUpCglkZWZhdWx0OgoJCXcucmVwbHkocGFyZW50LCBwLlZhbHVlLCBwLkZvdW5kKQoJfQp9CgpmdW5jICh3ICpXb3JsZCkgcnVuKGtleSBzdHJpbmcpIHsKCWhlYXAuSW5pdCgmdy5mdXR1cmUpCgl3LmFzayhQYWNrZXR7VG86ICJjbGllbnQiLCBLZXk6IGtleX0sICJsYiIsICJsb29rdXAiLCAiIikKCWZvciB3LmZ1dHVyZS5MZW4oKSA+IDAgewoJCWUgOj0gaGVhcC5Qb3AoJncuZnV0dXJlKS4oRXZlbnQpCgkJdy5ub3cgPSBlLkF0CgkJcCA6PSBlLlAKCQlpZiBlLlBoYXNlID09IGFycml2ZSB7CgkJCWNvc3QgOj0gbXMKCQkJaWYgcC5UbyA9PSAiZGIiIHsKCQkJCWNvc3QgPSB3LnJlYWRDb3N0CgkJCX0KCQkJdy5sYXRlcihjb3N0LCBmaW5pc2gsIHApCgkJCXcucmVjb3JkKCJhcnJpdmUiLCBwKQoJCX0gZWxzZSB7CgkJCXcuaGFuZGxlKHApCgkJfQoJfQp9CgovLyBFbWl0IGEgaHVtYW4tcmVhZGFibGUgbGluZSBvciBvbmUgSlNPTiBzbmFwc2hvdCBwZXIgdHJhbnNpdGlvbi4KZnVuYyAodyAqV29ybGQpIHJlY29yZChhY3Rpb24gc3RyaW5nLCBwIFBhY2tldCkgewoJdmFyIGlkcyBbXWludAoJZm9yIGlkIDo9IHJhbmdlIHcucGVuZGluZyB7CgkJaWRzID0gYXBwZW5kKGlkcywgaWQpCgl9Cglzb3J0LkludHMoaWRzKQoJaWYgdy5qc29uT3V0cHV0IHsKCQlfLCBjYWNoZWQgOj0gdy5jYWNoZVtwLktleV0KCQlyb3cgOj0gbWFwW3N0cmluZ11hbnl7CgkJCSJ0aW1lIjogZmxvYXQ2NCh3Lm5vdykgLyBmbG9hdDY0KG1zKSwgImFjdGlvbiI6IGFjdGlvbiwKCQkJInBhY2tldCI6IHAsICJpZHMiOiBpZHMsICJjYWNoZWQiOiBjYWNoZWQsICJxdWV1ZSI6IHcuZnV0dXJlLAoJCX0KCQlpZiBlcnIgOj0ganNvbi5OZXdFbmNvZGVyKG9zLlN0ZG91dCkuRW5jb2RlKHJvdyk7IGVyciAhPSBuaWwgewoJCQlwYW5pYyhlcnIpCgkJfQoJCXJldHVybgoJfQoJZm10LlByaW50ZigiJTZ2ICAlLTdzIE0lLTJkIFIlZCAgJXMgLT4gJXMgICVzICAlcSAgZm91bmQ9JXRcbiIsCgkJdy5ub3csIGFjdGlvbiwgcC5JRCwgcC5DYWxsLCBwLkZyb20sIHAuVG8sIHAuT3AsIHAuVmFsdWUsIHAuRm91bmQpCn0KCmZ1bmMgbWFpbigpIHsKCXdhcm0gOj0gZmxhZy5Cb29sKCJ3YXJtIiwgZmFsc2UsICJwcmVsb2FkIEFsaWNlIGludG8gY2FjaGUiKQoJbWlzc2luZyA6PSBmbGFnLkJvb2woIm1pc3NpbmciLCBmYWxzZSwgInN0YXJ0IHdpdGhvdXQgQWxpY2UiKQoJcmVhZCA6PSBmbGFnLkR1cmF0aW9uKCJyZWFkIiwgNSptcywgImRhdGFiYXNlIHJlYWQgY29zdCIpCglkdW1wIDo9IGZsYWcuQm9vbCgianNvbiIsIGZhbHNlLCAiZW1pdCBKU09OIGxpbmVzIikKCWZsYWcuUGFyc2UoKQoJaWYgKnJlYWQgPD0gMCB8fCAqcmVhZCA+IHRpbWUuSG91ciB8fCAoKndhcm0gJiYgKm1pc3NpbmcpIHsKCQlmbXQuRnByaW50bG4ob3MuU3RkZXJyLCAidXNlIGEgcG9zaXRpdmUgcmVhZCBjb3N0IHVwIHRvIDFoIGFuZCBhdCBtb3N0IG9uZSBzY2VuYXJpbyIpCgkJb3MuRXhpdCgyKQoJfQoJdyA6PSBXb3JsZHsKCQlyZWFkQ29zdDogKnJlYWQsIGpzb25PdXRwdXQ6ICpkdW1wLAoJCXJlY29yZHM6IG1ha2UobWFwW3N0cmluZ11zdHJpbmcpLCBjYWNoZTogbWFrZShtYXBbc3RyaW5nXXN0cmluZyksCgkJcGVuZGluZzogbWFrZShtYXBbaW50XVBhY2tldCksCgl9CglrZXkgOj0gInVzZXI6NDIiCglpZiAhKm1pc3NpbmcgewoJCXcucmVjb3Jkc1trZXldID0gIkFsaWNlIgoJfQoJaWYgKndhcm0gewoJCXcuY2FjaGVba2V5XSA9ICJBbGljZSIKCX0KCXcucnVuKGtleSkKfQo=">Download lookup.go ↓</a>
 <p>Save the file as <code>lookup.go</code> and open a terminal in that directory. Use Go 1.21 or later. Each command starts with a fresh world. The second run only has a warm cache because the flag explicitly preloads it.</p>
 <pre class="commands">go run lookup.go
@@ -685,10 +734,33 @@ go run lookup.go -json</pre>
 <p>What happens if the database takes 12 ms instead of five? The lookup still reaches the database at 9 ms. Returning the row now takes until 21 ms. Every later step in this sequential trace shifts by seven milliseconds, so the client finishes at 31 ms. A warm hit should be insensitive to that setting. Try <code>go run lookup.go -warm -read=12ms</code>.</p>
 <p>For a different experiment, replace <code>"Alice"</code> in the initial database assignment with an empty string. Look at the value of <code>found</code> on M6. Compare it with <code>-missing</code>. The two outputs contain identical empty strings, but only one takes the cache-fill branch. Inspect <code>Found</code> on the <strong>reply</strong>. On requests it is just the default boolean value.</p>
 <p>The JSON form exposes the heap after each recorded action. At 9 ms, <code>time</code> is in milliseconds while the raw <code>At</code> field holds a <code>time.Duration</code> serialised as nanoseconds. The number <code>14000000</code> means 14 ms. The first figure plays these exact records. Changing your local file changes your terminal output. The embedded recordings capture the version printed here.</p>
+<h2>Turn the trace into a test</h2>
+<p>Because the program is deterministic, its output is a complete record of its behaviour. Save it once and compare against it after every change. A saved expected output is called a <strong>golden file</strong>. These commands work in bash and zsh.</p>
+<pre class="commands">go run lookup.go -json &gt; golden.jsonl
+go run lookup.go -json | diff golden.jsonl - &amp;&amp; echo unchanged
+diff &lt;(go run lookup.go -json) &lt;(go run lookup.go -json) &amp;&amp; echo deterministic</pre>
+<p>The first command records a baseline. The second prints every difference if an edit changed a timestamp, a packet or a queue entry. Add <code>-read=6ms</code> to it and watch it fail. The third runs the program twice and compares the runs, a quick way to catch a stray map iteration or a call to <code>time.Now()</code>. The four recordings behind this page's first figure are golden files of exactly this kind, and they match the output of the program printed here.</p>
 <h2>What changes for the second client?</h2>
 <p>Imagine a desktop issues the same lookup at 6 ms, after the first cache miss. With unconstrained processing it asks the cache at 10 ms and the cache checks at 12 ms. Alice will not be stored until 18 ms. Both users can therefore miss on the same key and send two reads. A cache alone does not combine simultaneous misses.</p>
 <p>A useful next experiment is to keep a list of callers waiting for one key. The first miss sends the read. Later misses join the list and wait for that answer. This is called <strong>request coalescing</strong>. It reduces duplicate reads, but a single failed read now affects every waiter. Deciding how to share failures is part of the application design.</p>
-<p>The tiny program deliberately uses one caller, one route choice and immediate access to CPU. Its future heap rarely needs to choose between events. It has no crash model, deadline, audit job or worker pool. Calling <code>run</code> twice would start the second lookup after the first drains. To overlap them, schedule both starts before entering the loop and process their events together. Add CPU reservations before interpreting their latency under load.</p>
+<p>The tiny program deliberately uses one caller, one route choice and immediate access to CPU. Its future heap never holds more than one event, so it never has to choose. It has no crash model, deadline, audit job or worker pool. Calling <code>run</code> twice would start the second lookup after the first drains. Overlapping them needs something this program lacks: an event that is not a packet. Every <code>Event</code> here carries a packet that is already travelling, so there is no way to say “start a lookup at 6 ms”. Real engines add <strong>timer</strong> events for this, and for timeouts, retries and periodic work. Chapter 11's queue program uses one: each arrival schedules the next. Add CPU reservations before interpreting the latency of overlapping lookups under load.</p>
+<h2>Separate the engine from the model</h2>
+<p>Look at which parts of <code>lookup.go</code> would survive a change of system. The clock, the heap, <code>later</code>, <code>send</code> and the loop know nothing about caches or databases. Together they are the <strong>engine</strong>. <code>handle</code>, <code>resume</code> and the costs in <code>run</code> describe one particular system. They are the <strong>model</strong>. A larger simulator keeps the two apart, usually behind an interface.</p>
+<div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; Refactoring · one interface per service<button class="copy">Copy</button></div><pre><code><span class="kw">type</span> <span class="ty">Node</span> <span class="kw">interface</span> {
+	<span class="ty">OnMessage</span>(w *<span class="ty">World</span>, p <span class="ty">Packet</span>)
+}
+
+<span class="kw">type</span> <span class="ty">Cache</span> <span class="kw">struct</span>{ data map[<span class="kw">string</span>]<span class="kw">string</span> }
+
+<span class="kw">func</span> (c *<span class="ty">Cache</span>) <span class="ty">OnMessage</span>(w *<span class="ty">World</span>, p <span class="ty">Packet</span>) {
+	<span class="kw">if</span> p.<span class="ty">Op</span> == <span class="str">&quot;set&quot;</span> {
+		c.data[p.<span class="ty">Key</span>] = p.<span class="ty">Value</span>
+	}
+	v, ok := c.data[p.<span class="ty">Key</span>]
+	w.reply(p, v, ok)
+}</code></pre></div>
+<p>Give <code>World</code> a map from service name to <code>Node</code>, and the engine can call <code>w.nodes[p.To].OnMessage(w, p)</code> without a <code>switch</code> over service names. Swapping this <code>Cache</code> into <code>handle</code> leaves every line of the output unchanged. Dendrite's entity catalogue is built on the same separation.</p>
+<p>Another common design stores a function in each event and has the loop simply call it. That is flexible, but a function value is opaque. You cannot print it usefully, compare it or encode it as JSON. This book's events are plain data, which is why <code>-json</code> can show the whole queue and the figures can replay it.</p>
 <h2>What to try next</h2>
 <p>If you have time for one more experiment, open <a href="#lab-cpu">the two-core VM</a> and step to 2 ms. Both processors are idle and there is still work in the mailbox. The admitted requests are waiting for external answers. Grant more request slots, keep two cores, and watch the difference.</p>
 <p>Then return to <a href="#lab-trace">the full profile trace</a>. Turn audit off and reproduce this book's 24 ms result. Turn it back on. The VM now waits for the message queue to accept a job. Two extra links, one queue operation and one VM callback add 4 ms. The lookup takes 28 ms. The question “where did the extra four milliseconds go?” is exactly the kind of question a simulator should let you answer.</p>
@@ -704,55 +776,56 @@ go run lookup.go -json</pre>
 </ul><div class="turn"><a href="#return">← Following the reply</a><a href="#practice-time">Next · Events and links →</a></div></section><div class="part"><small>Part two &nbsp; / &nbsp; Interactive exercises</small><h1>Change one thing</h1><p>Try eleven experiments with the clock, the network and the services from the story. Each runs locally in your browser.</p><p><a href="#practice-time">Events and links</a><a href="#practice-waits">Waiting and failure</a><a href="#practice-load">Load experiments</a></p></div><section class="chapter" id="practice-time" data-title="Events and links"><small>Chapter 08 &nbsp; / &nbsp; Events and links</small><h1>Which event happens next?</h1><p>Use <b>Step</b> to advance one change at a time. Before each step, name the next event and its timestamp. Open <b>Inspect state</b> to check your reasoning.</p>
 <h2>How long does an echo take?</h2><p>A request crosses a link twice and uses 1 ms of CPU at each end. With a 1 ms link the total is 4 ms. Raise the delay to 3 ms, then switch the second server off. Why does the echo still take 8 ms? Server C works independently and never holds a resource that the echo needs.</p>
 <div id="lab-clock" class="lab" data-lab="clock"></div><details class="programText" id="echo"><summary>Run the echo in Go · echo.go</summary><p>This small program reproduces the two-node echo figure at the default delay. Copy it into <code>echo.go</code> and run <code>go run echo.go</code> with Go 1.21 or later. It deliberately models the four echo transitions and one independent completion. Its sorted slice keeps the example short. Compare the stable sort here with the heap in <a href="#ordering">Chapter 4</a>. Both choose the earliest event.</p>
-<div class="source"><div class="srcbar"><b>GO</b>   /   Complete example <button class="copy">Copy</button></div><pre><code class="language-go">package main
+<div class="source"><div class="srcbar"><b>GO</b>   /   Complete example <button class="copy">Copy</button></div><pre><code class="language-go"><span class="kw">package</span> main
 
-import (
-    <span class="str">"fmt"</span>
-    <span class="str">"sort"</span>
-    <span class="str">"time"</span>
+<span class="kw">import</span> (
+	<span class="str">&quot;fmt&quot;</span>
+	<span class="str">&quot;sort&quot;</span>
+	<span class="str">&quot;time&quot;</span>
 )
 
 <span class="kw">type</span> event <span class="kw">struct</span> {
-    at   time.<span class="ty">Duration</span>
-    kind <span class="kw">string</span>
+	at   time.<span class="ty">Duration</span>
+	kind <span class="kw">string</span>
 }
 
 <span class="kw">func</span> main() {
-    link, cpu := time.<span class="ty">Millisecond</span>, time.<span class="ty">Millisecond</span>
-    now := time.<span class="ty">Duration</span>(<span class="num">0</span>)
-    <span class="kw">var</span> future []event
-    after := <span class="kw">func</span>(delay time.<span class="ty">Duration</span>, kind <span class="kw">string</span>) {
-        future = append(future, event{now + delay, kind})
-    }
-    payload := <span class="str">"hello"</span>
-    fmt.<span class="ty">Println</span>(now, <span class="str">"A sends"</span>, payload)
-    after(link, <span class="str">"B receives"</span>)
-    after(link+cpu, <span class="str">"C releases its independent core"</span>)
-    <span class="kw">for</span> len(future) &gt; <span class="num">0</span> {
-        sort.<span class="ty">SliceStable</span>(future, <span class="kw">func</span>(i, j <span class="kw">int</span>) <span class="kw">bool</span> {
-            <span class="kw">return</span> future[i].at &lt; future[j].at
-        })
-        e := future[<span class="num">0</span>]
-        future = future[<span class="num">1</span>:]
-        now = e.at
-        fmt.<span class="ty">Println</span>(now, e.kind)
-        <span class="kw">switch</span> e.kind {
-        <span class="kw">case</span> <span class="str">"B receives"</span>:
-            after(cpu, <span class="str">"B sends echo"</span>)
-        <span class="kw">case</span> <span class="str">"B sends echo"</span>:
-            after(link, <span class="str">"A receives"</span>)
-        <span class="kw">case</span> <span class="str">"A receives"</span>:
-            after(cpu, <span class="str">"A settles"</span>)
-        <span class="kw">case</span> <span class="str">"A settles"</span>:
-            fmt.<span class="ty">Println</span>(<span class="str">"result"</span>, payload, <span class="str">"latency"</span>, now)
-        }
-    }
+	link, cpu := time.<span class="ty">Millisecond</span>, time.<span class="ty">Millisecond</span>
+	now := time.<span class="ty">Duration</span>(<span class="num">0</span>)
+	<span class="kw">var</span> future []event
+	after := <span class="kw">func</span>(delay time.<span class="ty">Duration</span>, kind <span class="kw">string</span>) {
+		future = append(future, event{now + delay, kind})
+	}
+	payload := <span class="str">&quot;hello&quot;</span>
+	fmt.<span class="ty">Println</span>(now, <span class="str">&quot;A sends&quot;</span>, payload)
+	after(link, <span class="str">&quot;B receives&quot;</span>)
+	after(link+cpu, <span class="str">&quot;C releases its independent core&quot;</span>)
+	<span class="kw">for</span> len(future) &gt; <span class="num">0</span> {
+		sort.<span class="ty">SliceStable</span>(future, <span class="kw">func</span>(i, j <span class="kw">int</span>) <span class="kw">bool</span> {
+			<span class="kw">return</span> future[i].at &lt; future[j].at
+		})
+		e := future[<span class="num">0</span>]
+		future = future[<span class="num">1</span>:]
+		now = e.at
+		fmt.<span class="ty">Println</span>(now, e.kind)
+		<span class="kw">switch</span> e.kind {
+		<span class="kw">case</span> <span class="str">&quot;B receives&quot;</span>:
+			after(cpu, <span class="str">&quot;B sends echo&quot;</span>)
+		<span class="kw">case</span> <span class="str">&quot;B sends echo&quot;</span>:
+			after(link, <span class="str">&quot;A receives&quot;</span>)
+		<span class="kw">case</span> <span class="str">&quot;A receives&quot;</span>:
+			after(cpu, <span class="str">&quot;A settles&quot;</span>)
+		<span class="kw">case</span> <span class="str">&quot;A settles&quot;</span>:
+			fmt.<span class="ty">Println</span>(<span class="str">&quot;result&quot;</span>, payload, <span class="str">&quot;latency&quot;</span>, now)
+		}
+	}
 }
 </code></pre></div>
-<p>At 2 ms the independent completion and the echo send share a timestamp. Stable sorting preserves their insertion order. C finishes first because its completion was queued at startup. Neither operation advances the other by an extra millisecond. The final line reads <code>result hello latency 4ms</code>.</p></details>
-<h2>Who wins a tie?</h2><p>Look at the three events due at 4 ms. A crash, a timeout and a commit all have the same timestamp. Watch their phase numbers decide the order. Then set a new commit for 5 ms and select <b>Insert another</b> to create two identical events. When both time and phase match, the lower sequence number wins.</p>
+<p>At 2 ms the independent completion and the echo send share a timestamp. Stable sorting preserves their insertion order. C finishes first because its completion was queued at startup. Neither operation advances the other by an extra millisecond. The final line reads <code>result hello latency 4ms</code>.</p>
+<p>Two shortcuts here are fine for six events but not for a long run. Sorting the whole slice on every pop costs far more than a heap once the queue grows, which is why Chapter 4 uses one. And <code>future = future[1:]</code> hides the first element without releasing it. The backing array keeps it, and anything it points to, alive until <code>append</code> moves the slice to a new array. Chapter 4's <code>Pop</code> clears the old slot for the same reason.</p></details>
+<h2>Who wins a tie?</h2><p>Look at the three events due at 4 ms. A crash, a timeout and a commit all have the same timestamp. Watch their phase numbers decide the order. Then set a new commit for 5 ms and select <b>Insert another</b> to create two identical events. When both time and phase match, the lower sequence number wins. These four phases are a subset of the specification's six: a crash is a scheduled scenario change (phase 1), a timeout is an expiry (phase 2), a commit is a completion (phase 3) and an arrival is phase 4.</p>
 <div id="lab-heap" class="lab" data-lab="heap"></div>
-<h2>Why can the third packet arrive before the second?</h2><p>P1 and P2 leave the same end of a link. P3 travels in the opposite direction. At 1 MB/s it takes 1 ms to put 1,000 bytes on the wire. P2 must wait for P1 to finish transmitting. P3 has its own transmitter. Change the delay from 2 ms to 5 ms and check which parts of the timeline grow.</p>
+<h2>Why can the third packet arrive before the second?</h2><p>P1 and P2 leave the same end of a link. P3 travels in the opposite direction. At 1 MB/s it takes 1 ms to put 1,000 bytes on the wire. P2 must wait for P1 to finish transmitting. P3 has its own transmitter. Change the delay from 2 ms to 5 ms and check which parts of the timeline grow. Two different delays are at work. <strong>Serialisation</strong> delay is the time to put the bytes on the wire: size divided by bandwidth. <strong>Propagation</strong> delay is the time the signal takes to travel, whatever the size. <code>lookup.go</code> models only propagation, so it can treat every packet alike.</p>
 <div id="lab-link" class="lab" data-lab="link"></div><div class="turn"><a href="#program">← Run the program</a><a href="#practice-waits">Next · Waiting and failure →</a></div></section>
 <section class="chapter" id="practice-waits" data-title="Waiting and failure"><small>Chapter 09 &nbsp; / &nbsp; Waiting and failure</small><h1>What survives a wait?</h1><p>A call can remain open after its handler gives up the CPU. Follow the pieces of state that outlive a handler, from a request slot to the record of a committed write.</p>
 <h2>How can an idle VM have a queue?</h2><p>Eight requests arrive at once. Four get request slots, two wait in the mailbox and two are rejected. At 2 ms the first four are waiting for replies, so both cores are free. Increase the slots to eight. Now try adding cores to the original configuration. Which change lets the VM accept more requests?</p>
@@ -761,17 +834,173 @@ import (
 <div id="lab-async" class="lab" data-lab="async"></div>
 <h2>What happens if the handler stops halfway through?</h2><p>A guest is the user’s code running inside the simulator. Watch it record a write and a send in a temporary list called a journal. Change <b>Handler exit</b> to <b>Trap</b> to simulate an abrupt failure. Both changes disappear together because neither has been committed.</p>
 <div id="lab-guest" class="lab" data-lab="guest"></div>
-<h2>Can a timed-out write survive?</h2><p>The database is due to commit at 15 ms. Compare a crash at 15 ms with one at 16 ms. For the later crash, disconnect the link while the acknowledgement is travelling. Watch what the caller learns, then inspect the database after restart. A timeout alone cannot tell you whether a retry is safe.</p>
+<h2>Can a timed-out write survive?</h2><p>The database is due to commit at 15 ms. Compare a crash at 15 ms with one at 16 ms. For the later crash, disconnect the link while the acknowledgement is travelling. Watch what the caller learns, then inspect the database after restart. A timeout alone cannot tell you whether a retry is safe. The usual cure is an <strong>idempotency key</strong>: the caller attaches a unique ID to the write, and the database ignores a retry that it has already applied. The generation number in the figure solves the opposite problem. It goes up on every restart, so work scheduled before the crash can be recognised as stale and discarded.</p>
 <div id="lab-crash" class="lab" data-lab="crash"></div>
-<h2>Why might two workers see the same job?</h2><p>The queue lends worker A the job for 100 ms. This temporary right to process it is a <em>lease</em>. If A crashes before it acknowledges the job, the lease expires and B can take it. Compare the two lease tokens, then replay with A set to acknowledge the job.</p>
+<h2>Why might two workers see the same job?</h2><p>The queue lends worker A the job for 100 ms. This temporary right to process it is a <em>lease</em>. If A crashes before it acknowledges the job, the lease expires and B can take it. Compare the two lease tokens, then replay with A set to acknowledge the job. This is <strong>at-least-once delivery</strong>: a job is never lost, but it may be processed twice. Workers must therefore be <strong>idempotent</strong>, so that doing a job twice has the same effect as doing it once.</p>
 <div id="lab-entity" class="lab" data-lab="entity"></div><div class="turn"><a href="#practice-time">← Events and links</a><a href="#practice-load">Next · Load experiments →</a></div></section>
 <section class="chapter" id="practice-load" data-title="Load experiments"><small>Chapter 10 &nbsp; / &nbsp; Load experiments</small><h1>One lookup becomes 5,000</h1><p>Begin with the profile lookup from the book. Change one input at a time so you can explain which part of the system changed the result. The numbers here come from small models in this page.</p>
 <h2>Where did four extra milliseconds come from?</h2><p>With a cold cache and audit off, the original lookup takes 24 ms. Enable audit and follow call R6. The VM waits for the queue to store a job before it replies. Two link crossings and two handlers add 4 ms. Try a warm cache and look for the calls that vanish.</p>
 <div id="lab-trace" class="lab" data-lab="trace"></div>
 <h2>How many requests are in flight?</h2><p>At 50 requests per second and 100 ms per response, roughly five requests overlap in steady state. Double the latency. Now repeat in <b>Concurrency</b> mode with ten users. Each user waits for a response before issuing another request, so slower replies reduce the issue rate. In <b>Burst</b> mode every user sends just once.</p>
 <div id="lab-workload" class="lab" data-lab="workload"></div>
+<p>That first figure of five is an instance of <strong>Little's Law</strong>: the average number of requests in a system equals their arrival rate times the average time each one spends inside, L = λ × W. Here 50 per second × 0.1 s = 5. It holds for any stable system, whatever the distributions, which makes it a free check on a simulator's output. Chapter 11 uses it that way.</p>
+<p>The modes are the two families of load generator. <strong>Rate</strong> mode is <strong>open-loop</strong>: requests arrive on their own schedule, however slow the system becomes. <strong>Concurrency</strong> mode is <strong>closed-loop</strong>: each user waits for an answer before sending again, so a slow system automatically receives less work. That makes closed-loop tests flattering. While the system stalls the users stop sending, so the requests that would have waited longest are never issued and never measured. The trap is called <strong>coordinated omission</strong>. When you care about latency under load, include an open-loop workload.</p>
 <h2>Will more database connections help?</h2><p>Half the clients use mobile and half use desktop. A balancer distributes their requests across four VMs. Every tenth key misses the cache, and every lookup queues an audit job. Compare the wait for request 5,000 with eight connections and with 64. At the end, compare the median (p50) with the time by which 99% have finished (p99). Then cut the database to eight cores and run both again.</p>
-<div id="lab-scale" class="lab" data-lab="scale"></div><p>A database with eight cores can run only eight reads at once in this model. Extra connections leave that limit in place. These timings describe the simulated system. Measuring how quickly the engine can run it requires a separate benchmark.</p><div class="turn"><a href="#practice-waits">← Waiting and failure</a><a href="dendrite.html#kernel-walkthrough">See the experiment specification →</a></div></section>
+<div id="lab-scale" class="lab" data-lab="scale"></div><p>A database with eight cores can run only eight reads at once in this model. Extra connections leave that limit in place. Real databases are less tidy. Connections beyond the core count share the processors, so each query slows down, and the extra coordination can even reduce throughput. A pool much larger than the core count rarely helps. These timings describe the simulated system. Measuring how quickly the engine can run it requires a separate benchmark.</p>
+<h2>Check the simulator with arithmetic</h2>
+<p>Before trusting a simulated number, estimate it by hand. Every tenth request misses the cache, so the burst asks the database for 500 reads of 5 ms: 2,500 ms of work. Eight connections share it eight ways, about 313 ms. Reaching the database takes about 9 ms and the trip back to the client about 14 ms, so the last request should settle near 336 ms. The simulation says 339 ms. With 64 connections the same sum gives 62 ms against 66 ms. The few milliseconds of difference come from details the estimate ignores, such as queues in front of the database and reads that do not divide evenly between connections. A large gap would mean that the estimate or the simulator is wrong, and finding out which is the fastest way to understand the model.</p>
+<p>The same experiment shows why this book reports percentiles. Nine requests in ten hit the cache and never meet the database queue, so the median is 36 ms in both runs while the p99 falls from 309 ms to 64 ms. An average would blend the two groups and hide both facts. Always look at the tail.</p><div class="turn"><a href="#practice-waits">← Waiting and failure</a><a href="#next-steps">Next · From toy to simulator →</a></div></section>
+<div class="part"><small>Part three &nbsp; / &nbsp; Build your own</small><h1>Trust the numbers</h1><p>The lookup program explains one request. A simulator that can support a decision also needs random inputs you can replay, resources that run out and a way to check its own answers.</p><p><a href="#next-steps">From toy to simulator</a></p></div>
+<section class="chapter" id="next-steps" data-title="From toy to simulator"><small>Chapter 11 &nbsp; / &nbsp; From toy to simulator</small><h1>A simulator you can trust</h1><p>Everything so far has been exact. Every link takes 1 ms, every read takes 5 ms and every run prints the same lines. Real traffic is lumpy. Requests bunch together, some take longer than others, and one slow moment can leave a queue behind it. This chapter adds the three things that let a simulator answer questions about load: randomness you can replay, a resource that can run out, and checks that tell you whether to believe the result.</p>
+<h2>Randomness you can replay</h2>
+<p>A computer's random numbers come from a <strong>pseudo-random generator</strong>, a deterministic function that turns a starting number, the <strong>seed</strong>, into a long sequence that looks random. The same seed gives the same sequence. Record the seed with the results and a random run is as reproducible as the lookup.</p>
+<div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; Random streams, as in queue.go<button class="copy">Copy</button></div><pre><code><span class="cm">// One stream per component: the run's seed plus a fixed stream number.</span>
+arrivalRNG := rand.<span class="ty">New</span>(rand.<span class="ty">NewPCG</span>(seed, <span class="num">1</span>))
+serviceRNG := rand.<span class="ty">New</span>(rand.<span class="ty">NewPCG</span>(seed, <span class="num">2</span>))
+
+<span class="cm">// Exponential gaps between arrivals make a Poisson process.</span>
+meanGap := float64(time.<span class="ty">Second</span>) / rate
+gap := time.<span class="ty">Duration</span>(arrivalRNG.<span class="ty">ExpFloat64</span>() * meanGap)</code></pre></div>
+<p>Notice that there are two generators. Suppose arrivals and service times shared one. Add a single extra draw for service, for example to model a retry, and every later arrival time would shift. Two runs that were meant to differ in one setting would differ everywhere. Giving each component its own <strong>stream</strong>, derived from the run's seed and a fixed stream number, keeps each sequence where it was. Go's <a href="https://pkg.go.dev/math/rand/v2"><code>math/rand/v2</code></a> package, available from Go 1.22, makes a stream a one-liner.</p>
+<p>Why exponential gaps? When requests come from many independent users, the gaps between arrivals are well described by an exponential distribution, and the arrivals form a <strong>Poisson process</strong>. It is the standard first assumption, and most queueing formulas are built on it.</p>
+<p>Randomness changes how you read results. One run is one sample. Before believing that a change helped, run several seeds and look at the spread. When you compare two designs, give both the same seeds, so that each request arrives at the same moment with the same amount of work in both. A difference in the results then comes from the design, not from luck. This technique is called <strong>common random numbers</strong>. Finally, a run that starts empty is briefly unrealistic, because the first requests find no queue. When you measure steady behaviour, discard an initial <strong>warm-up</strong> period or run long enough that it stops mattering.</p>
+<h2>A station with a limited number of cores</h2>
+<p>The lookup program gives every service unlimited cores. Chapter 10 showed what happens when that stops being true: requests wait for a database connection and the tail of the latency distribution stretches. To study waiting on its own, take a single station, such as the database, and model it as a fixed number of identical cores in front of one first-in, first-out queue.</p>
+<p>The companion program <code>queue.go</code> does exactly that. It keeps the lookup program's shape: a heap of events ordered by time, then kind, then sequence, with completions before arrivals at the same instant. Three things are new.</p>
+<ul>
+<li><strong>A timer.</strong> An arrival is not a packet crossing a link. It is an event the program schedules for itself. Each arrival creates the next one, so however many requests a run contains, the heap never holds more than one arrival plus one finish per core.</li>
+<li><strong>A resource that runs out.</strong> An arriving request takes a free core or joins the queue. A finishing request frees its core, which goes to the oldest waiting request. Those two handlers, <code>arrive</code> and <code>finish</code>, are the whole policy of the station.</li>
+<li><strong>Measurements over time.</strong> Between events nothing changes, so the program adds up “requests inside × time” and “busy cores × time” as one rectangle per interval. Dividing by the length of the run gives exact time averages.</li>
+</ul>
+<div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; queue.go · the arrival timer and the loop<button class="copy">Copy</button></div><pre><code><span class="cm">// emit is the scaffold's half of an arrival. It creates the request, draws</span>
+<span class="cm">// its service demand, schedules the next arrival and then calls arrive.</span>
+<span class="kw">func</span> (s *<span class="ty">Sim</span>) emit(id <span class="kw">int</span>) {
+	s.reqs = append(s.reqs, <span class="ty">Request</span>{<span class="ty">Arrived</span>: s.now, <span class="ty">Work</span>: s.nextWork()})
+	s.arrived++
+	<span class="kw">if</span> s.arrived &lt; s.limit {
+		s.later(s.nextGap(), arrive, id+<span class="num">1</span>) <span class="cm">// only one future arrival at a time</span>
+	}
+	s.arrive(id)
+}
+
+<span class="kw">func</span> (s *<span class="ty">Sim</span>) run() {
+	s.later(s.nextGap(), arrive, <span class="num">0</span>)
+	<span class="kw">for</span> s.future.<span class="ty">Len</span>() &gt; <span class="num">0</span> {
+		e := heap.<span class="ty">Pop</span>(&amp;s.future).(<span class="ty">Event</span>)
+		s.advance(e.<span class="ty">At</span>)
+		<span class="kw">if</span> e.<span class="ty">Kind</span> == arrive {
+			s.emit(e.<span class="ty">ID</span>)
+		} <span class="kw">else</span> {
+			s.finish(e.<span class="ty">ID</span>)
+		}
+		s.check()
+	}
+}</code></pre></div>
+<p>After every event a function called <code>check</code> tests three rules that no correct station can break. No more cores are busy than exist. Every request inside is either on a core or waiting. No core sits idle while a request waits. A mistake in either handler stops the run at the first event where the books do not balance, with a message naming the likely cause.</p>
+<pre class="commands">go run queue.go
+go run queue.go -service-dist exp
+go run queue.go -service-dist exp -cores 2 -rate 1600
+go run queue.go -arrivals even -rate 990
+go run queue.go -seed 2</pre>
+<!-- queue.go: the download link and full listing are added once the station handlers are verified. -->
+<p>The first command simulates 200,000 requests and prints a short report.</p>
+<pre class="commands">model        M/D/1 · 200000 requests at 800/s · mean service 1ms · seed 1
+utilisation  79.8% (offered 80.0%)
+wait         mean 2ms
+latency      mean 3ms · p50 2.26ms · p99 11.7ms · max 27.64ms
+theory       mean 3ms for this model in the long run
+little       L = 2.3930 requests in the system · λ × W = 2.3930
+order        first-in, first-out</pre>
+<p>The first line names the model in <strong>Kendall's notation</strong>: arrivals / service / cores. M means memoryless: random, drawn from an exponential distribution. D means deterministic: fixed. M/D/1 is random arrivals, a fixed 1 ms of work and one core. <strong>Utilisation</strong>, written ρ (rho), is the fraction of time the cores are busy: arrival rate × mean work ÷ cores, here 800 per second × 1 ms = 80%. The <em>theory</em> line gives the long-run answer from a queueing formula where one exists. The <em>little</em> line is one of the checks described below.</p>
+<h2>Queues come from variability</h2>
+<p>At 80% utilisation the core is idle a fifth of the time, yet the average request waits 2 ms for 1 ms of work. The wait does not come from a lack of capacity. It comes from bunching. Random arrivals sometimes come close together, and the queue built in a busy moment takes time to drain. The table gives the long-run mean latency for 1 ms of work at several utilisations.</p>
+<div class="scroll table" tabindex="0"><table>
+<thead>
+<tr><th>Utilisation</th><th style="text-align: right;">D/D/1 · even arrivals, fixed work</th><th style="text-align: right;">M/D/1 · random arrivals</th><th style="text-align: right;">M/M/1 · random arrivals and work</th></tr>
+</thead>
+<tbody>
+<tr><td>50%</td><td style="text-align: right;">1 ms</td><td style="text-align: right;">1.5 ms</td><td style="text-align: right;">2 ms</td></tr>
+<tr><td>80%</td><td style="text-align: right;">1 ms</td><td style="text-align: right;">3 ms</td><td style="text-align: right;">5 ms</td></tr>
+<tr><td>90%</td><td style="text-align: right;">1 ms</td><td style="text-align: right;">5.5 ms</td><td style="text-align: right;">10 ms</td></tr>
+<tr><td>95%</td><td style="text-align: right;">1 ms</td><td style="text-align: right;">10.5 ms</td><td style="text-align: right;">20 ms</td></tr>
+<tr><td>99%</td><td style="text-align: right;">1 ms</td><td style="text-align: right;">50.5 ms</td><td style="text-align: right;">100 ms</td></tr>
+</tbody>
+</table></div>
+<p>Read the table by column first. With perfectly even arrivals and fixed work, nothing ever waits until the core is completely full. Random arrivals alone create a queue, and making the work random as well doubles the time spent waiting. Then read it by row. Going from 90% to 99% busy multiplies the M/M/1 latency by ten, because waiting grows like 1 / (1 − ρ). That is why capacity planners leave headroom, and why a burst that briefly asks for more than 100%, like Chapter 10's, leaves a backlog that takes hundreds of milliseconds to clear.</p>
+<p>The simulator agrees with these numbers, within limits that are themselves a lesson. With 200,000 requests, five seeds of M/M/1 at 80% gave means between 4.93 and 5.05 ms against a long-run 5 ms. At 90% they spread from 9.87 to 10.37 ms. At 99%, two seeds gave 112 ms and 239 ms against 100 ms. Near saturation a queue remembers its past for a long time, so a run needs far more requests, or far more seeds, before its average settles.</p>
+<h2>Check your simulator</h2>
+<p>A simulator always produces numbers. The hard part is knowing whether to believe them. Use several independent checks, because each catches a different kind of mistake.</p>
+<ol>
+<li><strong>Work a tiny case by hand.</strong> The 24 ms table in <a href="#return">Chapter 6</a> is exactly this. Keep such cases and re-run them after every change.</li>
+<li><strong>Check conservation.</strong> Everything that enters must leave or still be inside. <code>queue.go</code> checks this after every event, which turns a silent bookkeeping error into an immediate stop.</li>
+<li><strong>Compare with a known answer.</strong> Configure the simulator to match a model that has a formula, and compare. <code>queue.go</code> prints a textbook mean next to its own whenever a formula exists for the model.</li>
+<li><strong>Apply Little's Law.</strong> On any run that starts and ends empty, the time-averaged number inside equals the arrival rate times the mean time inside, exactly. <code>queue.go</code> prints both sides. If they ever differ, the bookkeeping is wrong.</li>
+<li><strong>Check determinism.</strong> Run twice with the same seed and compare the output byte for byte.</li>
+<li><strong>Keep golden traces.</strong> Save the output of a version you trust and compare against it after every change, as in <a href="#program">Chapter 7</a>.</li>
+<li><strong>Estimate first.</strong> Work out the answer roughly before you run, as Chapter 10 did for the database pool. A large disagreement means one of the two is wrong, and finding out which is the fastest way to learn the model.</li>
+</ol>
+<h2>Mistakes almost everyone makes once</h2>
+<div class="scroll table" tabindex="0"><table>
+<thead>
+<tr><th>Mistake</th><th>What you see</th><th>Fix</th></tr>
+</thead>
+<tbody>
+<tr><td>Time as a floating-point number</td><td>Events that should tie run in a varying order</td><td>Integer nanoseconds, such as <code>time.Duration</code></td></tr>
+<tr><td>No tie-breaker</td><td>The same input gives a different trace</td><td>Order by time, then phase, then sequence</td></tr>
+<tr><td>Ranging over a map</td><td>Output order changes between runs</td><td>Sort the keys first</td></tr>
+<tr><td>Calling <code>time.Now()</code> in a handler</td><td>Results depend on when you ran the program</td><td>Let only the simulated clock tell the time</td></tr>
+<tr><td>Scheduling in the past</td><td>A believable trace that is wrong</td><td>Reject negative delays</td></tr>
+<tr><td>No horizon</td><td>A periodic event keeps the loop running forever</td><td>Stop at a virtual end time</td></tr>
+<tr><td>Sharing a mutable payload</td><td>A packet changes while it is in flight</td><td>Copy at the send boundary</td></tr>
+<tr><td>Reporting only averages</td><td>A healthy mean hides a terrible tail</td><td>Report p50, p99 and the maximum</td></tr>
+<tr><td>One run, one seed</td><td>A lucky run looks like an improvement</td><td>Several seeds, and the same seeds for both designs</td></tr>
+<tr><td>Closed-loop load only</td><td>A slowdown looks like lower load</td><td>Also run an open-loop workload</td></tr>
+<tr><td>Unbounded queues everywhere</td><td>Latency grows without limit instead of failing</td><td>Model limits and rejection, as Chapter 9 does</td></tr>
+</tbody>
+</table></div>
+<h2>Where to go next</h2>
+<ul>
+<li>Give the queue a limit and reject arrivals when it is full. Latency stops growing, and failures appear instead.</li>
+<li>Put two stations in a row, such as a VM and a database, and find out which one sets the latency.</li>
+<li>Add a timeout and a retry to the caller. Retries add load exactly when the system is slowest.</li>
+<li>Replace the database's fixed 5 ms in <code>lookup.go</code> with a station like this one, and run Chapter 10's experiment with randomness.</li>
+</ul>
+<h2>Glossary</h2>
+<div class="scroll table" tabindex="0"><table>
+<thead>
+<tr><th>Term</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td>Discrete-event simulation</td><td>A simulation that jumps from one scheduled change to the next instead of ticking.</td></tr>
+<tr><td>Virtual time</td><td>The simulated clock, <code>now</code>. It moves only when the loop takes an event.</td></tr>
+<tr><td>Future event list</td><td>The scheduled changes not yet applied. Here, a heap ordered by time.</td></tr>
+<tr><td>Phase</td><td>A rank that orders different kinds of event at the same instant.</td></tr>
+<tr><td>Sequence number</td><td>A counter stamped on each event so that remaining ties break in scheduling order.</td></tr>
+<tr><td>Horizon</td><td>A virtual time at which a run stops, even if work remains.</td></tr>
+<tr><td>Deterministic</td><td>Always producing the same output from the same inputs.</td></tr>
+<tr><td>Seed and stream</td><td>The number that fixes a pseudo-random sequence, and an independent sequence for each component.</td></tr>
+<tr><td>Continuation</td><td>The saved context and next step that let a reply resume the work that asked for it.</td></tr>
+<tr><td>Critical path</td><td>The chain of steps the final answer depended on. Only shortening it reduces latency.</td></tr>
+<tr><td>Utilisation (ρ)</td><td>The fraction of time a resource is busy.</td></tr>
+<tr><td>Little's Law</td><td>Average number inside = arrival rate × average time inside, or L = λW.</td></tr>
+<tr><td>Open-loop and closed-loop load</td><td>Arrivals on their own schedule, compared with users who wait for an answer before sending again.</td></tr>
+<tr><td>Coordinated omission</td><td>Missing the worst latencies because a closed-loop load generator stops sending while the system stalls.</td></tr>
+<tr><td>Percentile</td><td>p99 is the time by which 99% of requests have finished. p50 is the median.</td></tr>
+<tr><td>Common random numbers</td><td>Giving two designs under comparison the same random inputs.</td></tr>
+<tr><td>At-least-once delivery</td><td>A message is never lost but may arrive more than once.</td></tr>
+<tr><td>Idempotent</td><td>Having the same effect whether it is done once or twice.</td></tr>
+</tbody>
+</table></div>
+<h2>Further reading</h2>
+<ul>
+<li>Jerry Banks, John S. Carson, Barry L. Nelson and David M. Nicol, <em>Discrete-Event System Simulation</em>. The standard textbook on how simulators work and how to analyse their output.</li>
+<li>Averill M. Law, <em>Simulation Modeling and Analysis</em>. Goes deeper into input distributions, warm-up and confidence intervals.</li>
+<li>Mor Harchol-Balter, <em>Performance Modeling and Design of Computer Systems: Queueing Theory in Action</em>. Queueing theory for computer scientists, including utilisation, Little's Law and scheduling policies such as first-in, first-out.</li>
+<li><a href="https://simpy.readthedocs.io/">SimPy documentation</a>. A small process-oriented simulator in Python, useful for comparing the two styles.</li>
+<li>Will Wilson, “Testing Distributed Systems w/ Deterministic Simulation”, Strange Loop 2014. How FoundationDB used a deterministic simulator to find bugs before its users did.</li>
+<li>Gil Tene, “How NOT to Measure Latency”. Percentiles, tails and coordinated omission.</li>
+<li>John D. C. Little, <a href="https://doi.org/10.1287/opre.9.3.383">“A Proof for the Queuing Formula: L = λW”</a>, <em>Operations Research</em>, 1961.</li>
+</ul><div class="turn"><a href="#practice-load">← Load experiments</a><a href="dendrite.html#kernel-walkthrough">See the experiment specification →</a></div></section>
 <footer><a href="#top">↑ Back to the beginning</a> · <a href="dendrite.html">Project specification ↗</a></footer>
 </article></main>
 <script>'use strict';
@@ -1100,10 +1329,6 @@ document.addEventListener('click',e=>{
  if(!e.target.closest('#menu')&&(!rail.contains(e.target)||e.target.closest('a')))rail.classList.remove('open');
  if(e.target!==search)hits.hidden=true;
 });
-const index=all('section p,section li,section tr,section pre,section h1,section h2,.labtop').map((el,i)=>{
- if(!el.id)el.id='entry-'+i;
- return {id:el.id,title:el.closest('section').dataset.title,text:el.tagName==='TR'?Array.from(el.cells,c=>c.textContent).join(' · '):el.textContent.trim()};
-});
 let printState=[];
 addEventListener('beforeprint',()=>{activeStop();printState=all('article details:not([open])');printState.forEach(x=>x.open=true)});
 addEventListener('afterprint',()=>printState.forEach(x=>x.open=false));
@@ -1301,7 +1526,7 @@ const stories={
 function setupBook(el,number){
  const name=el.dataset.story,[title,fields,build]=stories[name],get=s=>$(s,el);
  let data=[],i=0,timer;
- el.innerHTML='<div class="labtop"><b>'+title+'</b><small>Plate '+(number+1)+'</small></div><div class="fields">'+fields.map(([lab,v])=>'<label>'+lab+' <select>'+v.map(k=>'<option>'+k+'</option>').join('')+'</select></label>').join('')+(name==='journey'?'<button class="skipdb">Database arrival</button><button class="skipend">Final reply</button>':'')+'</div><div class="viz" tabindex="0"></div><div class="summary"></div><div class="controls"><button class="play">▶ Play</button><button class="prev">Back</button><button class="next">Step</button><button class="reset">Reset</button><select class="speed" aria-label="Playback speed"><option>0.5×</option><option selected>1×</option><option>2×</option></select><span class="count"></span></div><div class="scrub"><input type="range" aria-label="Walk through diagram" min="0" value="0"><output></output></div><div class="snippet"></div><div class="additional"></div>';
+ el.innerHTML='<div class="labtop"><b>'+title+'</b><small>Plate '+(number+1)+'</small></div><div class="fields">'+fields.map(([lab,v])=>'<label>'+lab+' <select>'+v.map(k=>'<option>'+k+'</option>').join('')+'</select></label>').join('')+(name==='journey'?'<button class="skipdb">Database arrival</button><button class="skipend">Final reply</button>':'')+'</div><div class="viz" tabindex="0"></div><div class="summary" aria-live="polite"></div><div class="controls"><button class="play">▶ Play</button><button class="prev">Back</button><button class="next">Step</button><button class="reset">Reset</button><select class="speed" aria-label="Playback speed"><option>0.5×</option><option selected>1×</option><option>2×</option></select><span class="count"></span></div><div class="scrub"><input type="range" aria-label="Walk through diagram" min="0" value="0"><output></output></div><div class="snippet"></div><div class="additional"></div>';
  const slider=get('input'),play=get('.play'),speed=get('.speed');
  function show(){
   const f=data[i];get('.viz').innerHTML=f.body;
@@ -1343,5 +1568,11 @@ function setupBook(el,number){
  reset()
 }
 all('.story').forEach(setupBook);
+// Build the search index after the plates exist, so their titles are searchable. Index only a plate's
+// title: the rest of it is redrawn on every step.
+const index=all('section p,section li,section tr,section pre,section h1,section h2,.labtop').filter(el=>el.matches('.labtop')||!el.closest('.story')).map((el,i)=>{
+ if(!el.id)el.id='entry-'+i;
+ return {id:el.id,title:el.closest('section').dataset.title,text:el.tagName==='TR'?Array.from(el.cells,c=>c.textContent).join(' · '):el.textContent.trim()};
+});
 </script>
 </body></html>
