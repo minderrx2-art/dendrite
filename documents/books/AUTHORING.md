@@ -1,8 +1,8 @@
-# Writing a Dendrite book
+# Writing a Dendrite book or blog post
 
-The books in this folder teach the ideas behind Dendrite to a programmer who has little systems experience. Each idea is explained in Go, with a program the reader can run and change. They are books, not reference pages: each lesson asks a question, answers it with a story, and ends with an exercise.
+Read [the teaching brief](CLAUDE.md) for the learning path, audience and project experiments. This guide covers the HTML, Go examples, exercises, figures and verification tools. Use the same framework for a standalone post and for lessons in a book.
 
-This file is for anyone writing or editing a lesson. The model is `one-goroutine/01-what-runs-when/`. When this guide and that lesson disagree, fix whichever is wrong. Do not copy the mistake.
+**A whole book or standalone blog post may be at most 40 A4 pages.** There is no minimum length or word count. Use [the first concurrency lesson](one-goroutine/01-what-runs-when/index.html) as a technical example. Choose the amount of explanation and number of figures the reader needs. [Check the complete publication](#check-the-complete-publication) before handing it over.
 
 ## Layout
 
@@ -11,7 +11,7 @@ documents/
 ├── go.mod                        one module for every book: dendrite.local/documents, Go 1.26, stdlib only
 ├── index.html                    the library: every book in reading order
 ├── simulation-engine.html        book 1, self-contained (it does not use this framework)
-├── examples/                     book 1's programs; chapters 12 and 13 have folders with exercises
+├── examples/                     companion Go examples for book 1
 └── books/
     ├── AUTHORING.md              this file
     ├── assets/book.css           shared styles
@@ -29,7 +29,7 @@ documents/
             ├── figures.js        the page's plates, labs and drawings
             ├── generated.js      generated: sources, declaration ranges, captured runs and records
             └── exercise/
-                ├── main.go       main.go with one or two function bodies emptied
+                ├── main.go       main.go with TODO(you) gaps for the reader
                 └── exercise_test.go   checks that name the likely mistake
 ```
 
@@ -52,7 +52,7 @@ So:
 Match book 1 and lesson 01.
 
 - Second person and present tense: "You start a goroutine. It waits in a queue."
-- Short sentences, about 14 words on average. One idea per paragraph.
+- Prefer short sentences and one idea per paragraph.
 - British spelling in prose: behaviour, colour, analyse, utilisation, realise. Go identifiers and quotations stay as they are.
 - No em dashes. Use a comma, colon, full stop or parentheses instead. Use an en dash only for ranges: 01–03, 2–5 ms.
 - Numbers: thousands separators (10,000), a space before units (10 ms, 2 KB, 64 MiB), × for speeds and multiples (2×).
@@ -90,18 +90,11 @@ Copy `one-goroutine/01-what-runs-when/index.html` and keep its skeleton:
 
 The page has no `<aside>` or `<header>`: `book.js` builds the sidebar, the header bar, search, the previous and next links, and the contents of the cover from `manifest.js`.
 
-A lesson usually has:
+Open with a problem the reader will encounter in Dendrite. Give each `h2` an `id` for the contents and search tools. Link the implementation decision to the relevant specification section.
 
-- an opening of two or three paragraphs that ties the question to Dendrite and to the previous lesson;
-- four to seven h2 sections, each with an `id` (bookgen refuses an h2 without one);
-- listings from `main.go`, referenced by declaration name;
-- "Try it" runs that show real output;
-- at least two figures: a plate or lab, and a diagram or chart;
-- two or three "Predict the result" checkpoints;
-- one "In Dendrite" callout that links into the specification;
-- the exercise, a table of common mistakes where useful, and a recap of four to six points.
+Use listings from the Go source by declaration name and show real captured runs. Pair a diagram with an experiment that changes a meaningful input. Let the reader predict the effect, then explain the result. Use interactive plates, labs, charts, checkpoints and mistake tables where they clarify the mechanism.
 
-Aim for 2,500–4,000 words of prose. A long lesson is fine if every section earns its place.
+Each lesson folder needs a checked exercise. A chapter within that lesson can be as short as the explanation needs. Close with what the reader can now build or test. Avoid repeating the same material in a recap.
 
 ## Markup reference
 
@@ -162,10 +155,10 @@ Give a listing an `id` when a plate links to it (`listing: 'listing-fanout'` in 
 <div class="callout"><small>In Dendrite</small><p>… <a href="../../../dendrite.html#architecture">architecture</a> …</p></div>
 
 <div class="exercise"><small>Your turn</small>
-<h2 id="your-turn">Write <code>merge</code> yourself</h2>
+<h2 id="your-turn">Write <code>fanOut</code> yourself</h2>
 <p>What to do, and how you will know it works.</p>
-<pre class="listing" data-src="exercise/main.go" data-decl="merge"></pre>
-<pre class="commands">cd books/one-goroutine/03-channels/exercise
+<pre class="listing" data-src="exercise/main.go" data-decl="fanOut"></pre>
+<pre class="commands">cd books/one-goroutine/01-what-runs-when/exercise
 go test
 go test -race</pre>
 <details><summary>Hint 1 · the shape</summary><p>…</p></details>
@@ -175,13 +168,13 @@ go test -race</pre>
 <div class="recap"><small>Recap</small><ul><li>…</li></ul></div>
 ```
 
-Links: specification anchors are `../../../dendrite.html#kernel-world`, book 1 is `../../../simulation-engine.html#lab-cpu`, other lessons are `../03-channels/index.html#select`. `bookgen check` verifies every relative link and anchor. Plain tables use `<div class="scroll table" tabindex="0"><table>…</table></div>`.
+From a lesson folder, link to the specification with `../../../dendrite.html#kernel-world`, book 1 with `../../../simulation-engine.html#lab-cpu` or another lesson with `../01-what-runs-when/index.html`. Use existing destinations and check the anchors. Plain tables use `<div class="scroll table" tabindex="0"><table>…</table></div>`.
 
 ## The program
 
 - `main.go` is `package main`, uses only the standard library, and runs with `go run .`.
 - Start the file with a comment that names the lesson and lists the commands to try.
-- One program, several modes chosen by flags (`-mode`, `-n`, `-json`). The default mode is the lesson's main story and should finish instantly with deterministic output.
+- Use flags such as `-mode`, `-n` and `-json` when the experiment needs them. The default run should tell the main story and finish quickly with deterministic output.
 - Each concept the page explains should be a declaration the page can list by name: a small function, a type, a method. Doc comments are part of the listing, so write them for the reader.
 - Comments explain why, briefly. The page carries the long explanation.
 - Modes that demonstrate a bug (a data race, a deadlock, a leak) must still terminate, and must not hang `bookgen build`. Guard deadlock demonstrations with a timeout, or let the Go runtime detect them ("all goroutines are asleep") and show that output with `data-cmd`.
@@ -192,14 +185,14 @@ Links: specification anchors are `../../../dendrite.html#kernel-world`, book 1 i
 
 ## The exercise
 
-The exercise is `main.go` with one or two function bodies removed. The reader fills them in.
+Choose a meaningful implementation decision for the reader to make. Remove the relevant function bodies from the exercise copy of the program. Keep the reference solution in the lesson folder and point to it separately after the task and hints.
 
 - A gap is a whole function body. Its doc comment keeps the original text and adds a paragraph that starts with `TODO(you)`: roughly how many lines, then hints in bullet points. The body returns zero values (`return nil`, `return 0, nil`) so the file compiles.
 - Everything else must be byte-for-byte identical to `main.go`, except the file's header comment and the import block. bookgen splices the reference bodies (and imports) back in to prove the exercise is solvable, and reports any other difference.
 - `exercise_test.go` holds the checks. They must fail on the empty gaps and pass with the reference bodies. Write each failure message so it names the most likely mistake and how to fix it: "fanOut returned while 3 of 8 calls were still running. Call wg.Wait() before you return the results." Order the checks from the simplest to the subtlest.
 - Put `//bookgen:race` in `exercise_test.go` when the checks should run with `-race` (for anything about shared memory).
 - Tests that involve time should use `testing/synctest` so they run instantly and never flake. Never assert on wall-clock timing with tight margins.
-- The page shows the gap with `data-src="exercise/main.go"`, gives commands, and offers two or three hints in `<details>`, each tied to a failure message.
+- The page shows the gap with `data-src="exercise/main.go"`, gives commands and offers hints in `<details>` tied to likely test failures. Let the reader try the exercise before revealing the solution.
 
 ## Figures
 
@@ -241,7 +234,7 @@ A frame is `frame(time, note, body, state, more)`:
 - `more.snippet` (plates) picks the code to show: `{ decl: 'fanOut', find: 'wg.Wait()', span: 1 }` shows `span` lines starting at the first line of `fanOut` that contains `find`. `{ decl: 'fanOut' }` shows the whole declaration. Add `file: 'other.go'` for another file.
 - `more.extra` is a line of text under the snippet. `more.table` is an HTML table for this frame's table view.
 
-A plate walks through one piece of code, step by step, with no more than about 15 frames. A lab lets the reader change two or three settings and see the consequence, often over a hundred or more frames.
+A plate walks through a piece of code step by step. Keep the sequence short enough to follow. A lab lets the reader change a setting and see the consequence.
 
 ### The kit
 
@@ -287,19 +280,27 @@ Figures always sit on a dark surface (`#102239`), in light and dark mode alike.
 
 ## Build, check, look
 
-From `documents/`:
+From `documents/`, substitute the lesson you are editing for the example below.
 
 ```
-go run ./books/tools/bookgen build one-goroutine/04-one-owner   # this lesson's generated.js, and the book's manifest.js
-go run ./books/tools/bookgen check one-goroutine/04-one-owner   # structure, listings, figures, exercise, links
-node books/tools/check-figures.mjs one-goroutine/04-one-owner   # every figure, every setting
-go test -race ./books/one-goroutine/04-one-owner/               # the lesson's own tests
-gofmt -l books && go vet ./books/one-goroutine/04-one-owner/...
+lesson=one-goroutine/01-what-runs-when
+go run ./books/tools/bookgen build "$lesson"   # generated.js and the book's manifest.js
+go run ./books/tools/bookgen check "$lesson"   # structure, listings, figures, exercise, links
+node books/tools/check-figures.mjs "$lesson"   # every figure, every setting
+go test -race "./books/$lesson/"               # the lesson's own tests
+gofmt -l "books/$lesson" && go vet "./books/$lesson/..."
 ```
 
-Rebuild after every change to a Go file: `check` fails when `generated.js` is stale. A link to a lesson that someone else is still writing shows as broken until that lesson exists. Ignore it, but make sure the slug is right.
+Rebuild after changes to Go sources, captured runs or page content. `check` detects stale Go sources. Verify links in the cover and library as well. Leave planned destinations as plain text until they exist.
 
-Then serve `documents/` (`python3 -m http.server -d documents 8000`) and read the lesson in a browser. Step through every figure at every setting. Check that the console is clear and that dark mode, a 400-pixel-wide window and print preview all work.
+From the same directory, run `python3 -m http.server 8000 --bind 127.0.0.1` and read the lesson in a browser. Step through the figures and check the extreme settings. Check the console, dark mode, a 400-pixel-wide window and print preview.
+
+## Check the complete publication
+
+1. Open the finished HTML in a browser. Wait for the listings, captured output and diagrams to render. Expand instructional details, including hints, answers, full listings and worked solutions. Make sure a printed diagram and its caption convey the result without playback.
+2. Print to PDF on A4 portrait paper at 100% scale with default margins and browser headers and footers off. Include the cover, contents, all lessons, diagrams, code, exercises, solutions, glossary and any other published material. Count what is printed, including code presented in the publication. Companion source files on disk do not add pages of their own.
+3. For a multi-file book, print each part once in reading order and sum the PDF page counts. Check for clipped code, illegible diagrams and missing explanations. Record the total in the handover. If print verification was unavailable, say so. A word count cannot verify the limit.
+4. If the total exceeds **35 pages**, remove repetition and tangents first. If the remaining material needs more room, split it into independently useful publications with their own learning outcomes. Keep the type readable and retain the exercises and explanations.
 
 ## Before you call a lesson done
 
@@ -308,9 +309,10 @@ Then serve `documents/` (`python3 -m http.server -d documents 8000`) and read th
 - [ ] Every listing comes from the code by declaration name. No pasted copies of code that exists in `main.go`.
 - [ ] Every run without `data-volatile` is deterministic. `bookgen build` twice gives the same `generated.js`, measurements aside.
 - [ ] The default `go run .` finishes in under a second, and no run can hang.
-- [ ] At least one plate or lab and one diagram or chart, each with a title, a caption and a table view where it is a chart.
-- [ ] Two or three checkpoints, each with an answer that gives the reason.
+- [ ] Diagrams explain the mechanism, figures have titles and captions, and charts have table views.
+- [ ] The reader can change an input and explain the observed result.
 - [ ] The "In Dendrite" callout links to the right part of `dendrite.html`.
 - [ ] The exercise fails as given, passes with the reference, and every failure message names a likely mistake.
 - [ ] `bookgen check`, `check-figures.mjs`, `go vet`, `gofmt` and `go test -race` are all clean.
-- [ ] The recap matches what the lesson taught, and the last section leads into the next lesson.
+- [ ] The reader can identify what they can now implement or test in Dendrite.
+- [ ] The complete book or standalone post passes the print check.
