@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dendrite · Request, reply and the code in between · 02 Which request owns this reply</title>
+<link rel="stylesheet" href="../../assets/book.css">
+<script>try{if(localStorage.getItem('dendrite-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
+</head>
+<body data-page="lesson" data-lesson="02-which-request">
+<a href="#lesson" class="skip">Skip to the lesson</a>
+<main id="top">
+<article>
+<section class="chapter" id="lesson" data-title="Which request owns this reply" data-summary="Calls, correlation and traces. Matching replies that come back out of order, and what a caller can know when one never comes.">
+<small>Lesson 02 &nbsp; / &nbsp; Which request owns this reply</small>
+<h1>Which request owns this reply?</h1>
+<p>In lesson 01 the reply carried one extra field, its correlation, and A had a single call to match it to. Now A asks two services at once: a slow question to B and a quick one to C. C answers first. Which of A's calls does that answer end, and how does A know? Then a harder question: what does A know when an answer never comes?</p>
+<p>This lesson builds the caller's side of a call: the code that decides which call each reply ends, and when to stop waiting. By the end you will have written the two functions that give every call exactly one outcome.</p>
+
+<h2 id="two-calls">Two calls, answered out of order</h2>
+<p>A <strong>call</strong> is the caller's record of one request: who must answer it, and by when. While the caller waits, the call is <strong>pending</strong>. In this program a call's ID is its request's message ID, so a reply's correlation is the key that finds it. Run the program. A sends <code>m1</code> to B, whose work takes 5 ms, and <code>m2</code> to C, whose work takes 1 ms.</p>
+<pre class="run" data-run=""></pre>
+<p>C's answer, <code>m3</code>, comes back first and ends <code>m2</code> after 4 ms. B's answer, <code>m4</code>, ends <code>m1</code> after 8 ms. A does not have to wait for its calls in the order it made them, because each reply names its request.</p>
+<figure class="chartbox" data-draw="calls" data-alt="Reply m3 from C with correlation m2 points at the row for call m2 in A's table of calls; the row for m1, sent to B, is untouched."><figcaption><b>The reply names its call.</b> A keeps one record for every call it has made. <code>m3</code> carries correlation <code>m2</code>, so the lookup finds the right record whatever order the answers arrive in.</figcaption></figure>
+<details class="checkpoint"><summary><small>Predict the result</small>A simpler caller remembers only “the call I am waiting for” and gives each reply to the oldest call still pending. What does it report for this run?</summary><div>Both calls succeed, after 4 ms and 8 ms, so the numbers look right. But <code>m1</code> ends with C's answer and <code>m2</code> with B's: each request gets the other one's answer. Nothing crashes and no count is wrong, which is what makes the bug dangerous. The <a href="../../../../spec/dendrite.html#kernel-async-2">specification</a> warns about exactly this: a single global current request would misroute data.</div></details>
+
+<h2 id="trace">One journey through the log</h2>
+<p>With two calls in flight the log interleaves them. A <strong>trace</strong> groups every message of one journey: a new request starts a trace, and every message it causes keeps the trace's ID. Here <code>t1</code> is the slow request and its reply, and <code>t2</code> the fast one. <code>go run . -trace t1</code> prints only the slow request's journey, and the rest of this lesson follows <code>t1</code> that way. Both IDs live on the message, and the call keeps the request's.</p>
+<pre class="listing" data-decl="Message,Call"></pre>
+
+<h2 id="silence">When no answer comes</h2>
+<p>A network can lose a packet, and nothing tells the sender: the packet never arrives. So every call has a <strong>deadline</strong>, the moment the caller stops waiting, and a <strong>timeout</strong>, the event at the deadline that ends the call if it is still pending. <code>request</code> schedules the timeout as soon as it sends the request.</p>
+<pre class="listing" data-decl="(*World).request"></pre>
+<p>Lose the request on its way to B, then keep the request and lose B's answer instead:</p>
+<pre class="run" data-run="-drop m1 -trace t1"></pre>
+<pre class="run" data-run="-drop m4 -trace t1"></pre>
+<p>From A's side the two runs are the same: a request, silence, and a timeout at 20 ms. In the second, B did the work. If that work was a payment or a database write, it happened, and A cannot tell. Book 5 asks what a caller should do about that. For now the rule is that the call times out exactly once and A moves on.</p>
+
+<h2 id="late">Late, twice or from a stranger</h2>
+<p>Keep every packet, but make B slow: 25 ms of work, more than A will wait.</p>
+<pre class="run" data-run="-cost 25ms -trace t1"></pre>
+<p><code>m4</code> arrives after the call is over. It is a <strong>late</strong> reply, and it settles nothing: A records it and moves on. Two more kinds of reply end nothing. A <strong>duplicate</strong> answers a call that has already succeeded. An <strong>orphan</strong> names no call of A's, or comes from a service the call was not sent to: a correlation alone does not let C end a call that A made to B. The <a href="../../../../spec/dendrite.html#network-delivery-rules">network chapter</a> covers all three: “Record late, duplicate or orphaned responses without invoking a second callback.” A pending call becomes succeeded or timed out, once, and nothing changes it afterwards.</p>
+
+<h2 id="change-one-thing">Change one thing: a millisecond of work</h2>
+<p>Give B 16 ms of work, then 17 ms, and predict both outcomes before you run them. A needs 1 ms to cross to B, B's work, 1 ms back and 1 ms of its own.</p>
+<pre class="run" data-run="-cost 17ms -trace t1"></pre>
+<p>With 16 ms of work, A finishes <code>m4</code> at 19 ms, before the deadline, and <code>m1</code> succeeds. With 17 ms, A finishes it at exactly 20 ms, the deadline itself. The timeout and the settlement are due at the same instant, and the phases decide: an expiry is phase 2 and completed work is phase 3, so the timeout runs first and <code>m4</code> is late. <a href="../../simulation-engine/index.html#lab-async">Book 1's chapter 9</a> plays the same race with a cache. Try each setting in the lab, and lose each message.</p>
+<div class="lab" data-figure="deadline"></div>
+<details class="checkpoint"><summary><small>Write a test</small>A simulator that ran completions before expiries would let the 17 ms reply succeed. Write a test that catches it and shows the boundary.</summary><div><p>Test both sides of the tie. A simulator with the phases swapped fails the first line, and one with an off-by-one deadline fails the second.</p>
+<pre class="listing" data-src="main_test.go" data-decl="TestTimeoutWinsATieAtTheDeadline"></pre></div></details>
+
+<div class="callout"><small>In Dendrite</small>
+<p>The engine keeps this record in two places. The <a href="../../../../spec/dendrite.html#kernel-calls-0">call table</a> holds each call's status, and the caller's continuation, found by the call's ID, says where its outcome goes. In the specification's <a href="../../../../spec/dendrite.html#kernel-async-0"><code>completeChild</code></a>, a response must find its continuation, come from the expected sender and finish before the deadline, or it is recorded and goes no further. Four things differ from this lesson. Calls have their own IDs, separate from message IDs, because a forwarded call involves several messages (lesson 03). A settled call's timer is removed from the heap instead of firing and finding nothing to do. A response still queued at the deadline is dropped without using the caller's CPU. And each continuation records its owner's generation, so a reply to a call made before a crash finds nothing (book 5). The default timeout is 1 s.</p></div>
+
+<div class="exercise"><small>Your turn</small>
+<h2 id="your-turn">Give every call one outcome</h2>
+<p>The folder <code>exercise/</code> next to this page holds the same program with <code>settle</code> and <code>expire</code> emptied out. Fill them in. Together they take about fifteen lines, and they decide the outcome of every call. The checks run from the simplest to the subtlest, and each failure names the most likely mistake.</p>
+<pre class="listing" data-src="exercise/main.go" data-decl="(*World).settle,(*World).expire"></pre>
+<pre class="commands">cd books/request-reply/02-which-request/exercise
+go test               # eight checks, simplest first
+go run .              # m2 after 4 ms, m1 after 8 ms
+go run . -cost 17ms   # m1 times out, and B's answer is late</pre>
+<details><summary>Hint 1 · the lookup</summary><p><code>c, ok := w.calls[reply.Correlation]</code>. When <code>ok</code> is false, <code>c</code> is nil, so test <code>ok</code> before you read <code>c.Target</code>. A <code>switch</code> with no expression runs the first case whose condition is true.</p></details>
+<details><summary>Hint 2 · “changed m1” or “settled m1, which went to B”</summary><p>Check in this order: no call, or the wrong sender, is an orphan. Then the call's status: timed out means late, succeeded means duplicate. Only a pending call succeeds.</p></details>
+<details><summary>Hint 3 · “after its stale timer”</summary><p><code>expire</code> starts with <code>if c.Status != pending { return }</code>. The timer was set when the request left, so it fires even when a reply has settled the call.</p></details>
+</div>
+
+<details class="checkpoint" id="solution"><summary><small>Reference solution</small>Open it after your checks pass, or when you are stuck.</summary><div>
+<pre class="listing" data-decl="(*World).settle,(*World).expire"></pre>
+<p>One field decides everything. A call leaves pending once, and whichever event gets there first, the reply or the timer, wins. Neither has to cancel the other: the loser finds the call over and leaves it alone. The phases settle the one case where both are due at once.</p>
+<p>Leaving stale timers to fire is fine for two calls. With 5,000 calls in flight it leaves 5,000 dead events in the heap, so the engine removes a timer when its call settles, using the index each event keeps for <code>heap.Remove</code>. Systems with very many short-lived timers often use a timer wheel instead, which makes adding and cancelling a timer cheap at the cost of coarser times.</p></div></details>
+
+<div class="recap"><small>Recap</small><ul>
+<li>A reply ends the call its correlation names, and only if it comes from the service the call was sent to. The order replies arrive in does not matter.</li>
+<li>Silence is all a caller sees of a lost request or a lost reply. The timeout ends the call exactly once, and a reply that comes later, twice or from a stranger is recorded and settles nothing.</li>
+<li>You can now build the call table of Dendrite's M1 native path and check it against E1's “no pending requests”. Lesson 03 sends one call through five services.</li>
+</ul></div>
+<div class="turn" data-auto></div>
+</section>
+</article>
+</main>
+<script src="../../assets/book.js"></script>
+<script src="../manifest.js"></script>
+<script src="generated.js"></script>
+<script src="figures.js"></script>
+</body>
+</html>

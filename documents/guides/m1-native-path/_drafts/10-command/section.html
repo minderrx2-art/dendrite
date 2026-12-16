@@ -1,0 +1,51 @@
+<!-- ================================================================ step 01 -->
+<section id="step-01" class="chapter step" data-step="01-start" data-title="Start the module">
+<span class="stepno">Step 01</span>
+<h2 id="step-01-q">What are we building, and how do we start?</h2>
+<figure class="chartbox where" data-draw="where" data-upto="01" data-alt="Package map: cmd/dendrite is this step; everything else comes later."></figure>
+<p>Dendrite's first product is a command. Before it can simulate anything it has to decide how it talks to whoever runs it: a person at a terminal, a script, or a CI job that turns red when an experiment fails. That conversation is the command's contract, so we fix it first.</p>
+
+<h3 id="step-01-module">Make the module</h3>
+<p>Open a terminal at the root of the repository, the folder that holds <code>documents/</code>, and create a Go module called <code>dendrite</code>:</p>
+<pre class="commands">go mod init dendrite
+mkdir -p cmd/dendrite</pre>
+<pre class="listing" data-src="01-start/go.mod"></pre>
+<p><code>go mod init</code> writes the exact version of the Go you have, such as <code>go 1.26.4</code>. That works just as well as <code>go 1.26</code>.</p>
+<p>The module path, <code>dendrite</code>, is the prefix of every import: the engine will be <code>dendrite/internal/engine</code>. A short path is fine for a program nobody imports. Code under <code>internal/</code> can only be imported from inside this module, which lets you change those packages freely. The program itself lives in <code>cmd/dendrite</code>, the usual home for a module's commands.</p>
+
+<div class="side"><small>On the side · what a command says when it finishes</small>
+<p>Every process ends by handing the operating system a small number, its <strong>exit code</strong>. By convention 0 means success and anything else means some kind of failure. The shell keeps the last one in <code>$?</code>, <code>&amp;&amp;</code> runs the next command only after a 0, and CI marks a job failed on anything else.</p>
+<p>A process also has two output streams. <strong>stdout</strong> carries results, which a script may pipe into another program. <strong>stderr</strong> carries diagnostics meant for a person. Keeping them apart means <code>dendrite test pair --json &gt; result.json</code> produces a file that is always valid JSON, while errors still reach the screen.</p>
+<p>Codes above 128 usually mean a signal ended the process: 128 plus the signal's number. Ctrl-C sends SIGINT, signal 2, hence 130.</p>
+</div>
+
+<p>Dendrite's specification gives each code one meaning. Different codes let a script tell "your experiment failed" from "your project file is wrong" from "Dendrite broke":</p>
+<div class="scroll table" tabindex="0"><table>
+<thead><tr><th>Code</th><th>Meaning</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>Success</td><td>Every assertion held</td></tr>
+<tr><td>1</td><td>An assertion failed</td><td>The run finished, but B was not running at 4 ms</td></tr>
+<tr><td>2</td><td>Usage, validation or compilation failure</td><td>A typo in the command, or a link to a service that does not exist</td></tr>
+<tr><td>3</td><td>Infrastructure failure</td><td>Dendrite itself could not do the work</td></tr>
+<tr><td>130</td><td>Interrupted</td><td>Ctrl-C during a run. Never reported as passed</td></tr>
+</tbody></table></div>
+
+<h3 id="step-01-entry">The entry point</h3>
+<p><code>main</code> does one thing: it calls <code>cli</code> and exits with whatever code <code>cli</code> returns. All the logic lives in <code>cli</code>, which takes its arguments and both streams as parameters. A test can call it directly and read what it wrote, without starting a process.</p>
+<pre class="listing" data-src="01-start/cmd/dendrite/main.go"></pre>
+<p>Create <code>cli.go</code> beside it. The exit codes are named constants: <code>return exitUsage</code> says what happened where <code>return 2</code> would not. Two of them are not used yet; steps 10 and 11 need them.</p>
+<pre class="listing" data-src="01-start/cmd/dendrite/cli.go"></pre>
+<p><code>parseArgs</code> reads the arguments by hand. Go's <code>flag</code> package stops at the first argument that is not a flag, so it would treat the <code>--json</code> in <code>dendrite test DIR --json</code> as a second directory. The specification writes the flag after the directory, so we accept it in either place.</p>
+<p>For now every valid command answers "not built yet" and exits 3: an honest infrastructure failure. Step 10 replaces that line with a real run.</p>
+
+<h3 id="step-01-check">Check it</h3>
+<p>The test plays the part of a script: it checks the exit code and which stream each message went to, nothing else.</p>
+<pre class="listing" data-src="01-start/cmd/dendrite/cli_test.go" data-full data-summary="Show cmd/dendrite/cli_test.go · the exit-code test"></pre>
+<pre class="run" data-cmd="go test ./..."></pre>
+<pre class="run" data-cmd="go run ./cmd/dendrite"></pre>
+<pre class="run" data-cmd="go run ./cmd/dendrite test examples/pair --json"></pre>
+<p>The last line of each failing run, <code>exit status 2</code> or <code>exit status 3</code>, is printed by <code>go run</code>, which reports the code your program returned. A built binary prints only its own message; <code>echo $?</code> shows the code.</p>
+<div class="callout"><small>In the specification</small>
+<p>The <a href="../../spec/dendrite.html#api-cli">CLI section</a> defines the three commands and the five exit codes. It adds one rule that step 11 implements: never report an interrupted test as passed.</p>
+</div>
+</section>

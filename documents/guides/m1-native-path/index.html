@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dendrite M1 · The native path</title>
+<link rel="stylesheet" href="../assets/guide.css">
+<script>try{if(localStorage.getItem('dendrite-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
+</head>
+<body data-page="guide" data-guide="m1-native-path" data-guide-title="M1 · The native path" data-guide-short="M1 · The native path">
+<a class="skip" href="#start">Skip to the guide</a>
+<main>
+<article>
+
+<div class="coverBook">
+  <div class="eyebrow"><i></i> DENDRITE BUILD GUIDE · MILESTONE 1 OF 4</div>
+  <h1>The <i>native</i> path</h1>
+  <p>Build the core of Dendrite in Go, one finished module at a time: a virtual clock, an event engine, services with a mailbox, links that take time, calls that settle, and a command that runs a saved project. By the end, two services exchange their first message exactly as the specification predicts, and you know why every part is there.</p>
+  <div class="heroLinks"><a href="#start">Start here ↓</a><a href="#step-01">Go to step 01</a></div>
+</div>
+
+<section id="start" class="chapter" data-title="Start here">
+<h2 id="what-m1-is">What you will have at the end</h2>
+<p>Milestone 1 is the smallest Dendrite that does something real. The <a href="../../design/12-roadmap/README.md">roadmap</a> lists its parts: a project loader, an entity registry, a clock, a first-in, first-out queue, links, an echo and a command line. It also lists the evidence that it works. The first message must match experiment <a href="../../spec/dendrite.html#experiments-e1-first-message">E1</a>, a send to a service that is not a neighbour must fail, and a burst of 5,000 requests must report how many were in flight at once.</p>
+<p>Concretely, you will type this, and get a result you can explain to the nanosecond:</p>
+<pre class="commands">dendrite test examples/pair --json</pre>
+<p>The project in <code>examples/pair</code> holds two services, A and B, joined by a 1 ms <a data-term="link">link</a>. A sends B an echo request at 0 ms. This is what happens next:</p>
+<figure class="chartbox" data-draw="e1" data-alt="Timeline of the first message: m1 crosses the link from 0 to 1 ms, B works from 1 to 2 ms, m2 crosses back from 2 to 3 ms and A works from 3 to 4 ms.">
+<figcaption><b>The first message, E1.</b> Read each row as something that is busy. The link carries m1 for 1 ms, B spends 1 ms producing the reply m2, the link carries m2 back, and A spends 1 ms handling it. The <a data-term="call">call</a> settles at 4 ms, not 2 ms, because both services do work.</figcaption>
+</figure>
+
+<h3 id="why-built-this-way">Why Dendrite is built this way</h3>
+<p>Dendrite exists to answer questions such as "why did this request take 52 ms?" with a chain of causes: it waited 30 ms in a mailbox because two other requests arrived first, then crossed a 3 ms link twice. Everything in M1 follows from that goal. Read the figure from the top: each box is a need, and the boxes below it are how Dendrite meets it.</p>
+<figure class="chartbox" data-draw="why" data-alt="The goal, explain every result from the events that caused it, splits into two needs. Same project, same answer leads to virtual time, a heap in time, phase and sequence order, and one loop that owns every change. The causes are in the model leads to cores and a bounded mailbox, link delays, and messages and calls with IDs. Both feed the services, projects, runs and command built in steps 07 to 11.">
+<figcaption><b>Every module answers a need.</b> The left branch makes a run <a data-term="repeatable">repeatable</a>; the right branch makes sure every delay in a result has a source in the model.</figcaption>
+</figure>
+<ul>
+<li><strong>A result you cannot reproduce explains nothing.</strong> So a run must not depend on anything outside the model: not the <a data-term="wall-clock">wall clock</a>, not the order Go happens to run <a data-term="goroutine">goroutines</a>. That rules out sleeping, and leads to <a data-term="virtual-time">virtual time</a> (step 01).</li>
+<li><strong>Virtual time needs a list of what happens next</strong>, the <a data-term="future-event-list">future event list</a>, and an order for it that never leaves a choice to chance: a <a data-term="heap">heap</a> in a <a data-term="total-order">total order</a> of time, <a data-term="phase">phase</a> and sequence (step 02).</li>
+<li><strong>One order is only meaningful if one thing follows it.</strong> A single loop runs every event and makes every change, the <a data-term="one-owner">one owner</a>, so nothing needs a lock and nothing races (step 03).</li>
+<li><strong>Latency has causes, and each needs a home in the model.</strong> Work waits because a service has few <a data-term="cpu-core">cores</a>, in a bounded <a data-term="mailbox">mailbox</a> (step 04). Distance costs time on a <a data-term="link">link</a> (step 05). A reply must find its request, so every <a data-term="message">message</a> carries IDs and every <a data-term="call">call</a> has a deadline (step 06).</li>
+<li><strong>The rest puts the pieces together</strong>: services from the modules above (step 07), projects read from files (step 08), runs that produce reports (step 09) and the command that scripts call (steps 10 and 11).</li>
+</ul>
+
+<h3 id="one-module-at-a-time">One module at a time</h3>
+<p>The guide is built in parts, and each part builds one Go package, a <strong>module</strong> of Dendrite, from nothing to finished, with its own tests. Later parts import a finished module; none of them edits it. You always know which part of the system you are working on, and a module's tests keep proving it while the rest is built around it. The only reason to go back is a bug: fix it in the module and rerun its tests.</p>
+<div class="scroll table" tabindex="0"><table>
+<thead><tr><th>Part</th><th>Module</th><th>Steps</th><th>Owns</th><th>Why it is a module of its own</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><code>model</code></td><td>01</td><td>Virtual time</td><td>Every other module measures time the same way</td></tr>
+<tr><td>2</td><td><code>engine</code></td><td>02–03</td><td>The clock, the event queue and the loop</td><td>The one owner of every change, knowing nothing about services</td></tr>
+<tr><td>3</td><td><code>resources</code></td><td>04</td><td>One service's cores and mailbox</td><td>Queueing can be tested with no network at all</td></tr>
+<tr><td>4</td><td><code>network</code></td><td>05</td><td>Links between services</td><td>Distance can be tested with no services at all</td></tr>
+<tr><td>5</td><td><code>calls</code></td><td>06</td><td>Messages, pending calls and deadlines</td><td>Who answers whom, apart from how long it takes</td></tr>
+<tr><td>6</td><td><code>entity</code></td><td>07</td><td>Services and the echo</td><td>The first module that puts others together</td></tr>
+<tr><td>7</td><td><code>project</code></td><td>08</td><td>Reading and checking a project folder</td><td>Knows files, not simulation</td></tr>
+<tr><td>8</td><td><code>run</code></td><td>09</td><td>A run built from a project: workloads, assertions, a report</td><td>Knows projects and services, not terminals</td></tr>
+<tr><td>9</td><td><code>cmd/dendrite</code></td><td>10–11</td><td>The command line, exit codes and Ctrl-C</td><td>Knows terminals and nothing else</td></tr>
+<tr><td>10</td><td>none</td><td>12–13</td><td>A 5,000-request burst and the acceptance tests</td><td>Evidence only: examples and tests, no module changes</td></tr>
+</tbody></table></div>
+<figure class="chartbox where" data-draw="where" data-upto="13" data-alt="The nine modules of M1. cmd/dendrite imports run; run imports project and entity; entity imports resources, network and calls; those three import engine; engine and project import model.">
+<figcaption><b>The modules of M1.</b> Arrows point from a module to one it imports, and nothing points back up: <code>engine</code> never learns about services, and <code>model</code> imports only the standard library. Every step starts with this map, with the module it builds in orange.</figcaption>
+</figure>
+<div class="callout"><small>In the specification · a different cut</small>
+<p>The specification <a href="../../spec/dendrite.html#kernel-verification-3">proposes package boundaries</a> in which the engine also owns admission and dispatch, and the leaf packages return plans for the engine to schedule. This guide gives each concept its own module instead, so that each part can finish one, and the modules schedule their own events through the engine. The rule that matters is unchanged: one loop runs every event, so one owner makes every change.</p>
+</div>
+
+<h3 id="how-to-use">How to use this guide</h3>
+<ul>
+<li><strong>Dotted words are concepts.</strong> Hover one, such as <a data-term="virtual-time">virtual time</a>, to read why it exists. Keep still and the bar along the bottom fills: the panel locks, and you can move into it and hover the concepts inside, as deep as you like. Click to lock at once; Escape closes the top panel. Every concept is also listed under <a href="#glossary">Words used in this guide</a>.</li>
+<li><strong>Each step starts with why.</strong> First the problem the step solves and the alternatives it rejects, then the code.</li>
+<li><strong>Type the code into your own repository.</strong> Every listing is a real file from a reference copy that was built and tested step by step. Typing it, rather than pasting, is slower and is how you notice the decisions in it.</li>
+<li><strong>★ marks your part.</strong> A few central functions are left for you. You get the file with that function's body empty, tests that fail, hints you can open one at a time, and a separate solution with an explanation.</li>
+<li><strong>Each step ends with a check.</strong> Run the commands and compare your output with the captured output on the page. Then tick the box at the end of the step; the sidebar remembers it in this browser.</li>
+</ul>
+<p>Your repository is the folder that holds <code>documents/</code>, the root of this project. You will add a Go module there. <code>documents/</code> has a module of its own, so the two never mix: <code>go test ./...</code> at the root skips it.</p>
+<p>If you get stuck, compare with the reference. From <code>documents/</code>, this writes the reference repository as it stands after any step, here step 03:</p>
+<pre class="commands">go run ./guides/tools/guidegen assemble m1 -through 03 -out /tmp/m1-after-03</pre>
+<p>You need Go 1.26 or later (<code>go version</code> tells you), a terminal and an editor. You should be able to read basic Go: functions, structs, slices, maps and methods. Everything else is explained where it is first used.</p>
+<div class="callout"><small>What this guide is, and is not</small>
+<p>Dendrite has a detailed <a href="../../spec/dendrite.html">specification</a> but no implementation yet. This guide builds one. Where it simplifies a rule to keep a step small, it says so and names what the full engine must add. Timings such as 4 ms are predictions the specification makes; the tests check that your code agrees with them.</p>
+</div>
+</section>
+
+<!-- ================================================================ step 01 · part 1 · model -->
+<section id="step-01" class="chapter step" data-step="01-virtual-time" data-part="Part 1 · model" data-title="Virtual time">
+<span class="stepno">Part 1 · model · Step 01</span>
+<h2 id="step-01-q">How can a read take 5 ms without sleeping?</h2>
+<figure class="chartbox where" data-draw="where" data-upto="01" data-alt="Module map: model is built in this step; every other module comes later."></figure>
+<p>In Dendrite a database read costs 5 ms, an echo 1 ms and a link 1 ms. Those numbers are the model: the whole point is to see what they add up to. The first module decides what a millisecond even is inside the simulator.</p>
+
+<h3 id="step-01-why">Why not run the services and sleep?</h3>
+<p>The obvious simulator runs each service as a goroutine and calls <code>time.Sleep(5 * time.Millisecond)</code> for a 5 ms read. It is short to write, and it fails four ways:</p>
+<ul>
+<li><strong>It is slow.</strong> A 5-second experiment takes 5 seconds, every time you run a test.</li>
+<li><strong>It is imprecise.</strong> The operating system wakes a sleeper late, by an amount that changes from run to run. At the end of this step you will measure it on your own machine.</li>
+<li><strong>It is not <a data-term="repeatable">repeatable</a>.</strong> Two sleepers due at the same moment wake in whatever order the scheduler picks, so two runs of one project can disagree.</li>
+<li><strong>It explains nothing.</strong> When a result comes out 2 ms slow, nothing records whether the model or the machine caused it.</li>
+</ul>
+<p>Two other designs avoid sleeping. Here they are side by side:</p>
+<div class="scroll table" tabindex="0"><table class="versus">
+<thead><tr><th>Design</th><th>How time moves</th><th>A 5 s experiment costs</th><th>0.5 ms of work</th><th>Same answer twice?</th></tr></thead>
+<tbody>
+<tr><td>Real time</td><td>The <a data-term="wall-clock">wall clock</a>; services sleep</td><td>5 s, plus late wake-ups</td><td>Asked for, delivered late</td><td>No</td></tr>
+<tr><td><a data-term="time-stepped">Time-stepped</a></td><td>Ticks of, say, 1 ms; every service visited at every tick</td><td>5,000 ticks × every service, busy or idle</td><td>Rounded to a tick, or the tick made smaller and the work multiplied</td><td>Yes</td></tr>
+<tr class="chosen"><td><a data-term="discrete-event">Discrete-event</a> ✓</td><td>Jumps to the next <a data-term="event">event</a></td><td>One step per event; idle time is free</td><td>Exact, to the nanosecond</td><td>Yes</td></tr>
+</tbody></table></div>
+<p>Dendrite is a discrete-event simulation. Its clock is a number, <a data-term="virtual-time">virtual time</a>. The simulator keeps a list of things that will happen and when, repeatedly takes the earliest, sets the clock to its time and runs it. Running an event usually schedules more events in the future. Nothing waits: the clock jumps.</p>
+<figure class="lab" data-figure="clock"></figure>
+<p>Step through the lab. The clock goes 0, 1, 2, 3, 4 ms, and the run is over after five events and no waiting at all. Time only exists at the instants where something happens.</p>
+<details class="checkpoint"><summary>Predict: with 3 ms of propagation each way, when does A settle the call?</summary>
+<div><p>At 8 ms. Each link trip now takes 3 ms and each service still works for 1 ms: 3 + 1 + 3 + 1 = 8. Switch the lab's propagation to 3 ms to watch the clock jump 0, 3, 4, 7, 8. The specification predicts exactly this in <a href="../../spec/dendrite.html#kernel-time-0">baseline echo timing</a>.</p></div>
+</details>
+<div class="side"><small>On the side · three clocks</small>
+<p>The specification separates three kinds of time. <strong>Virtual time</strong> is the simulated clock above, the only one that appears in results: "the call took 4 ms" means 4 ms of virtual time. <strong>Host time</strong> is what your computer spends running the simulation. <strong>Playback time</strong> is how fast a person watches a run, which matters only for the future browser workspace. M1 needs only the first, and must never let the second leak into it.</p>
+</div>
+
+<h3 id="step-01-module">Start the module</h3>
+<p>Open a terminal at the root of the repository, the folder that holds <code>documents/</code>. Create a <a data-term="go-module">Go module</a> called <code>dendrite</code> and the folder for this part's package:</p>
+<pre class="commands">go mod init dendrite
+mkdir -p internal/model</pre>
+<pre class="listing" data-src="01-virtual-time/go.mod"></pre>
+<p><code>go mod init</code> writes the exact version of the Go you have, such as <code>go 1.26.4</code>. That works just as well as <code>go 1.26</code>. The module path, <code>dendrite</code>, is the prefix of every import: this part's package will be <code>dendrite/internal/model</code>. Everything but the command goes under <a data-term="internal-package"><code>internal/</code></a>, so only Dendrite itself can import it and every module stays free to change.</p>
+
+<h3 id="step-01-why-int">Why integer nanoseconds?</h3>
+<p>Go already has a type for "an amount of time": <code>time.Duration</code>, a count of nanoseconds in an <code>int64</code>. A virtual instant is the amount of time since the run started, so Dendrite uses the same type and calls it <code>model.Time</code>. 4 ms is the integer 4,000,000.</p>
+<p>Why not a <code>float64</code> of milliseconds, which reads more naturally? Because floating-point sums round. 0.1 + 0.2 is 0.30000000000000004, so two events that should tie at 0.3 ms would miss each other by a rounding error, and the tie rules of step 02 would never apply. <a data-term="integer-time">Integer nanoseconds</a> add exactly. And why not <code>time.Time</code>? Because it is a date on the wall clock, with a time zone and a monotonic reading from your machine: everything a virtual clock must not have.</p>
+
+<h3 id="step-01-number">Time is a count of nanoseconds</h3>
+<pre class="listing" data-src="01-virtual-time/internal/model/time.go"></pre>
+<p>Three decisions are in this file.</p>
+<ul>
+<li><strong><code>Add</code> refuses to go backwards or wrap round.</strong> An <code>int64</code> of nanoseconds runs out after about 292 years. Past that, adding wraps to a large negative number and an event would land before the start of the run: <a data-term="overflow">integer overflow</a>. Checking <code>now &gt; MaxInt64 - d</code> before adding catches that without overflowing during the check itself.</li>
+<li><strong><code>ParseDuration</code> demands a unit.</strong> Go's own parser reads <code>"5"</code> as 5 nanoseconds, an easy way to make a database a million times too fast. Project files will go through this function in step 08.</li>
+<li><strong><code>Format</code> shows milliseconds without rounding.</strong> The specification stores nanoseconds and displays milliseconds. Integer division and remainder print 1.5 ms as exactly that, never as 1.4999999.</li>
+</ul>
+<p><code>model.Time</code> is an <strong>alias</strong> (<code>=</code>), so it is the same type as <code>time.Duration</code> and they mix freely. A distinct type, <code>type Time time.Duration</code>, would stop you adding two instants together by mistake, at the cost of a conversion at every boundary. For a simulator this small the alias reads better; a larger engine might choose the other way.</p>
+
+<h3 id="step-01-check">Check it</h3>
+<p>The tests check the three decisions. The last function is a benchmark, which <code>go test ./...</code> compiles but never runs: it measures the problem this step avoids.</p>
+<pre class="listing" data-src="01-virtual-time/internal/model/time_test.go" data-full data-summary="Show internal/model/time_test.go"></pre>
+<pre class="run" data-cmd="go test ./..."></pre>
+<p>Now measure what sleeping would have cost. The benchmark sleeps for 1 ms two hundred times and reports how late it woke up, on average and at worst:</p>
+<pre class="run" data-cmd="go test -run '^$' -bench Sleep -benchtime 200x ./internal/model" data-volatile></pre>
+<p><code>µs-late/op</code> is the average overshoot of a 1 ms sleep, and <code>µs-worst</code> the worst one, both in microseconds. Your numbers will differ from these, and from your own next run. That variation is exactly what would leak into every result of a simulator that sleeps. In virtual time, 1 ms is 1,000,000 ns every time.</p>
+<div class="callout"><small>In the specification</small>
+<p><a href="../../spec/dendrite.html#engine-ordering">Ordering</a> fixes the rules used here: integer nanoseconds internally, milliseconds on display, and no negative durations or overflow. <a href="../../spec/dendrite.html#kernel-time-1">Three clocks</a> explains why only virtual time enters results, and <a href="../../spec/dendrite.html#brief-discrete-event-execution">discrete-event execution</a> why the engine jumps instead of sleeping.</p>
+</div>
+<p class="runnote">Part 1 is finished: <code>model</code> is done, and no later step changes it. Part 2 builds the engine on top of it.</p>
+</section>
+
+<!-- ================================================================ step 02 · part 2 · engine -->
+<section id="step-02" class="chapter step" data-step="02-same-instant" data-part="Part 2 · engine" data-title="The event queue">
+<span class="stepno">Part 2 · engine · Step 02</span>
+<h2 id="step-02-q">Who goes first at the same instant?</h2>
+<figure class="chartbox where" data-draw="where" data-upto="02" data-alt="Module map: engine is built in this step; model is finished."></figure>
+<p>The engine is the heart of Dendrite and the only module that changes the simulated world over time. It is built in two steps: this one stores the future, the next one runs it.</p>
+
+<h3 id="step-02-why-list">Why keep a list of future events?</h3>
+<p>A discrete-event simulator asks one question, over and over: <em>what happens next?</em> Everything that has been scheduled but has not yet happened is the answer, the <a data-term="future-event-list">future event list</a>. The loop needs exactly two operations on it: add an <a data-term="event">event</a>, and remove the earliest one. Every message, every finished operation and every timeout in a run goes through those two operations, so their cost is the simulator's cost.</p>
+
+<h3 id="step-02-why-heap">Why a heap?</h3>
+<p>Three structures can hold the list. The specification's proposed ceiling is 500,000 pending events, so that is the size to compare at:</p>
+<div class="scroll table" tabindex="0"><table class="versus">
+<thead><tr><th>Structure</th><th>Add an event</th><th>Remove the earliest</th><th>At 500,000 pending</th></tr></thead>
+<tbody>
+<tr><td>Unsorted slice</td><td>Append: one step</td><td>Scan every event</td><td>About 500,000 comparisons for every event run</td></tr>
+<tr><td>Sorted slice</td><td>Shift every later event along</td><td>Take the first</td><td>Up to 500,000 moves for every event added</td></tr>
+<tr class="chosen"><td><a data-term="heap">Binary heap</a> ✓</td><td>About log₂ n swaps</td><td>About log₂ n swaps</td><td>About 19 swaps each way</td></tr>
+</tbody></table></div>
+<p>The heap wins because it promises less. A sorted list keeps every event in order, which is more than the loop needs; a heap keeps only the earliest in its place, and that is <a data-term="big-o">O(log n)</a> work instead of O(n). One structure does better still when thousands of events share an instant, the <a data-term="calendar-queue">calendar queue</a>, but it needs tuning that a heap never does.</p>
+<div class="side"><small>On the side · a binary heap</small>
+<p>A heap is a tree with one rule: every parent comes before its children. The smallest event is therefore always at the top, and nothing else about the order is promised. It is stored in a plain slice: the children of position <em>i</em> sit at 2<em>i</em> + 1 and 2<em>i</em> + 2. Adding an event appends it at the end and swaps it upwards while it beats its parent. Removing the top moves the last element to the top and swaps it downwards past any child that beats it. Each swap climbs or descends one level, and a heap of 500,000 events has 19 levels.</p>
+<p>Go's <a data-term="container-heap"><code>container/heap</code></a> package does the swapping. You supply a slice type with five methods: <code>Len</code>, <code>Less</code> and <code>Swap</code> to compare and move elements, and <code>Push</code> and <code>Pop</code> to grow and shrink the slice.</p>
+</div>
+
+<h3 id="step-02-why-total">Why must the order be total?</h3>
+<p>Costs in Dendrite are whole milliseconds, so events tie all the time. Suppose A sends a request with a 20 ms deadline, and the reply finishes processing at exactly 20 ms. Did the call succeed or time out? A heap holding two events with equal keys returns whichever its internal layout puts on top, and that layout depends on every other event in it. A harmless change elsewhere could flip the result, and nobody could explain why.</p>
+<p>So the order must be <a data-term="total-order">total</a>: no two different events may compare as equal. Every event carries three numbers, and the engine always runs the event with the smallest triple first:</p>
+<ol>
+<li><strong>Time</strong>, the instant it is due.</li>
+<li><strong><a data-term="phase">Phase</a></strong>, which kind of event it is. At one instant, all deadlines run before all completions, which run before all arrivals, and so on through six phases.</li>
+<li><strong><a data-term="sequence-number">Sequence</a></strong>, a counter the engine stamps on each event as it is scheduled. It breaks every remaining tie, in the order things were scheduled, and since no two events share it, the order is total.</li>
+</ol>
+<p>The lab schedules five events: m5 at 19 ms, then a reply completion and a timeout that tie at 20 ms, then two arrivals, m7 and m8, also at 20 ms. It keeps them the way your code will, in a binary heap. Each "pop" takes the event at the top.</p>
+<figure class="lab" data-figure="tie"></figure>
+<p>With the full rule the timeout always wins, and m7 always runs before m8. Now set <em>Order by</em> to <em>time only</em> and flip <em>Scheduled first</em> between the reply and the timeout. The winner flips with it, and m8 can overtake m7: the heap's internal layout has started deciding results.</p>
+
+<h3 id="step-02-why-phases">Why these six phases, in this order?</h3>
+<p>The sequence number alone would make the order total. Phases exist because at one instant some events must see the effects of others, and "whichever was scheduled first" gets that wrong. Each phase sits where it does for a reason:</p>
+<div class="scroll table" tabindex="0"><table>
+<thead><tr><th>Phase</th><th>Runs</th><th>Why it comes here</th></tr></thead>
+<tbody>
+<tr><td>1 · Scenario</td><td>Scheduled changes, such as a crash</td><td>"Crash B at 20 ms" means B is down at 20 ms, so nothing B was due to finish at 20 ms may commit. A crash beats a commit.</td></tr>
+<tr><td>2 · Expire</td><td>Deadlines, cache expiry, lease expiry</td><td>A 20 ms deadline means "settled before 20 ms". At 20 ms the caller has given up, so a reply finishing then is too late. Some fixed choice is needed; the specification makes deadlines strict.</td></tr>
+<tr><td>3 · Complete</td><td>Finished operations, one commit at a time</td><td>Work that finishes now commits before anything else at this instant reads the state, and frees its core for admission.</td></tr>
+<tr><td>4 · Arrive</td><td>Packets, workload emissions, timers</td><td>Arrivals see what completions just committed, and every arrival joins the queue before anyone is admitted.</td></tr>
+<tr><td>5 · Admit</td><td>Waiting work moves into free slots</td><td>After every core has been freed and every arrival has queued, the oldest waiting request gets the slot, not whichever event happened to run first.</td></tr>
+<tr><td>6 · Observe</td><td>Assertions and snapshots</td><td>Last, so an assertion at 20 ms sees everything that happened at 20 ms.</td></tr>
+</tbody></table></div>
+
+<h3 id="step-02-queue">The queue</h3>
+<p>Create the engine package. Below is <code>queue.go</code> as you should type it, with the body of <code>less</code> left for you. Everything else in the file is complete.</p>
+<pre class="commands">mkdir -p internal/engine</pre>
+<pre class="listing" data-src="02-same-instant/_gaps/internal/engine/queue.go"></pre>
+<p>Four details are worth reading slowly.</p>
+<ul>
+<li><strong><code>Push</code> and <code>Pop</code> have <a data-term="pointer-receiver">pointer receivers</a></strong>, <code>*queue</code>, while the other three take <code>queue</code>. Appending or shortening a slice produces a new slice header, and only a pointer lets the method store it back in the caller's variable.</li>
+<li><strong><code>Pop</code> removes the last element, not the first.</strong> By the time <code>container/heap</code> calls it, the library has already swapped the smallest event to the end and repaired the heap. Calling <code>q.Pop()</code> yourself would skip that work. Always call <code>heap.Pop(&amp;q)</code>.</li>
+<li><strong><code>old[n] = nil</code></strong> clears the slot the event leaves. The slice's backing array would otherwise keep pointing at it, and the garbage collector could never free it or the message it carries.</li>
+<li><strong><code>Do</code> returns an error.</strong> An event whose work fails, such as a handler with a bug, must stop the run rather than leave the world half-changed. Step 03's loop returns that error.</li>
+</ul>
+
+<div class="exercise" id="step-02-turn"><small>★ Your turn</small>
+<h3 id="step-02-less">Write <code>less</code></h3>
+<p>Fill in the body of <code>less</code> so that the queue runs events by time, then phase, then sequence. About seven lines. First add the tests beside it, run them and watch them fail:</p>
+<pre class="listing" data-src="02-same-instant/internal/engine/queue_test.go" data-full data-summary="Show internal/engine/queue_test.go · the tests for less"></pre>
+<pre class="run" data-cmd="go test ./internal/engine" data-gaps></pre>
+<p>Each failure names the rule it checks. <code>TestMatchesASortedList</code> pushes 1,000 events with many ties in a shuffled order and checks the heap against a sorted copy. Its random numbers come from a fixed seed, so a failure repeats exactly every time you run it.</p>
+<details><summary>Hint 1 · the shape</summary><p>Three comparisons, each used only when everything before it is equal. If the times differ, the times alone decide. Only if they are equal do the phases get a say.</p></details>
+<details><summary>Hint 2 · a common mistake</summary><p><code>return a.At &lt; b.At || a.Phase &lt; b.Phase || a.Seq &lt; b.Seq</code> looks right but is not. Any event with a lower phase or a lower sequence number jumps ahead, whatever its time: an event at 3 ms that was scheduled first beats one at 2 ms scheduled later. <code>TestEarlierTimeRunsFirst</code> catches it.</p></details>
+<details><summary>Hint 3 · the first line</summary><p>Start with <code>if a.At != b.At { return a.At &lt; b.At }</code>. The phase comparison has the same form.</p></details>
+<details><summary>Solution, and why it works</summary>
+<pre class="listing" data-src="02-same-instant/internal/engine/queue.go" data-decl="less"></pre>
+<p>This is a <strong>lexicographic</strong> comparison, the way a dictionary orders words: the first letter decides unless it ties, then the second, and so on. Because sequence numbers are unique, two different events never compare equal, so the order is total. No outcome is left to the heap's layout, and the same project runs the same way every time.</p>
+<p>When would you do it differently? A large burst puts thousands of events at one instant, and every heap operation still pays log₂ n comparisons. Simulators with that pattern sometimes use a calendar queue, which buckets events by instant. Parallel simulators, which run several events at once, need far more machinery to keep this order. Dendrite's design keeps one heap and one loop until measurement says otherwise; step 12 measures it.</p>
+</details>
+</div>
+
+<h3 id="step-02-check">Check it</h3>
+<pre class="run" data-cmd="go test ./..."></pre>
+<div class="callout"><small>In the specification</small>
+<p><a href="../../spec/dendrite.html#kernel-scheduler-0">The event key</a> uses this order and the same <code>container/heap</code> methods. <a href="../../spec/dendrite.html#kernel-scheduler-1">One instant, six phases</a> lists what each phase owns, and <a href="../../spec/dendrite.html#kernel-scale-0">data structures</a> chooses the heap.</p>
+<p><em>Simplified for now:</em> the specification's events also keep their position in the heap, so a cancelled event can be removed early. M1 never cancels an event. A call that settles before its deadline leaves its timeout in the queue, and when that runs it finds nothing left to do. Step 06 relies on this.</p>
+</div>
+</section>
+
+<!-- ================================================================ step 03 · part 2 · engine -->
+<section id="step-03" class="chapter step" data-step="03-time-passes" data-part="Part 2 · engine" data-title="The loop">
+<span class="stepno">Part 2 · engine · Step 03</span>
+<h2 id="step-03-q">How does time move forward?</h2>
+<figure class="chartbox where" data-draw="where" data-upto="03" data-alt="Module map: engine is finished in this step; model is finished."></figure>
+<p>The queue holds the future. The loop turns it into a history: take the earliest event, move the clock to it, run it, repeat. That is five lines of Go. The rest of this step is about the decisions around those five lines, because every later module depends on them.</p>
+
+<h3 id="step-03-why-one">Why one loop, and not a goroutine per service?</h3>
+<p>Go makes concurrency cheap, so the natural Go design gives every service its own <a data-term="goroutine">goroutine</a> and connects them with channels. For a simulator, that hands the most important decision, what happens first, to the Go scheduler:</p>
+<div class="scroll table" tabindex="0"><table class="versus">
+<thead><tr><th>Design</th><th>Who decides what happens first</th><th>Locks</th><th>Same answer twice?</th></tr></thead>
+<tbody>
+<tr><td>A goroutine per service</td><td>Go's scheduler, differently on each run</td><td>On every shared value, or channels everywhere</td><td>No</td></tr>
+<tr><td>Goroutines and one global lock</td><td>Whichever goroutine takes the lock first</td><td>One, held for every change</td><td>No</td></tr>
+<tr class="chosen"><td><a data-term="one-owner">One loop owns every change</a> ✓</td><td>The event order: time, phase, sequence</td><td>None in the engine</td><td>Yes</td></tr>
+</tbody></table></div>
+<p>The single loop is also simpler. Anything inspecting the world between two events sees a consistent state, and no module built on the engine needs a lock, because only the loop's goroutine ever runs their code. The price is that one run uses one core of your machine. The design register records this as decision D04, a proposal to revisit if profiling ever shows the loop is the limit.</p>
+
+<h3 id="step-03-why-past">Why refuse to schedule in the past?</h3>
+<p>An event scheduled for an instant that has already passed would run after events it should have preceded: an effect before its cause. The same holds for an earlier phase of the current instant: a deadline scheduled during the arrival phase of 20 ms would run after replies that it should have beaten. The engine refuses both with an error, the <a data-term="causality">causality rule</a>. The specification counts such a request as a bug to report, never something to fix by quietly adding a nanosecond.</p>
+
+<h3 id="step-03-why-between">Why stop only between events?</h3>
+<p>A run must be stoppable: Ctrl-C, or a test's deadline. But an event can change several things, such as freeing a core and committing a write, and stopping halfway would leave the world inconsistent. So the loop checks for <a data-term="cancellation">cancellation</a> only between events, through a <code>context.Context</code>. A run also stops by itself at its <a data-term="horizon">horizon</a>, the instant it was asked to run until, including events due exactly then.</p>
+
+<h3 id="step-03-why-limits">Why limits?</h3>
+<p>A model with a mistake can create events for ever. A service that answers itself with no delay schedules a new event at the same instant every time it runs, so the clock never moves and the loop never ends. A burst can also leave more events pending than memory holds. The engine enforces the specification's proposed <a data-term="host-limit">host limits</a>, 500,000 pending events and 250,000 at one instant, and turns either into an error instead of a hang.</p>
+
+<h3 id="step-03-loop">The loop</h3>
+<p>Add a second file to the engine package. <code>queue.go</code> stays exactly as it is.</p>
+<pre class="listing" data-src="03-time-passes/internal/engine/engine.go"></pre>
+<p>What each part is for:</p>
+<ul>
+<li><strong><code>Schedule</code> and <code>After</code></strong> are the only ways to add an event. <code>Schedule</code> takes an absolute instant and enforces the causality rule; <code>After</code> adds a delay to now with <code>model.Add</code>, so a negative delay or an overflow is caught where it happens. Both stamp the sequence number, so no caller can choose it.</li>
+<li><strong><code>Run</code></strong> is the loop. It checks the context, stops at the horizon, pops, moves the clock, counts the instant against its limit and runs the event. A failing event stops the run, and the error names the event and its time.</li>
+<li><strong><code>Trace</code></strong> is called for every event, in order. It is how a test, and later a report, shows the chain of causes behind a result.</li>
+<li><strong><code>Stats</code></strong> counts events run and the most ever pending. Step 12 uses them to report the cost of a 5,000-request burst, so the engine records them from the start and is never edited again.</li>
+</ul>
+<details class="checkpoint"><summary>Predict: in TestEventsScheduleEvents below, each event schedules the next one. What is the most events ever pending at once?</summary>
+<div><p>One. Each event is popped before it runs, so the queue is empty while it runs, and it schedules exactly one successor. The trace shows the clock at 0, 1, 2, 3 and 4 ms, the E1 timeline, without anything waiting. The test checks <code>PeakPending</code> is 1.</p></div>
+</details>
+
+<h3 id="step-03-check">Check it</h3>
+<p>Each test is named after the rule it checks: the clock jumps, events schedule events, the horizon is inclusive, nothing runs before the current event, cancelling stops between events, an event's error stops the run, and limits stop runaway runs.</p>
+<pre class="listing" data-src="03-time-passes/internal/engine/engine_test.go" data-full data-summary="Show internal/engine/engine_test.go"></pre>
+<pre class="run" data-cmd="go test ./..."></pre>
+<div class="recap"><small>The engine is finished</small>
+<ul>
+<li><code>engine.New(limits)</code> makes an engine at time 0. <code>Now</code>, <code>Pending</code> and <code>Stats</code> report on it.</li>
+<li><code>Schedule(at, phase, label, do)</code> and <code>After(delay, phase, label, do)</code> add events, in phase order at each instant.</li>
+<li><code>Run(ctx, until)</code> runs them, one at a time, up to and including the horizon.</li>
+</ul>
+<p>From here on no step changes the engine. Resources, links and calls each take an <code>*engine.Engine</code> and schedule their own events through it, so each can be built and tested on its own.</p>
+</div>
+<div class="callout"><small>In the specification</small>
+<p><a href="../../spec/dendrite.html#kernel-scheduler-2">Loop and cancellation</a> describes this loop, including checking the horizon before popping. <a href="../../spec/dendrite.html#kernel-scheduler-1">One instant, six phases</a> gives the causality rule, <a href="../../spec/dendrite.html#kernel-scale-2">budget and cleanup rules</a> the limits, and the <a href="../../design/decisions/README.md">decision register</a> records the single loop as D04.</p>
+<p><em>Simplified for now:</em> the specification's loop also paces a run to the wall clock for people watching it, and parks an idle continuous run until something arrives. Both belong to the browser workspace, M5. Every M1 run is a headless run to a horizon, which skips pacing.</p>
+</div>
+<p class="runnote">Part 2 is finished: the engine is done. Part 3 builds the first module on top of it, a service's cores and mailbox.</p>
+</section>
+
+<section id="glossary" class="chapter" data-title="Words used in this guide">
+<h2 id="glossary-h">Words used in this guide</h2>
+<p>Every concept marked in this guide, and every concept those explanations use in turn. On screen, hover any dotted word instead.</p>
+<div class="glossary" data-glossary></div>
+</section>
+
+</article>
+</main>
+<script src="../assets/guide.js"></script>
+<script src="../glossary.js"></script>
+<script src="generated.js"></script>
+<script src="figures.js"></script>
+</body>
+</html>

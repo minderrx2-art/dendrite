@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dendrite · Build guides</title>
+<link rel="stylesheet" href="assets/guide.css">
+<script>try{if(localStorage.getItem('dendrite-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
+</head>
+<body data-page="index" data-guide-title="Dendrite build guides">
+<main>
+<article>
+<div class="coverBook">
+  <div class="eyebrow"><i></i> DENDRITE · BUILD GUIDES</div>
+  <h1>Build Dendrite, <i>one milestone</i> at a time</h1>
+  <p>Four guides, one for each backend milestone. Each is a single page of tested steps. Follow one to the end and your own Dendrite has reached that milestone, and you know why every part of it works.</p>
+  <div class="heroLinks"><a href="m1-native-path/index.html">Start with M1 →</a><a href="../spec/dendrite.html">Read the specification</a></div>
+</div>
+
+<section id="guides" class="chapter" data-title="The guides">
+<h2 id="the-guides">The guides, in order</h2>
+<div class="shelf guides">
+<a class="volume" href="m1-native-path/index.html"><em>M1</em><b>The native path</b><span>Nine modules, each finished before the next: a virtual clock, the event engine, services with a mailbox, links that take time, calls that settle, a project loader and a command line. Ends with the first message matching experiment E1 and a 5,000-request burst.</span><i>Parts 1–2 so far</i></a>
+<div class="volume planned"><em>M2</em><b>The isolation trial</b><span>The guest SDK, staged effects, running a handler as WebAssembly and stopping one that misbehaves. Ends with experiment E6. Needs a Linux environment for its sandboxing part.</span><i>Planned</i></div>
+<div class="volume planned"><em>M3</em><b>The application path</b><span>Client, load balancer, cache and database, and a cache-aside handler. Ends with experiment E2 under both routing policies.</span><i>Planned</i></div>
+<div class="volume planned"><em>M4</em><b>The failure laboratory</b><span>Crashes and restarts, partitions, saturation, durable queues with leases, workloads and assertions. Ends with experiments E3 to E5.</span><i>Planned</i></div>
+</div>
+<p>The milestones come from the <a href="../design/12-roadmap/README.md">roadmap</a>. The browser workspace, M5, is out of scope: everything here runs from the command line and Go tests.</p>
+<p>The earlier topic books, which taught one idea each, are kept in the <a href="../archive/books/index.html">archive</a>. Their best explanations and figures now live inside these guides.</p>
+</section>
+</article>
+</main>
+<script src="assets/guide.js"></script>
+</body>
+</html>

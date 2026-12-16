@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dendrite · Request, reply and the code in between · 01 When does it arrive</title>
+<link rel="stylesheet" href="../../assets/book.css">
+<script>try{if(localStorage.getItem('dendrite-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
+</head>
+<body data-page="lesson" data-lesson="01-when-does-it-arrive">
+<a href="#lesson" class="skip">Skip to the lesson</a>
+<main id="top">
+<article>
+<section class="chapter" id="lesson" data-title="When does it arrive" data-summary="Links, neighbours, transmission and propagation. Where the milliseconds of a request go, and why two packets sent together arrive apart.">
+<small>Lesson 01 &nbsp; / &nbsp; When does it arrive</small>
+<h1>When does a packet arrive?</h1>
+<p>Dendrite's first experiment is as small as a distributed system can be. Two services, A and B, share one link that takes 1 ms to cross. At 0 ms A sends B the text <code>hello</code>, and B sends it straight back. The <a href="../../../../spec/dendrite.html#experiments-e1-first-message">specification's experiment E1</a> says that A has its answer at 4 ms.</p>
+<p>Four milliseconds over a 1 ms link. Before you read on, decide where the other three come from. Then a harder question: if two packets leave A at the same instant over a slower link, do they arrive together?</p>
+<p>This lesson builds the part of a simulator that answers both questions, the link. By the end you will have written the two functions that decide when every packet in a Dendrite run arrives.</p>
+
+<h2 id="echo">Four milliseconds over a 1 ms link</h2>
+<p>A <strong>message</strong> is the envelope one service sends another: an ID, a kind (request or reply), an operation, the sender, the destination and a payload. On the wire it is called a packet, and in this program its size is the length of its JSON encoding. Run the program. Each line starts with the virtual time at which it happened. As in book 1, the clock jumps from one event to the next, so the run takes microseconds and prints the same lines every time.</p>
+<pre class="run" data-run=""></pre>
+<p>Read the output as four steps of 1 ms each.</p>
+<figure class="chartbox" data-draw="e1" data-alt="Timeline of the echo: m1 crosses the link from 0 to 1 ms, B works from 1 to 2 ms, m2 crosses back from 2 to 3 ms, A works from 3 to 4 ms."><figcaption><b>Where the 4 ms go.</b> Two link crossings and two pieces of work, one after another. Nothing overlaps, so the durations add up.</figcaption></figure>
+<p>The link accounts for only half of the time. The other half is work. B needs 1 ms to handle the request, Dendrite's default cost for every operation, and A needs another 1 ms to handle the reply. The reply carries <strong>correlation</strong> <code>m1</code>: the field names the request it answers, so A can tell which of its calls is over. Lesson 02 is about that field.</p>
+<p>When exactly is the call over? A call <strong>settles</strong> when its outcome is final, and for A that is when it has finished working on the reply, not when the reply arrives. The <strong>latency</strong> of a call is the time from sending its request to settling it: 4 ms here. A simulator that stopped the clock when <code>m2</code> arrived would report 3 ms. You will write a test that catches it.</p>
+
+<h2 id="neighbours">Who may A talk to?</h2>
+<p>A <strong>link</strong> is a direct connection between two services. It carries messages both ways, and there is at most one link between any pair of services. Services that share a link are <strong>neighbours</strong>, and a service may send only to its neighbours. The rule keeps a Dendrite trace easy to audit: every message crosses exactly one link, so every hop can be accounted for.</p>
+<p>Add a third service, C, linked to B only, and ask A to send to C before it sends to B.</p>
+<pre class="run" data-run="-mode stranger"></pre>
+<p>The send to C ends in a <strong>rejection</strong>: it fails at once, before it uses the network. It gets no ID, reserves no time on any link and leaves no pending call behind, which is why A's next message is still <code>m1</code>. The path A → B → C does not let A reach C: B would have to receive the message and send a new one of its own, which is what a load balancer does in lesson 03. Here is <code>send</code>. It asks <code>link</code> for the link that joins the two services before it touches anything else.</p>
+<pre class="listing" data-decl="(*World).send" id="listing-send"></pre>
+
+<h2 id="two-delays">Putting bytes on the wire, then carrying them across</h2>
+<p>So far every link has cost 1 ms, whatever the message. A real link has two separate delays, and they behave differently when the link is busy.</p>
+<p>Picture a road between two towns. The <strong>propagation delay</strong> is how long the drive takes: the time a bit needs to travel from one end of the link to the other. It depends on the distance and the medium, not on the size of the packet. A Dendrite project file calls it the link's <code>latency</code>. This book says propagation, to keep it apart from the latency of a call.</p>
+<p>The <strong>transmission delay</strong> is how long it takes to get the whole convoy onto the road: the time to put every byte of the packet onto the wire, one after another. It depends on the size of the packet and on the link's <strong>bandwidth</strong>, the number of bytes a transmitter can put onto the wire each second. Engineers also call it serialisation delay.</p>
+<p>Three units are enough. Sizes are in bytes (B), bandwidth is in bytes per second (B/s), and time is in nanoseconds (ns) inside the program, because a Go <code>time.Duration</code> counts nanoseconds. The page shows milliseconds: 1 ms is 1,000,000 ns. For a 1,000-byte packet on a link of 1,000,000 B/s:</p>
+<pre class="listing" data-lang="text" data-label="By hand">transmission delay = size ÷ bandwidth = 1,000 B ÷ 1,000,000 B/s = 0.001 s = 1 ms
+arrival            = start + transmission delay + propagation delay
+                   = 0 ms + 1 ms + 2 ms = 3 ms</pre>
+<p>Integer arithmetic forces one decision. One byte at 3 B/s takes a third of a second, 333,333,333⅓ ns. Go's integer division rounds down to 333,333,333 ns, which would free the wire a fraction of a nanosecond before the last byte is on it. The <a href="../../../../spec/dendrite.html#network">network chapter</a> rounds up: “Reserve ceil(encoded envelope bytes × 1 s / bandwidth in bytes/s).” Unlimited bandwidth, Dendrite's default, costs no transmission time at all, which is why E1 has only propagation.</p>
+<details class="checkpoint"><summary><small>Predict the result</small>E1's request is 87 B. Over a link of 1,000 B/s with 1 ms of propagation, when does it reach B?</summary><div>At 88 ms: 87 ms to put 87 bytes onto the wire, then 1 ms to cross. The 104-byte reply takes even longer, so the call settles at 195 ms. On a slow link the transmission delay dominates, and on a fast one the propagation delay does. Check it with <code>go run . -bw 1000</code>.</div></details>
+
+<h2 id="one-direction">Two packets on one wire</h2>
+<p>A <strong>transmitter</strong> is one direction of a link. It puts one packet on the wire at a time, in the order they were sent. Each link has two, one each way, and they never wait for each other. In the program a transmitter is a single number, the time it will be free, and <code>Link.direction</code> picks the sender's.</p>
+<pre class="listing" data-decl="Direction,Link"></pre>
+<p>Before a packet goes, the sender makes a <strong>reservation</strong>: it books the transmitter for that packet. The packet starts when it is sent or when the transmitter is free, whichever is later. The transmitter is free again the moment the last byte is on the wire, not when the packet arrives. Bits already on the wire travel by themselves, so the next packet can start while the first is still crossing.</p>
+<p>Here is the network chapter's own example. <code>m1</code> and <code>m2</code> leave A for B at 0 ms, and <code>m3</code> leaves B for A at the same instant. Every packet is 1,000 B, the bandwidth is 1,000,000 B/s and the propagation delay is 2 ms.</p>
+<pre class="run" data-run="-mode contention"></pre>
+<p><code>m2</code> is no slower than <code>m1</code>. It is behind it: it waited 1 ms for the transmitter, so it arrives at 4 ms. <code>m3</code> travels the other way on its own transmitter, so it leaves at once and arrives at 3 ms, together with <code>m1</code>, although the program sent it after <code>m2</code>.</p>
+<div class="lab" data-figure="link"></div>
+<p>Try the lab's other settings. With unlimited bandwidth nothing waits, and all three packets arrive after one propagation delay. At 250,000 B/s each packet needs 4 ms on the wire, so <code>m2</code> waits 4 ms. Send <code>m2</code> at 1.5 ms instead and the transmitter is already idle, so <code>m2</code> starts the moment it is sent.</p>
+<p>A busy transmitter delays every packet behind it. Send ten packets at once and each arrives one transmission delay after the one before. This is the first queue in the book, and the program has no queue of packets in it: one number per direction is enough to make them line up.</p>
+<figure class="chartbox" data-draw="burst" data-alt="Line chart: the arrival time of each of ten simultaneous packets rises in a straight line whose slope is the transmission delay; with unlimited bandwidth every packet arrives at 2 ms." data-record="-mode burst -n 10 -bw 250000 -json; -mode burst -n 10 -json; -mode burst -n 10 -bw 0 -json"><figcaption><b>Each packet waits for every packet ahead of it.</b> Ten 1,000-byte packets leave A at 0 ms over a link with 2 ms of propagation. Packet k arrives after k transmission delays plus one propagation delay, so the slope of each line is the transmission delay. Each line comes from <code>go run . -mode burst -n 10 -json</code> at one bandwidth.</figcaption></figure>
+
+<h2 id="change-one-thing">Change one thing</h2>
+<p>Back to the echo. Change only the propagation delay, from 1 ms to 3 ms each way, and predict the latency before you run it.</p>
+<pre class="run" data-run="-prop 3ms"></pre>
+<p>8 ms: 3 ms across, 1 ms at B, 3 ms back and 1 ms at A. The propagation delay is paid twice, once each way, so every extra millisecond of propagation costs the call 2 ms. The work at the two ends does not change. The plate opens on the last step of the 3 ms echo. Press Reset to walk through it one event at a time, then switch to 1 ms and see which bars shrink.</p>
+<div class="lab" data-figure="echo"></div>
+<details class="checkpoint"><summary><small>Write a test</small>A simulator that stops the clock when the reply arrives reports 3 ms instead of 4 ms. Write a test that catches it and whose failure says why.</summary><div><p>Expecting E1's 4 ms catches it, but the failure only says that 3 ms is not 4 ms. A sharper test changes the one input that only the missing step depends on, A's own cost. At 5 ms a correct simulator reports 1 + 1 + 1 + 5 = 8 ms, and the broken one still reports 3 ms.</p>
+<pre class="listing" data-src="main_test.go" data-decl="TestEchoSettlesAfterReplyWork"></pre>
+<p>Move the call to <code>settle</code> into <code>arrive</code> and run <code>go test</code>: every timing test fails, and this one names the cause.</p></div></details>
+
+<div class="callout"><small>In Dendrite</small>
+<p>The network module owns this calculation. In the specification, <a href="../../../../spec/dendrite.html#kernel-network-0">scheduling one packet</a> takes the same three steps as <code>reserve</code>: start at the later of the send time and the direction's availability, finish after the transmission, arrive after the propagation. This lesson leaves out what the full engine adds: seeded <strong>jitter</strong> on propagation, so a later packet can overtake an earlier one; <strong>loss</strong>, drawn at send and recorded at arrival; <strong>disconnects</strong>, which drop packets on the wire by bumping each direction's generation; and <strong>checked arithmetic</strong> instead of overflow. The program also starts work the moment a message arrives, where the engine admits waiting work in a later phase of the same instant. None of this changes the shape of <code>reserve</code>, only its inputs and what happens at arrival.</p></div>
+
+<div class="exercise"><small>Your turn</small>
+<h2 id="your-turn">Write the link's two functions</h2>
+<p>The folder <code>exercise/</code> next to this page holds the same program with <code>transmission</code> and <code>reserve</code> emptied out. Fill them in. Together they take about eight lines, and they decide when every packet in the program arrives. The checks run from the simplest to the subtlest, and each failure names the most likely mistake.</p>
+<pre class="listing" data-src="exercise/main.go" data-decl="transmission,(*Direction).reserve"></pre>
+<pre class="commands">cd books/request-reply/01-when-does-it-arrive/exercise
+go test                      # eight checks, simplest first
+go run . -mode contention    # arrivals at 3, 4 and 3 ms
+go run .                     # m1 settled after 4 ms</pre>
+<details><summary>Hint 1 · the shape of transmission</summary><p>Return 0 when <code>bytesPerSecond</code> is 0. Otherwise multiply <code>bytes</code> by <code>int64(time.Second)</code>, which is 1,000,000,000, divide by <code>bytesPerSecond</code> and convert the result to <code>time.Duration</code>.</p></details>
+<details><summary>Hint 2 · “Integer division rounds down”</summary><p>For positive integers, <code>(a + b - 1) / b</code> is a ÷ b rounded up. When a ÷ b is already whole, it gives the same answer as <code>a / b</code>.</p></details>
+<details><summary>Hint 3 · “both started at 0 ms” or “started at 3ms”</summary><p>The start is the later of <code>now</code> and <code>d.availableAt</code>: Go 1.21 added the built-in <code>max</code>. Store the finish, not the arrival, in <code>d.availableAt</code>. The transmitter is free once the last byte is on the wire.</p></details>
+</div>
+
+<details class="checkpoint" id="solution"><summary><small>Reference solution</small>Open it after your checks pass, or when you are stuck.</summary><div>
+<pre class="listing" data-decl="transmission,(*Direction).reserve"></pre>
+<p>Packets in one direction leave in the order they are sent, so a transmitter's whole future is one number, the time it becomes free. <code>max(now, d.availableAt)</code> covers an idle wire and a busy one in a single line, and freeing the wire at the finish rather than the arrival lets propagation overlap: <code>m1</code> and <code>m2</code> arrive 1 ms apart, not 3 ms.</p>
+<p>Real connections that share a link split its bandwidth, so a small message need not wait behind a large one. Modelling that means fair shares that change whenever a transfer starts or ends, and arrivals you can no longer work out with a pencil. Dendrite keeps the first-in, first-out pipe so that you can.</p></div></details>
+
+<div class="recap"><small>Recap</small><ul>
+<li>A call's latency includes every crossing and every piece of work, the caller's last piece too: 4 ms for E1, 8 ms with 3 ms of propagation.</li>
+<li>A packet arrives at start + size ÷ bandwidth (rounded up) + propagation. It starts when it is sent or when its transmitter is free, whichever is later.</li>
+<li>You can now build the hop of Dendrite's M1 native path and check it against E1 and the network chapter's 3, 4 and 3 ms. Lesson 02 asks what happens when a reply never comes.</li>
+</ul></div>
+<div class="turn" data-auto></div>
+</section>
+</article>
+</main>
+<script src="../../assets/book.js"></script>
+<script src="../manifest.js"></script>
+<script src="generated.js"></script>
+<script src="figures.js"></script>
+</body>
+</html>

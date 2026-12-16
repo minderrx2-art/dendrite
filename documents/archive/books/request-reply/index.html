@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dendrite · Request, reply and the code in between</title>
+<link rel="stylesheet" href="../assets/book.css">
+<script>try{if(localStorage.getItem('dendrite-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
+</head>
+<body data-page="cover" data-book-title="Request, reply and the code in between" data-book-short="Request, reply" data-book-number="2">
+<a href="#about" class="skip">Skip to the book</a>
+<main id="top">
+<article>
+<div class="coverBook">
+<div class="eyebrow">DENDRITE &nbsp; / &nbsp; BOOK 2 &nbsp; / &nbsp; SIMULATING DISTRIBUTED SYSTEMS</div>
+<h1>Request, reply<br><i>and the code in between</i></h1>
+<p>A message leaves one service and arrives at another some milliseconds later. Learn where those milliseconds go, how a reply finds the request it answers, and build the message path of a Dendrite simulation.</p>
+<div class="heroLinks"><a href="01-when-does-it-arrive/index.html">Start with lesson 01 →</a><a href="#build">What you will build</a></div>
+<svg viewBox="0 0 340 260" aria-hidden="true">
+<defs><pattern id="cover-grid" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#a7d4f5" opacity=".2"/></pattern></defs>
+<rect width="340" height="260" fill="url(#cover-grid)"/>
+<g fill="#14283f" stroke="#acd8f7" stroke-width="2"><circle cx="56" cy="130" r="24"/><circle cx="284" cy="130" r="24"/></g>
+<path d="M84 112H256" stroke="#8acbff" stroke-width="2"/><path d="M256 148H84" stroke="#94e5cb" stroke-width="2" stroke-dasharray="6 5"/>
+<g fill="#ffb476" stroke="#102239" stroke-width="2"><rect x="104" y="100" width="34" height="24" rx="4"/><rect x="146" y="100" width="34" height="24" rx="4"/></g>
+<rect x="200" y="136" width="34" height="24" rx="4" fill="#94e5cb" stroke="#102239" stroke-width="2"/>
+<g fill="#a7d4f5" font-size="13" font-family="sans-serif" text-anchor="middle"><text x="56" y="135">A</text><text x="284" y="135">B</text></g>
+</svg>
+</div>
+
+<section class="chapter" id="about" data-title="About this book">
+<small>Book 2 &nbsp; / &nbsp; About this book</small>
+<p>Book 1 followed one lookup from a phone to a database and back, and every link in it took exactly 1 ms. This book opens up the parts that book 1 kept simple. Why does a request over a 1 ms link take 4 ms? What happens when two packets want the same wire? When ten requests are waiting and a reply arrives, which one does it answer? Why does the second lookup come back in half the time of the first?</p>
+<p>Each question is one you will meet while building Dendrite's message path, and each lesson answers it with a small simulator you can run, change and test.</p>
+
+<h2 id="who">Who this book is for</h2>
+<p>You are a programmer and you can read Go: functions, structs, slices, maps, methods and errors. You do not need to know how networks work. The lessons explain what they use, from bandwidth to request IDs, at the point where you need it.</p>
+<p>Reading <a href="../simulation-engine/index.html">book 1</a> first helps, because these lessons reuse its event loop: a heap of events and a clock that jumps from one to the next. Each lesson's program contains everything it needs, so you can also start here.</p>
+
+<h2 id="build">What you will build</h2>
+<p>By the end of the book you will have the path a lookup takes through a Dendrite simulation: a client, a balancer, a compute service running your handler, a cache and a database. Each lesson builds one part of it, with native Go handlers. Book 4 later replaces those handlers with code compiled to WebAssembly.</p>
+<figure class="chartbox" data-draw="path" data-alt="A client sends to a balancer, which forwards to a compute service that keeps a table of pending calls and talks to a cache and a database. Orange badges mark the lesson that builds each part."><figcaption><b>The lookup this book builds.</b> Orange badges give the lesson that introduces each part. Only neighbours can talk, so every step crosses exactly one link.</figcaption></figure>
+
+<h2 id="lessons">The lessons</h2>
+<p>Each lesson opens with a question and answers it with a complete program. Read them in order.</p>
+<div data-contents></div>
+
+<h2 id="how">How a lesson works</h2>
+<p>Every lesson is a folder. <code>index.html</code> is the page. <code>main.go</code> is the complete program, and the listings on the page are taken from it by name, so they always match the file. <code>main_test.go</code> shows how to check the idea. <code>exercise/</code> holds the same program with one or two functions emptied out for you to fill in until <code>go test</code> passes, and each failing check names the most likely mistake. A <strong>plate</strong> steps through code one event at a time, a <strong>lab</strong> lets you change the settings, and a <strong>chart</strong> draws numbers produced by the lesson's program.</p>
+
+<h2 id="run">How to run the code</h2>
+<p>All the lessons belong to one Go module, <code>documents/go.mod</code>, and need Go 1.26 or newer. There are no third-party packages.</p>
+<pre class="commands">cd documents/books/request-reply/01-when-does-it-arrive
+go run .            # the lesson's program
+go test             # its tests
+cd exercise
+go test             # fails until you fill in the gaps</pre>
+<p>Open the pages straight from disk, or serve the <code>documents</code> folder with <code>python3 -m http.server -d documents 8000</code> and visit <code>localhost:8000/books/request-reply/</code>. The outputs on the pages were captured by <code>go run ./books/tools/bookgen build</code>, so run it after changing a program.</p>
+
+<h2 id="glossary">Glossary</h2>
+<div class="scroll table" tabindex="0"><table>
+<thead><tr><th>Term</th><th>Meaning</th><th>Lesson</th></tr></thead>
+<tbody>
+<tr><td>Bandwidth</td><td>How many bytes a transmitter can put onto the wire each second.</td><td><a href="01-when-does-it-arrive/index.html#two-delays">01</a></td></tr>
+<tr><td>Cache</td><td>A fast store that keeps recent values for a while, so that a repeated lookup need not reach the database.</td><td><a href="03-second-lookup/index.html#path">03</a></td></tr>
+<tr><td>Cache-aside</td><td>Ask the cache first. On a miss, read the database and store what it returned in the cache.</td><td><a href="03-second-lookup/index.html#path">03</a></td></tr>
+<tr><td>Call</td><td>The caller's record of one request: who must answer, and by when.</td><td><a href="02-which-request/index.html#two-calls">02</a></td></tr>
+<tr><td>Child call</td><td>A call a service makes while answering a request of its own, on the same trace.</td><td><a href="03-second-lookup/index.html#calls-inside">03</a></td></tr>
+<tr><td>Continuation</td><td>A record filed under a child call's ID that says which request its answer belongs to and what to do next.</td><td><a href="03-second-lookup/index.html#calls-inside">03</a></td></tr>
+<tr><td>Correlation</td><td>The field of a reply that names the request it answers.</td><td><a href="01-when-does-it-arrive/index.html#echo">01</a></td></tr>
+<tr><td>Deadline</td><td>The moment a caller stops waiting for an answer.</td><td><a href="02-which-request/index.html#silence">02</a></td></tr>
+<tr><td>Duplicate reply</td><td>A reply for a call that has already succeeded. It is recorded and settles nothing.</td><td><a href="02-which-request/index.html#late">02</a></td></tr>
+<tr><td>Late reply</td><td>A reply for a call that has already timed out. It is recorded and settles nothing.</td><td><a href="02-which-request/index.html#late">02</a></td></tr>
+<tr><td>Latency</td><td>How long a call takes, from the moment its request is sent to the moment the caller has finished with the reply.</td><td><a href="01-when-does-it-arrive/index.html#echo">01</a></td></tr>
+<tr><td>Link</td><td>A direct connection between two services. It carries messages both ways.</td><td><a href="01-when-does-it-arrive/index.html#neighbours">01</a></td></tr>
+<tr><td>Load balancer</td><td>A service that spreads requests over several servers, here by taking turns.</td><td><a href="03-second-lookup/index.html#path">03</a></td></tr>
+<tr><td>Message</td><td>The envelope one service sends another: an ID, the sender, the destination, an operation and a payload. On the wire it is a packet.</td><td><a href="01-when-does-it-arrive/index.html#echo">01</a></td></tr>
+<tr><td>Neighbour</td><td>A service you share a link with. A service may send only to its neighbours.</td><td><a href="01-when-does-it-arrive/index.html#neighbours">01</a></td></tr>
+<tr><td>Orphan reply</td><td>A reply that names no call of the receiver's, or comes from a service the call was not sent to.</td><td><a href="02-which-request/index.html#late">02</a></td></tr>
+<tr><td>Pending</td><td>Still waiting for an answer. A pending call becomes succeeded or timed out, once.</td><td><a href="02-which-request/index.html#two-calls">02</a></td></tr>
+<tr><td>Propagation delay</td><td>How long a bit takes to cross a link, whatever the size of the packet. A project file calls it the link's <code>latency</code>.</td><td><a href="01-when-does-it-arrive/index.html#two-delays">01</a></td></tr>
+<tr><td>Rejection</td><td>A send that fails at once, before it uses the network, for example because the destination is not a neighbour.</td><td><a href="01-when-does-it-arrive/index.html#neighbours">01</a></td></tr>
+<tr><td>Reservation</td><td>Booking a transmitter for one packet: when its first byte goes onto the wire and when its last byte does.</td><td><a href="01-when-does-it-arrive/index.html#one-direction">01</a></td></tr>
+<tr><td>Settle</td><td>A call settles when its outcome is final: here, when the caller has finished with the reply.</td><td><a href="01-when-does-it-arrive/index.html#echo">01</a></td></tr>
+<tr><td>Time to live (TTL)</td><td>How long a cache keeps a value after storing it. A lookup at the expiry instant misses.</td><td><a href="03-second-lookup/index.html#expiry">03</a></td></tr>
+<tr><td>Timeout</td><td>The event at a call's deadline that ends the call if it is still pending.</td><td><a href="02-which-request/index.html#silence">02</a></td></tr>
+<tr><td>Trace</td><td>The ID shared by every message of one journey. A new request starts a trace.</td><td><a href="02-which-request/index.html#trace">02</a></td></tr>
+<tr><td>Transmission delay</td><td>How long it takes to put a packet's bytes onto the wire: its size divided by the bandwidth. Also called serialisation delay.</td><td><a href="01-when-does-it-arrive/index.html#two-delays">01</a></td></tr>
+<tr><td>Transmitter</td><td>One direction of a link. It puts one packet on the wire at a time, in the order they were sent.</td><td><a href="01-when-does-it-arrive/index.html#one-direction">01</a></td></tr>
+</tbody></table></div>
+
+<h2 id="reading">Further reading</h2>
+<ul>
+<li>James Kurose and Keith Ross, <em>Computer Networking: A Top-Down Approach</em> (Pearson), section 1.4. The four kinds of delay in a packet-switched network, with the same split into transmission and propagation that lesson 01 uses.</li>
+<li>Martin Kleppmann, <em>Designing Data-Intensive Applications</em> (O'Reilly), chapter 8, “The Trouble with Distributed Systems”. Why a missing reply tells you so little, which lesson 02 builds on.</li>
+<li>Peter Deutsch and others, “The fallacies of distributed computing”. Eight assumptions that fail in practice. The second and third are “latency is zero” and “bandwidth is infinite”.</li>
+</ul>
+</section>
+</article>
+</main>
+<script src="../assets/book.js"></script>
+<script src="manifest.js"></script>
+<script src="cover.js"></script>
+</body>
+</html>

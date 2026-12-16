@@ -1,0 +1,291 @@
+/* Dendrite guides · concepts.
+ *
+ * Every guide loads this file after ../assets/guide.js. A page marks a concept
+ * with <a data-term="heap">binary heap</a>; hovering it opens the entry below,
+ * and holding still locks the panel so the terms inside it can be hovered too.
+ * Every page also lists the entries it uses under "Words used in this guide".
+ *
+ * Write each entry why-first:
+ *   why   one or two sentences: the problem this concept solves, or what goes
+ *         wrong without it. Shown first, in bold.
+ *   body  what it is and how Dendrite uses it, in a few sentences. May mark other
+ *         terms with <a data-term="…">. Numbers must match a cited rule or a test.
+ *   step  optional 'guide-slug#section-id': where a guide builds it.
+ *   spec  optional [anchor, label]: the specification section that defines it.
+ *
+ * tools/check-figures.mjs checks every entry; guidegen check fails on a page
+ * that marks a term with no entry here. Keep entries in the order a reader
+ * meets them.
+ */
+'use strict';
+(function () {
+const T = Book.term;
+
+// ---------------------------------------------------------------- the command (steps 01, 10 and 11)
+T('exit-code', {
+  title: 'Exit code',
+  why: `A script or CI job cannot read your messages. When a program ends, the one thing they can rely on is a small number.`,
+  body: `Every process hands the operating system an exit code when it ends. 0 means success and anything else is some kind of failure. The shell keeps the last one in <code>$?</code>, and <code>&amp;&amp;</code> runs the next command only after a 0. Dendrite gives each code one meaning: 0 passed, 1 an assertion failed, 2 your command or project is wrong, 3 Dendrite itself failed, and 130 the run was interrupted by a <a data-term="signal">signal</a>.`,
+  spec: ['api-cli', 'CLI']
+});
+T('stdout-stderr', {
+  title: 'stdout and stderr',
+  why: `Results and complaints have different readers: results go to another program, complaints to a person. Mixing them corrupts the results.`,
+  body: `Every process starts with two output streams. <b>stdout</b> carries results and <b>stderr</b> carries diagnostics. <code>dendrite test pair --json &gt; result.json</code> redirects only stdout, so the file is always valid JSON while errors still reach the screen. Asking for help is a result, so help goes to stdout; every error goes to stderr.`,
+  spec: ['api-cli', 'CLI']
+});
+T('signal', {
+  title: 'Signal',
+  why: `A running program needs a way to be interrupted from outside, for example when you press Ctrl-C.`,
+  body: `A signal is a short notice the operating system delivers to a process. Ctrl-C sends <b>SIGINT</b>, signal 2. Unless the program catches it, the process dies and the shell reports <a data-term="exit-code">exit code</a> 128 + 2 = 130. Dendrite will catch it, stop at a safe point and still exit with 130, because an interrupted test must never be reported as passed.`,
+  spec: ['api-cli', 'CLI']
+});
+T('go-module', {
+  title: 'Go module',
+  why: `Go needs to know where your code starts, what its import paths are called and which other code it depends on.`,
+  body: `A module is a tree of packages with a <code>go.mod</code> file at its root. The module path, here <code>dendrite</code>, is the prefix of every import path inside it, as in <code>dendrite/internal/engine</code>. <code>go.mod</code> also records the Go version and, from step 08, the modules Dendrite depends on.`,
+  step: 'm1-native-path#step-01'
+});
+T('internal-package', {
+  title: 'internal/ packages',
+  why: `Code that other people import becomes a promise you cannot change freely. Almost all of Dendrite should stay free to change.`,
+  body: `Go refuses to compile an import of a path containing <code>internal/</code> from code outside the tree rooted at that folder's parent. Everything under <code>dendrite/internal/</code> can therefore be renamed or rewritten at will, because only Dendrite can depend on it. The command in <code>cmd/dendrite</code> is the only package outside it.`,
+  step: 'm1-native-path#step-01'
+});
+
+// ---------------------------------------------------------------- time (step 01)
+T('repeatable', {
+  title: 'Repeatable run',
+  why: `If the same project can give two different answers, neither answer explains anything, and a failing test cannot be investigated.`,
+  body: `A run is repeatable when the same project and seed produce the same events in the same order every time. That rules out anything the simulation does not control: the <a data-term="wall-clock">wall clock</a>, the order in which Go runs <a data-term="goroutine">goroutines</a>, the iteration order of a Go map, and unseeded random numbers. The specification asks for repeatable runs of native services. It does not promise exact replay of arbitrary guest programs, which arrive in M2.`,
+  spec: ['kernel-scheduler-5', 'Pacing and reproducibility']
+});
+T('virtual-time', {
+  title: 'Virtual time',
+  why: `Waiting in real time is slow, and the operating system's timing errors leak into the results. A simulator needs a clock it controls completely.`,
+  body: `Virtual time is a number the simulator owns. It changes only when the simulator takes the next <a data-term="event">event</a> from the <a data-term="future-event-list">future event list</a>, and then it jumps straight to that event's time. Every result Dendrite reports, such as "the call took 4 ms", is in virtual time. Computing it costs far less <a data-term="wall-clock">host time</a>, and none of that host time appears in the result.`,
+  step: 'm1-native-path#step-01',
+  spec: ['kernel-time-1', 'Three clocks']
+});
+T('wall-clock', {
+  title: 'Host time, the wall clock',
+  why: `It is the clock everything outside the simulation runs on, which is exactly why it must not leak into results.`,
+  body: `Host time is what your computer actually spends: <code>time.Now</code>, <code>time.Sleep</code>, the seconds a test takes. It depends on the machine, its load and the operating system's scheduler, so it differs between runs. Dendrite spends host time to compute results in <a data-term="virtual-time">virtual time</a>, never the other way round. Step 01 measures how late <code>time.Sleep</code> wakes up on your machine.`,
+  step: 'm1-native-path#step-01',
+  spec: ['kernel-time-1', 'Three clocks']
+});
+T('discrete-event', {
+  title: 'Discrete-event simulation',
+  why: `In a distributed system most moments are idle: a message is in flight, a CPU is busy. Simulating every idle moment wastes nearly all the work.`,
+  body: `A discrete-event simulation models only the instants where something changes, each one an <a data-term="event">event</a>. It keeps the events not yet run in a <a data-term="future-event-list">future event list</a>, repeatedly takes the earliest, moves <a data-term="virtual-time">virtual time</a> to it and runs it. Running an event usually schedules more. A <a data-term="time-stepped">time-stepped simulation</a> instead visits every tick whether anything happens or not.`,
+  step: 'm1-native-path#step-01',
+  spec: ['brief-discrete-event-execution', 'Discrete-event execution']
+});
+T('time-stepped', {
+  title: 'Time-stepped simulation',
+  why: `It is the obvious first design: advance the clock one tick and update everything. Knowing why Dendrite avoids it explains the event queue.`,
+  body: `A time-stepped simulation advances a fixed tick, say 1 ms, and updates every part of the model at each tick. Games and physics engines work this way because everything moves every frame. For Dendrite it has two costs. Idle services are still visited at every tick, and nothing can happen between ticks: 0.5 ms of work must be rounded to 0 or 1 ms, or the tick made smaller, which multiplies the work. A <a data-term="discrete-event">discrete-event simulation</a> has neither problem.`,
+  step: 'm1-native-path#step-01'
+});
+T('integer-time', {
+  title: 'Integer nanoseconds',
+  why: `Floating-point arithmetic rounds. Two events that should tie at 0.3 ms can miss each other, and then the tie rules never apply.`,
+  body: `In floating point, 0.1 + 0.2 is 0.30000000000000004. Dendrite instead counts whole nanoseconds in an <code>int64</code>, which is Go's <code>time.Duration</code>: 4 ms is 4,000,000. Integer addition is exact, so instants that should be equal are equal. Displaying milliseconds never needs rounding either: 1,500,000 ns is exactly 1.5 ms. An <code>int64</code> does have a limit, which is why adding checks for <a data-term="overflow">overflow</a>.`,
+  step: 'm1-native-path#step-01',
+  spec: ['engine-ordering', 'Ordering']
+});
+T('overflow', {
+  title: 'Integer overflow',
+  why: `A fixed-size integer has a largest value, and Go adds past it without complaint, wrapping round to a large negative number.`,
+  body: `<code>math.MaxInt64</code> nanoseconds is about 292 years. Adding past it gives a negative number, so an event scheduled far enough ahead would appear to be due before the run started, and would run first. <code>model.Add</code> checks <code>now &gt; MaxInt64 - d</code> before adding, a test that cannot itself overflow, and returns an error instead.`,
+  step: 'm1-native-path#step-01',
+  spec: ['engine-ordering', 'Ordering']
+});
+
+// ---------------------------------------------------------------- the event queue (step 02)
+T('event', {
+  title: 'Event',
+  why: `The simulator needs one unit for "something happens at a particular time", so that everything that happens can be put in a single order.`,
+  body: `An event is a fact or action due at one instant, such as "deliver message m1 to B at 1 ms". It carries the time it is due, a <a data-term="phase">phase</a>, a <a data-term="sequence-number">sequence number</a> and a function to run. Running an event changes the world and usually schedules more: a delivery starts work, the finished work sends a reply.`,
+  step: 'm1-native-path#step-02',
+  spec: ['kernel-time-0', 'Baseline echo timing']
+});
+T('future-event-list', {
+  title: 'Future event list',
+  why: `The simulator's loop asks one question over and over: what happens next? Something has to hold the answer.`,
+  body: `The future event list holds every <a data-term="event">event</a> that has been scheduled and not yet run. The loop needs two operations from it: add an event, and remove the earliest. That makes it a <a data-term="priority-queue">priority queue</a>, which Dendrite builds as a <a data-term="heap">binary heap</a>. At the specification's proposed ceiling of 500,000 pending events, the choice of structure decides whether taking the next event costs about 19 steps or about 500,000.`,
+  step: 'm1-native-path#step-02',
+  spec: ['kernel-scale-0', 'Data structures']
+});
+T('priority-queue', {
+  title: 'Priority queue',
+  why: `Events are scheduled in one order and must run in another. An ordinary queue hands things out in the order they went in.`,
+  body: `A priority queue hands out its smallest element first, whatever order the elements were added in. The name says what it does, not how. A <a data-term="heap">binary heap</a> is the usual implementation; a sorted list or a <a data-term="calendar-queue">calendar queue</a> would also work, at different costs.`
+});
+T('heap', {
+  title: 'Binary heap',
+  why: `The event queue must both add events and remove the earliest quickly. A sorted list makes removal cheap and insertion slow; an unsorted one does the reverse.`,
+  body: `A binary heap is a tree with one rule: every parent comes before its children. The smallest element is therefore always at the top, and nothing else about the order is promised. Adding or removing an element repairs the rule by swapping along one branch, at most about log₂ n swaps (<a data-term="big-o">O(log n)</a>): 19 for 500,000 elements. It lives in a plain slice, with the children of position <i>i</i> at 2<i>i</i> + 1 and 2<i>i</i> + 2. Go's <a data-term="container-heap">container/heap</a> does the swapping.`,
+  step: 'm1-native-path#step-02',
+  spec: ['kernel-scale-0', 'Data structures']
+});
+T('big-o', {
+  title: 'O(n) and O(log n)',
+  why: `Two structures that look equally fast with ten events can differ by a factor of thousands with half a million. Big-O notation says how the work grows.`,
+  body: `O(n) means the work grows in step with the number of elements: scanning 500,000 events takes about 500,000 steps. O(log n) means each step halves what is left, so 500,000 takes about 19 steps, and doubling the count adds one more. O(1) means the work does not depend on the count at all. The notation ignores constant factors, so for small counts, measure instead.`
+});
+T('container-heap', {
+  title: 'container/heap',
+  why: `Heap code is short but easy to get subtly wrong. Go's standard library provides it, so you write only the comparison and the storage.`,
+  body: `You give a slice type five methods: <code>Len</code>, <code>Less</code> and <code>Swap</code> to compare and move elements, and <code>Push</code> and <code>Pop</code> to grow and shrink the slice. Then you call <code>heap.Push(&amp;q, e)</code> and <code>heap.Pop(&amp;q)</code>, which move elements to keep the <a data-term="heap">heap</a> rule. Calling <code>q.Pop()</code> yourself skips that repair and returns the wrong element. <code>Push</code> and <code>Pop</code> need a <a data-term="pointer-receiver">pointer receiver</a>.`,
+  step: 'm1-native-path#step-02'
+});
+T('pointer-receiver', {
+  title: 'Pointer receiver',
+  why: `A method that grows or shrinks a slice produces a new slice header. With a value receiver it would change only its own copy, and the caller would never see it.`,
+  body: `A slice value is a small header: a pointer to an array, a length and a capacity. <code>func (q queue) Len()</code> receives a copy of that header, which is fine for reading, and even for swapping elements, because the copy points at the same array. <code>func (q *queue) Push(x any)</code> receives a pointer to the caller's variable, so <code>*q = append(*q, e)</code> updates the caller's slice.`,
+  step: 'm1-native-path#step-02'
+});
+T('phase', {
+  title: 'Phase',
+  why: `Two events due at the same instant still need an order, and that order should mean something rather than depend on which was scheduled first.`,
+  body: `Every <a data-term="event">event</a> belongs to one of six phases, and at any one instant all events of a lower phase run first: 1 scenario changes, 2 expiries, 3 completions, 4 arrivals, 5 admission, 6 observation. The order encodes rules: a <a data-term="timeout">timeout</a> due at 20 ms beats a reply finishing at 20 ms, and an assertion at 20 ms sees everything else that happened at 20 ms. Within a phase, the <a data-term="sequence-number">sequence number</a> decides.`,
+  step: 'm1-native-path#step-02',
+  spec: ['kernel-scheduler-1', 'One instant, six phases']
+});
+T('sequence-number', {
+  title: 'Sequence number',
+  why: `Even time and phase can tie. Something has to break the last tie, and it must not be the heap's internal layout.`,
+  body: `The engine keeps a counter and stamps each <a data-term="event">event</a> with the next value as it is scheduled. No two events share a number, so any two events compare one way or the other, a <a data-term="total-order">total order</a>. Among events with the same time and phase, the one scheduled first runs first.`,
+  step: 'm1-native-path#step-02',
+  spec: ['kernel-scheduler-0', 'The event key']
+});
+T('total-order', {
+  title: 'Total order',
+  why: `If two different events can compare as equal, the heap chooses between them by its internal layout, which changes when unrelated events are added. Results would change for no visible reason.`,
+  body: `An order is total when any two different elements compare one way or the other, never equal. Dendrite compares events <b>lexicographically</b>, the way a dictionary orders words: time first, then <a data-term="phase">phase</a> if the times tie, then <a data-term="sequence-number">sequence number</a> if both tie. Unique sequence numbers make the order total.`,
+  step: 'm1-native-path#step-02',
+  spec: ['kernel-scheduler-0', 'The event key']
+});
+T('calendar-queue', {
+  title: 'Calendar queue',
+  why: `When thousands of events fall at one instant, a heap still pays about log₂ n comparisons for each. A structure that buckets events by time can do better.`,
+  body: `A calendar queue sorts events into buckets by time, like days on a calendar, and keeps each bucket short. With a well-chosen bucket width, adding and removing cost about the same whatever the number of events. It needs retuning when the spread of event times changes, which a <a data-term="heap">heap</a> never does. Dendrite keeps the heap until measurement shows it is the limit.`
+});
+
+// ---------------------------------------------------------------- the loop (step 03)
+T('goroutine', {
+  title: 'Goroutine',
+  why: `Go's way of doing many things at once, and the obvious way to simulate many services: one goroutine each.`,
+  body: `A goroutine is a function running independently, scheduled by the Go runtime onto operating-system threads. Goroutines are cheap, so a goroutine per service, talking over channels, is tempting. But the runtime decides which goroutine runs when, differently on each run, so the order of events would not be <a data-term="repeatable">repeatable</a>. Dendrite uses <a data-term="one-owner">one owner</a> instead.`,
+  step: 'm1-native-path#step-03'
+});
+T('one-owner', {
+  title: 'One owner',
+  why: `If several goroutines changed the simulated world at once, every shared value would need a lock, and the order of changes would depend on the Go scheduler rather than the model.`,
+  body: `Dendrite runs every <a data-term="event">event</a> on one goroutine, one at a time. Nothing else changes the world, so the engine needs no locks, and anything inspecting it between events sees a consistent state. The cost is that one run uses one CPU core of your machine. This is decision D04, still a proposal, to be revisited if profiling shows the scheduler is the limit. Goroutines remain fine for work that does not change the world, such as compiling or writing telemetry.`,
+  step: 'm1-native-path#step-03',
+  spec: ['brief-discrete-event-execution', 'Discrete-event execution']
+});
+
+T('causality', {
+  title: 'Causality rule',
+  why: `An event that runs after the events it should have preceded lets an effect appear before its cause, and the timeline stops explaining the result.`,
+  body: `The engine refuses to schedule an <a data-term="event">event</a> at an instant before now, or in an earlier <a data-term="phase">phase</a> of the current instant: both would run after things they should have preceded. The specification treats such a request as a bug in the engine or a model, to be reported, never quietly fixed by adding a nanosecond. Positive processing and link costs mean ordinary work always schedules forwards.`,
+  step: 'm1-native-path#step-03',
+  spec: ['kernel-scheduler-1', 'One instant, six phases']
+});
+T('horizon', {
+  title: 'Horizon',
+  why: `A model of a running system never runs out of events on its own: clients keep sending. Something must say when the run ends.`,
+  body: `The horizon is the virtual instant a run stops at, such as a test's duration. Events due exactly at the horizon still run, so an assertion at the end of a 10 ms test sees what happened at 10 ms. If nothing is due, the clock moves straight to the horizon, because nothing happening is a result too.`,
+  step: 'm1-native-path#step-03',
+  spec: ['engine-ordering', 'Ordering']
+});
+T('cancellation', {
+  title: 'Cancellation',
+  why: `Ctrl-C can arrive at any moment, but a run must stop where the world is consistent, never halfway through an event.`,
+  body: `Go passes cancellation through a <code>context.Context</code>. Whoever started the work calls <code>cancel</code>, and the work checks <code>ctx.Err()</code> at points where stopping is safe. The engine checks between <a data-term="event">events</a>, so an interrupted run has finished every event it started. Step 11 connects Ctrl-C, a <a data-term="signal">signal</a>, to the same context.`,
+  step: 'm1-native-path#step-03',
+  spec: ['kernel-scheduler-2', 'Loop and cancellation']
+});
+T('host-limit', {
+  title: 'Host limits',
+  why: `A model with a mistake, such as a service that answers itself with no delay, can create events for ever. Without a ceiling the run would exhaust memory or never finish.`,
+  body: `The engine refuses more than 500,000 pending <a data-term="event">events</a>, or more than 250,000 events at one instant: the specification's proposed ceilings, subject to the run's memory budget. Going past one stops the run with an error, a failure of the experiment's setup rather than a result. The engine also records the most events that were ever pending, so a run can report how close it came.`,
+  step: 'm1-native-path#step-03',
+  spec: ['kernel-scale-2', 'Budget and cleanup rules']
+});
+
+// ---------------------------------------------------------------- capacity (step 04)
+T('cpu-core', {
+  title: 'CPU core',
+  why: `A real machine does a fixed number of things at once. Without that limit a simulated service would never be busy, and nothing would ever queue.`,
+  body: `A Dendrite service has a configured number of cores. One operation occupies one core for its configured service time; while every core is busy, new work waits in the <a data-term="mailbox">mailbox</a>. The cost is in <a data-term="virtual-time">virtual time</a>: two servers that each reserve a core at 2 ms for 5 ms both finish at 7 ms, however long the host took to compute them.`,
+  spec: ['engine-processing-and-capacity', 'Processing and capacity']
+});
+T('mailbox', {
+  title: 'Mailbox',
+  why: `A service can only do so much at once. Work that arrives while it is busy must wait somewhere, be refused, or make the sender wait.`,
+  body: `Each service has a mailbox: a <a data-term="fifo">first-in, first-out</a> queue of requests waiting for a free <a data-term="cpu-core">core</a>. It is bounded: when it is full, the next arrival is rejected and counted as overload instead of piling up without limit. Work already running does not count towards the limit. The time a request spends here is its <a data-term="queueing-delay">queueing delay</a>.`,
+  spec: ['engine-processing-and-capacity', 'Processing and capacity']
+});
+T('fifo', {
+  title: 'First in, first out',
+  why: `When several requests wait, something must decide who goes next. Serving the oldest first is simple, fair and easy to predict.`,
+  body: `A FIFO queue hands items out in the order they arrived, so no request waits behind one that came later. Dendrite admits the oldest waiting requests first, then new arrivals in <a data-term="sequence-number">sequence</a> order. Other policies exist. Last in, first out serves the freshest request, which helps when old ones have probably timed out already; priority queues serve important work first. Each changes who waits, not how much work there is.`,
+  spec: ['engine-processing-and-capacity', 'Processing and capacity']
+});
+T('queueing-delay', {
+  title: 'Queueing delay',
+  why: `Under load, most of a request's latency is not doing the work but waiting to start it.`,
+  body: `Queueing delay is the time between a request arriving in a <a data-term="mailbox">mailbox</a> and starting work. With spare capacity it is zero. The specification's example: four slots at 20 ms per operation complete 200 operations a second. At 300 arrivals a second, 100 waiting places fill in roughly one second. After that every admitted request waits behind a full queue, and the excess is rejected.`,
+  spec: ['engine-processing-and-capacity', 'Processing and capacity']
+});
+
+// ---------------------------------------------------------------- links (step 05)
+T('link', {
+  title: 'Link',
+  why: `Distance and bandwidth are why calling another machine is slow. A link makes both explicit for each pair of services.`,
+  body: `A link joins two services, at most one per pair, and only linked services can send to each other directly: A → B → C never lets A send to C. Each direction has its own <a data-term="transmission">transmission</a> queue, followed by <a data-term="propagation">propagation</a>. A link has no mailbox of its own; a message that reaches the far end goes into the receiver's <a data-term="mailbox">mailbox</a>.`,
+  spec: ['network-delivery-rules', 'Delivery rules']
+});
+T('propagation', {
+  title: 'Propagation delay',
+  why: `A signal takes time to travel, and no amount of bandwidth makes it faster. It sets the floor under every round trip.`,
+  body: `Propagation is the fixed time a message spends travelling once it is on the wire, such as E1's 1 ms. Messages propagate in parallel, so two sent one after the other overlap in flight. With 3 ms each way instead of 1 ms, E1's call settles at 8 ms instead of 4 ms.`,
+  spec: ['kernel-network-1', 'Direction and timing']
+});
+T('transmission', {
+  title: 'Transmission delay',
+  why: `A link pushes bytes at a finite rate, so a large message, or many messages at once, take time just to get onto the wire.`,
+  body: `Transmission takes the message's size divided by the link's bandwidth: 1,000 B at 1,000,000 B/s takes 1 ms. Each direction has one transmitter, so messages going the same way queue behind each other. With 2 ms of <a data-term="propagation">propagation</a>, two 1,000 B messages submitted together arrive at 3 ms and 4 ms. A reply going the other way has its own transmitter and does not wait.`,
+  spec: ['kernel-network-1', 'Direction and timing']
+});
+
+// ---------------------------------------------------------------- messages and calls (step 06)
+T('message', {
+  title: 'Message',
+  why: `Services share nothing. The only way one can affect another is to send it something, so every interaction is a message.`,
+  body: `A message is an immutable envelope: an ID, the sender and receiver, a kind such as request or reply, and a payload. It crosses one <a data-term="link">link</a> at a time. A reply names the request it answers with a <a data-term="correlation-id">correlation ID</a>. Because every message has a recorded cause, any result can be traced back through the messages that produced it.`,
+  spec: ['network-delivery-rules', 'Delivery rules']
+});
+T('call', {
+  title: 'Call',
+  why: `Many messages are questions. The sender needs to know when the answer has arrived, or that it never will.`,
+  body: `A call is a request together with its outcome. It starts pending and ends exactly once: succeeded, failed, <a data-term="timeout">timed out</a> or interrupted. It is settled when the reply finishes processing at the caller, not when the reply arrives. That is why E1 settles at 4 ms rather than 3 ms: A still spends 1 ms handling the reply.`,
+  spec: ['kernel-calls-2', 'Settlement and deadlines']
+});
+T('correlation-id', {
+  title: 'Correlation ID',
+  why: `A caller may have many requests outstanding at once. Each reply must find the request it answers.`,
+  body: `A reply carries the ID of the request it answers, and the caller looks that up among its pending <a data-term="call">calls</a>. The ID alone is not trusted: the engine also checks the sender, the receiver and that the call is still pending, so a stray or late reply cannot settle a call twice.`,
+  spec: ['kernel-calls-0', 'Identities and routing']
+});
+T('timeout', {
+  title: 'Timeout',
+  why: `A reply that never comes would leave the caller waiting forever. A deadline turns silence into a result.`,
+  body: `When a <a data-term="call">call</a> starts, the engine schedules an expiry <a data-term="event">event</a> at its deadline. Whichever happens first, the reply finishing or the deadline, settles the call, and the other finds nothing left to do. Expiry is <a data-term="phase">phase</a> 2 and completion phase 3, so a reply that finishes exactly at the deadline loses. A timeout does not stop the receiver, which may still finish the work and send a late reply.`,
+  spec: ['kernel-calls-2', 'Settlement and deadlines']
+});
+})();

@@ -1,0 +1,286 @@
+# Writing a Dendrite build guide
+
+A guide is one long HTML page that builds one milestone of Dendrite, step by step, in the reader's own repository. [CLAUDE.md](CLAUDE.md) says what to teach. This file says how a guide is put together and checked.
+
+## Layout
+
+```
+documents/
+├── go.mod                       the documents module: dendrite.local/documents, stdlib only
+├── spec/dendrite.html           the project specification
+├── design/                      the design handbook
+├── archive/books/               the earlier topic books, frozen
+└── guides/
+    ├── CLAUDE.md                the teaching brief
+    ├── AUTHORING.md             this file
+    ├── index.html               the guides, in milestone order
+    ├── assets/guide.css         shared styles
+    ├── assets/guide.js          shared runtime: sidebar, listings, captured runs, figures, step ticks
+    ├── tools/guidegen/          Go: build generated.js, assemble and check every step
+    ├── tools/check-figures.mjs  Node: run every figure with every setting, check the glossary
+    ├── glossary.js              every concept, shared by the guides: hover panels and "Words used"
+    └── m1-native-path/
+        ├── index.html           the guide
+        ├── figures.js           its drawings, plates and labs
+        ├── generated.js         built by guidegen: never edit
+        └── _steps/
+            ├── 01-virtual-time/  the files step 01 adds, at their paths in the reader's repository
+            │   ├── go.mod
+            │   └── internal/model/time.go …
+            ├── 02-same-instant/
+            │   ├── internal/engine/queue.go        the reference
+            │   ├── internal/engine/queue_test.go
+            │   └── _gaps/internal/engine/queue.go  the same file with the reader's gap
+            └── 03-time-passes/
+```
+
+`_steps` starts with an underscore so the documents module's Go tooling ignores it; the reference has its own `go.mod` (`module dendrite`) in step 01. `_drafts/` holds code and prose waiting for a later step; nothing checks it.
+
+## Steps are overlays
+
+The reference repository after step N is steps 01 to N copied over each other in order. A step folder holds only the files that step adds or changes, each at its path in the reader's repository.
+
+- **Adding** a file: put it in the step folder.
+- **Changing** a file from an earlier step: put the whole new version in the step folder. The page shows only what changed, normally the changed declarations by `data-decl`, and says "replace `X` in `path` with:".
+- **Removing** a file is not supported. Design the steps so it is never needed.
+
+Every step must stand on its own: after step N the reader's tree is gofmt-clean, passes `go vet ./...` and passes `go test -race ./...`. `guidegen check` proves it for every step.
+
+## One module per part
+
+A guide is built in **parts**, and each part builds one Go package, a module of Dendrite, from nothing to finished, with its own tests. A part may take several steps, but they are consecutive.
+
+- **Later parts import a finished module and never edit it.** A step after a module's part may not contain any file under that module's folder. Design each module's API so later parts need nothing more from it: the M1 engine records `Stats` and offers a `Trace` hook from the start because step 12 and the reports need them.
+- **Within a part, prefer adding files to changing them.** Step 03 adds `engine.go` and leaves step 02's `queue.go` untouched, so step 02's types must already be final.
+- **Each module is tested on its own**, against the finished modules below it, never against a stub of a module above it.
+- **Order the parts by imports**, so each module imports only modules from earlier parts. The `where` drawing in `figures.js` lists each module with the steps that build it and the arrows between them.
+- **The last parts add only evidence**: example projects and tests, no module changes.
+
+If the specification's proposed package boundaries differ from the guide's modules, say so on the page with the reason, as M1's "a different cut" callout does.
+
+## Gaps: the reader's part
+
+A gap is a function whose body the reader writes. Put the file with the gap at `_steps/NN-slug/_gaps/<path>`, beside the reference at `_steps/NN-slug/<path>`.
+
+- The gap file is the reference with the gap functions' bodies replaced by a placeholder (`return false`, `return nil`, or nothing) and a `TODO(you):` paragraph added to each gap's doc comment. Nothing else may differ. The import block may differ if the placeholder needs fewer imports.
+- The step's tests must fail with the gap file in place and pass with the reference. Write each failure message to name the rule that was broken, so the message works as a hint.
+- Give at most one gap per step, and only for a central decision: ordering, admission, reservation, settlement. Never make boilerplate a gap.
+- Mutation-test each gap: write the two or three likely wrong answers and check that each fails with a message that points at its mistake. The hints on the page must name the test that really catches each mistake.
+
+## Anatomy of the page
+
+```html
+<body data-page="guide" data-guide="m1-native-path" data-guide-title="M1 · The native path" data-guide-short="M1 · The native path">
+<main><article>
+<div class="coverBook">…</div>                                         <!-- title, lede, two links -->
+<section id="start" class="chapter" data-title="Start here">…</section>
+<section id="step-01" class="chapter step" data-step="01-virtual-time" data-part="Part 1 · model" data-title="Virtual time">
+  <span class="stepno">Part 1 · model · Step 01</span>
+  <h2 id="step-01-q">How can a read take 5 ms without sleeping?</h2>   <!-- a question -->
+  <figure class="chartbox where" data-draw="where" data-upto="01"></figure>
+  …
+</section>
+<section id="glossary" class="chapter" data-title="Words used in this guide">
+  <h2 id="glossary-h">Words used in this guide</h2><p>…</p><div class="glossary" data-glossary></div>
+</section>
+</article></main>
+<script src="../assets/guide.js"></script><script src="../glossary.js"></script><script src="generated.js"></script><script src="figures.js"></script>
+```
+
+- Every `<section data-step>` names a folder under `_steps`, and every step folder has exactly one section. `data-part` names the part, and so the module, the step belongs to; the sidebar groups steps under it. `guide.js` adds the "Step NN works in my repository" box at the end of each step.
+- Every `<h2>` and `<h3>` has an id, so search results and links can land on it.
+- The page ends with the glossary section, which `guide.js` fills, and loads `../glossary.js` after `guide.js`. `guidegen check` requires both.
+
+### Why before how
+
+Every step opens with why, before any code. Answer four things, in the reader's terms:
+
+1. **The problem**, in Dendrite's terms: what a run would get wrong without this piece.
+2. **What goes wrong without it**, with a concrete example or, better, a measurement the reader can repeat (step 01's sleep benchmark).
+3. **The alternatives** and their trade-offs. Where several compete, compare them in a "This, not that" table: `<table class="versus">` with the chosen row as `<tr class="chosen">` marked ✓.
+4. **Why Dendrite chooses this one**, and what it costs.
+
+Write each why as an `<h3>` that asks it ("Why a heap?"), then the how `<h3>`s that build it. A decision inside the code that a reader could reasonably make differently gets its why next to the listing.
+
+### Step order
+
+A step follows this order. Leave out a part only when it has nothing to say.
+
+1. **Where we are:** the module map with this step's module in orange.
+2. **The question**, then a short paragraph placing it in the module being built.
+3. **Why:** one or more "Why …?" sections, as above.
+4. **An experiment** where it helps: a lab or plate, a prediction in a `checkpoint`.
+5. **On the side:** the concept from first principles, in a `side` box.
+6. **The code**, in the order the reader types it: `mkdir`, then each file, with the decisions explained after each listing.
+7. **★ Your turn** for a gap: the gap listing, the tests, the failing run, hints, the solution.
+8. **Check it:** captured `go test` and `dendrite` output.
+9. **In the specification:** a callout linking the sections this step implements, with any simplification labelled.
+10. At the end of a part, a `recap` box listing the finished module's API, and a `runnote` saying no later step changes it.
+
+## Markup reference
+
+### Listings
+
+```html
+<pre class="listing" data-src="02-same-instant/internal/engine/queue.go"></pre>                   <!-- the whole file -->
+<pre class="listing" data-src="02-same-instant/internal/engine/queue.go" data-decl="less"></pre>  <!-- one declaration -->
+<pre class="listing" data-src="…/queue.go" data-decl="queue.Len,(*queue).Pop"></pre>               <!-- several, joined by // … -->
+<pre class="listing" data-src="02-same-instant/_gaps/internal/engine/queue.go"></pre>             <!-- the file with the gap -->
+<pre class="listing" data-src="…/queue_test.go" data-full data-summary="Show the tests"></pre>    <!-- collapsed -->
+```
+
+`data-src` is the key under `_steps`: the step folder, then the path. The label shows the reader's path without the step folder, and marks gap files "with your gap". `.yaml`, `.json` and `go.mod` files are shown unhighlighted. Use `data-full` for long files the reader can paste rather than study, such as tests.
+
+### Commands and captured output
+
+```html
+<pre class="commands">mkdir -p internal/engine</pre>               <!-- shown, never run -->
+<pre class="run" data-cmd="go test ./..."></pre>                     <!-- run in the tree after this step -->
+<pre class="run" data-cmd="go test ./internal/engine" data-gaps></pre>  <!-- …with this step's gap files in place -->
+<pre class="run" data-cmd="go run ./cmd/dendrite test examples/pair --json"></pre>
+<pre class="run" data-cmd="go test -bench . ./internal/engine" data-volatile></pre>
+```
+
+- `data-cmd` must start with `go`. It runs in the tree assembled through the enclosing step, offline (`GOPROXY=off`, `-mod=readonly`) and uncached (`-count=1`).
+- Captured output drops test timings, temporary paths and the home directory. `go run` prints `exit status N` itself for a non-zero exit.
+- Mark output that depends on the machine with `data-volatile`; the page adds a note.
+- `data-record="go run ./cmd/… -json"` on a figure captures JSON for `Book.record(cmd)`. Its command must exit 0 and be unique on the page.
+
+### Concepts
+
+```html
+<a data-term="heap">binary heap</a>            <!-- any concept with an entry in ../glossary.js -->
+<a data-term="internal-package"><code>internal/</code></a>
+```
+
+A marked concept is a dotted link. Hovering it opens a panel with the entry; holding still for 0.9 s locks the panel, so the reader can move into it and hover the concepts inside, as deep as they like. Clicking locks at once, the keyboard works (Tab, Enter or Space, Escape), and print shows the glossary section instead. `guide.js` adds the `href` (`#term-heap`), so the link also works without scripts.
+
+- Mark a concept the first time each step uses it, and wherever it carries the argument. Never mark every occurrence: a paragraph of dotted words is unreadable.
+- Never put a term inside a `<summary>`: clicking it would toggle the `<details>`.
+- Entries live in `guides/glossary.js`, shared by all four guides:
+
+```js
+T('heap', {
+  title: 'Binary heap',
+  why: `The problem it solves, or what goes wrong without it. One or two sentences.`,
+  body: `What it is and how Dendrite uses it. May mark other terms: <a data-term="big-o">O(log n)</a>.`,
+  step: 'm1-native-path#step-02',            // optional: where a guide builds it
+  spec: ['kernel-scale-0', 'Data structures']  // optional: [anchor, label] in the specification
+});
+```
+
+- Write every entry why-first, in a few sentences. Numbers follow the same rule as the page: a cited rule, a test or a captured run.
+- Add an entry when a step first needs it, and update `step` links when steps move. `check-figures.mjs` fails on a missing title, why or body, malformed HTML, an unknown nested term, a spec anchor or step section that does not exist, or a duplicate id. `guidegen check` fails on a page that marks a term with no entry.
+
+### Boxes
+
+```html
+<div class="side"><small>On the side · a binary heap</small><p>…</p></div>
+<div class="callout"><small>In the specification</small><p>…</p></div>
+<details class="checkpoint"><summary>Predict: …?</summary><div><p>…</p></div></details>
+<div class="exercise" id="step-03-turn"><small>★ Your turn</small><h3 id="…">Write <code>less</code></h3>
+  … <details><summary>Hint 1 · the shape</summary>…</details> …
+  <details><summary>Solution, and why it works</summary>…</details>
+</div>
+```
+
+The solution explains why it works and when a different approach would be better.
+
+## Figures
+
+Figures live in the guide's `figures.js`, which runs after `guide.js` and uses `Book.kit`. The global keeps the name `Book` so figures from the archived books can be reused.
+
+```js
+'use strict';
+(function () {
+const { tx, rect, line, svg, box, chip, arrow, lanes, frame, chart, table, fmt, C } = Book.kit;
+Book.draw('e1', el => { … return { svg, table } });   // a static diagram or chart; el is its <figure>
+Book.figure('tie', { … });                             // a plate or a lab
+})();
+```
+
+Keep every figure a pure function of its settings: no `Math.random()` without a seeded generator, no `Date.now()`. `check-figures.mjs` runs every combination of settings and fails on exceptions, empty frames, malformed SVG, or `NaN`, `undefined` and `Infinity` anywhere in the output. A lab that shows an algorithm should run the algorithm, as the tie lab runs a real binary heap, so what the reader sees is what the code does.
+
+### Plates and labs
+
+```js
+Book.figure('key', {
+  title: 'Who goes first at 20 ms?',         // shown in the figure's top bar
+  kind: 'plate',                             // 'plate' shows code per frame; a lab (the default) shows "Inspect state"
+  fields: [['Order by', ['time, phase, then sequence', 'time only']]],  // selects; the first option is the default
+  build(values) { return frames },           // values are the chosen options, in field order
+  pace: 1800,                                // ms per frame when playing (optional)
+  start: frames => 0,                        // the first frame to show (optional)
+  listing: 'listing-id',                     // a plate's snippet links to this listing id
+});
+```
+
+A frame is `frame(time, note, body, state, more)`:
+
+- `time` is a number shown as "12 ms", or `null` for "Step n". `more.label` overrides it.
+- `note` is one or two sentences saying what just happened and why. Screen readers read it, so it must make sense without the picture.
+- `body` is an SVG string from `svg(…)`. `state` is an object shown under "Inspect state".
+- `more.snippet` (plates) picks code: `{ file: '03-time-passes/internal/engine/engine.go', decl: 'Engine.Run', find: 'heap.Pop', span: 2 }`.
+
+### The kit
+
+| Helper | What it draws |
+|---|---|
+| `svg(body, h, w = 820)` | the outer SVG. Every figure is 820 units wide; choose the height |
+| `tx(x, y, text, colour = C.white, size = 15, anchor = 'start', weight = '')` | text, escaped |
+| `rect(x, y, w, h, fill, rx = 6)`, `dot(x, y, r, colour)`, `line(x1, y1, x2, y2, colour, width = 2, dash = '')` | shapes |
+| `arrow(x1, y1, x2, y2, { color, width, dash, head, label, labelColor, size, dx, dy })` | a line with a head and an optional label |
+| `box(x, y, w, h, 'Title\nsubtitle', { fill, stroke, dash, color, sub, size, weight, rx })` | a labelled box |
+| `chip(x, y, label, colour = C.ice, w)` | a pill for a message or job |
+| `lanes(names, spans, at, end, extra, unit)` | timelines, one row per name; spans are `[row, from, to, label, colour]` |
+| `seq({ actors, steps: [{ from, to, label, reply, note }], active, progressive })` | a sequence diagram |
+| `tree({ nodes: [{ id, label, parent, fill, stroke }] })` | a tree |
+| `chart.line`, `chart.bars`, `chart.hist`, `chart.heat` | charts; each returns `{ svg, table }` (options are documented in `guide.js`) |
+| `table(headers, rows)`, `num(n, digits)`, `fmt(n)`, `esc(s)` | helpers |
+
+The `where` drawing in each guide's `figures.js` draws the package map; give it the packages each step touches.
+
+### Colour
+
+Figures sit on a dark surface in light and dark mode alike. **Orange** is the thing acting now or this step's package. **Ice blue** is ready or waiting. **Violet** is blocked. **Mint** is done, delivered or already built. **Red** is lost, failed or wrong. Text is `C.white` or `C.gray`; dark text (`C.ink`) goes on orange and on chips. Charts colour series with `SERIES` in order and always provide a table view.
+
+## Voice
+
+- British spelling. No em dashes. A space between a number and its unit (4 ms, 1,000 B), thousands separators (5,000).
+- Each step's `<h2>` is a question the reader would ask while building Dendrite.
+- Bold a term where it is defined, once.
+- Short sentences. No filler: "simply", "just", "basically", "of course".
+- Say what the specification requires, what this guide simplifies, what is a prediction and what was measured. Keep them distinct.
+
+## Build, check, look
+
+From `documents/`:
+
+```
+go run ./guides/tools/guidegen build m1          # regenerate generated.js (runs every data-cmd)
+go run ./guides/tools/guidegen check m1          # every step: gofmt, vet, test -race; gaps; listings; links
+node guides/tools/check-figures.mjs m1-native-path
+go run ./guides/tools/guidegen assemble m1 -through 03 -out /tmp/m1-03          # the reference after step 03
+go run ./guides/tools/guidegen assemble m1 -through 03 -gaps -out /tmp/m1-03g   # the reader's starting point
+```
+
+Then look at the page through a local server (`python3 -m http.server 8000 --bind 127.0.0.1` from `documents/`):
+
+- the browser console is clear of errors;
+- a concept panel opens on hover, locks after the bar fills, opens a nested panel from inside, and closes when the pointer leaves;
+- every listing and captured run renders, and every lab works at its extreme settings;
+- dark mode, and a 400 px wide window with nothing overflowing;
+- a step tick survives a reload;
+- the sidebar's links to the guides, the specification and the archive work.
+
+Print the page to count its pages and report the number. There is no page limit, but a step that prints far longer than its neighbours is a sign of padding.
+
+## Before you call a step done
+
+- [ ] `guidegen check` and `check-figures` pass, and `generated.js` is fresh.
+- [ ] The step opens with why, and its module is finished by the end of its part, or will be in the next step of the same part.
+- [ ] Every concept the step relies on is marked once and has a why-first glossary entry.
+- [ ] Following only the page, a reader at the previous step's tree reaches this step's tree: every new file is listed, every changed declaration is shown, and every command is given.
+- [ ] A gap's likely mistakes were mutation-tested, and the hints name the tests that really catch them.
+- [ ] Every number in the prose matches a captured run, a test or a cited rule.
+- [ ] The specification links land on the right sections, and every simplification is labelled.
