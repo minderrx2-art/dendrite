@@ -1,0 +1,1347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dendrite · Learning guide · One request, ten packets</title>
+<style>*{box-sizing:border-box}html{--paper:#fcfcfa;--ink:#1c2e46;--fade:#50657b;--line:#dce2e9;--card:white;--accent:#a64820;--soft:#eff3f7;--rail:252px;--mono:'Source Code Pro',Consolas,monospace;scroll-padding-top:84px;color-scheme:light}
+html.dark{--paper:#0d1725;--ink:#e3edf9;--fade:#a3b6ca;--line:#304158;--card:#142135;--accent:#ffb17d;--soft:#192a41;color-scheme:dark}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.72 system-ui,sans-serif}
+a{color:var(--accent);text-underline-offset:4px}button,input,select{font:inherit;color:inherit;border-radius:7px;background:var(--card);padding:6px 12px;border:1px solid var(--line);font-size:14px;line-height:1.5}
+button,select,input[type=range]{cursor:pointer}button:hover{border-color:var(--accent)}button:disabled{opacity:.5;cursor:default}input[type=range]{padding:0;accent-color:#fca669}
+.skip{position:absolute;top:-100px}.skip:focus{z-index:9;top:0;background:white}
+aside{position:fixed;inset:0 auto 0 0;width:var(--rail);background:#101f33;z-index:6;overflow:auto;scrollbar-width:thin;scrollbar-color:#374f6c transparent;padding:16px 14px 28px}
+.brand{font-size:23px;letter-spacing:-1px;display:flex;align-items:center;gap:10px;font-weight:750;margin:0 10px 19px;color:white;text-decoration:none}.brand svg{color:#ffac71}
+nav a{display:flex;gap:13px;align-items:center;text-decoration:none;font-size:14px;font-weight:500;color:#c6d5e8;padding:6px 12px;border-radius:6px}
+nav a:hover{background:#1c314b}nav a.on{background:#28405b;color:white;box-shadow:inset 3px 0 #ffa768}
+nav em{font:12px var(--mono);color:#8199b5}nav a.on em{color:#ffb97f}
+.cat,small,.eyebrow{font:700 12px/1.5 var(--mono);letter-spacing:1.35px;text-transform:uppercase;color:var(--accent)}
+.cat{margin:17px 12px 5px;color:#8ea5c1;font-size:11px}
+main{margin-left:var(--rail)}header{position:sticky;top:0;z-index:4;background:var(--paper);border-bottom:1px solid var(--line)}
+.bar,article{width:min(92%,980px);margin:auto}
+.bar{height:63px;display:flex;align-items:center;gap:10px;font-size:14px}#locationLabel{color:var(--fade);margin-right:auto}
+#search{width:min(28vw,258px)}#menu{display:none}
+#hits{position:fixed;z-index:5;right:5%;top:59px;max-height:65vh;overflow:auto;width:min(90vw,510px);background:var(--card);box-shadow:0 10px 30px #0002;border-radius:8px;border:1px solid var(--line)}
+#hits a,#hits p{display:block;padding:12px 18px;text-decoration:none;border-bottom:1px solid var(--line);font-size:14px;color:var(--ink)}#hits a:hover{background:var(--soft)}#hits small{display:block}
+#progress{width:0;height:3px;background:#ed9151}
+.hero{position:relative;padding:38px 42px;background:radial-gradient(#294462 1px,transparent 1px) 0 0/18px 18px,#122740;color:white;margin:30px auto 0;overflow:hidden;border-radius:16px}
+.eyebrow{color:#ffbc89}.eyebrow i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ffad6f}
+h1,h2,h3{line-height:1.16;letter-spacing:-.036em;text-wrap:balance}
+.hero h1{font-size:clamp(34px,4vw,54px);margin:14px 0 10px}.hero p{max-width:62%;color:#ccdaed;font-size:18px;margin:0 0 24px}
+.heroLinks{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.heroLinks a{background:#ffb47b;color:#13253c;padding:9px 15px;border-radius:6px;text-decoration:none;font-size:14px;font-weight:700}.heroLinks a+a{color:#e8f2ff;background:#273f5a}
+.cover{position:absolute;right:1%;width:31%;top:50%;transform:translateY(-50%)}
+.guide{font-size:14px;margin-top:20px;color:var(--fade)}
+section{padding:44px 0 32px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+section h1{font-size:clamp(30px,3.4vw,43px);margin:10px 0 18px}
+section>p:first-of-type{font-size:18px;line-height:1.6;color:var(--fade)}
+section p,section li{max-width:82ch}section li{padding-left:4px;margin-bottom:9px}li::marker{color:var(--accent);font-weight:bold}h2{margin:36px 0 12px;font-size:26px}
+blockquote{background:var(--soft);margin:20px 0;padding:2px 20px;border-left:3px solid #f6a25f;font-size:15px}
+.table,.map{border-radius:10px;border:1px solid var(--line);margin:22px 0;background:var(--card)}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px;text-align:left;line-height:1.55}
+td,th{padding:12px 15px;min-width:105px;vertical-align:top}th{background:var(--soft)}td{border-top:1px solid var(--line)}td:first-child{font-weight:600}tr:hover{background:var(--soft)}
+.map{padding:20px}.map svg{display:block;margin:auto;height:auto;max-height:380px;width:100%;min-width:620px}.map figcaption{font-size:14px;color:var(--fade);margin-top:10px;text-align:center}
+code,pre{font-family:var(--mono)}:not(pre)>code{color:var(--accent);padding:1px 4px;background:var(--soft);border-radius:4px}
+.source{margin:20px 0;background:#101f33;border-radius:10px;color:#dce5f3;overflow:hidden}.srcbar{display:flex;align-items:center;padding:8px 18px;background:#1b3049;color:#9fb7d2;font-size:13px}.srcbar b{color:#80d5ff}
+.copy{margin-left:auto;padding:2px 9px;color:#eef6ff;background:#24415f;border-color:#3b5673;font-size:13px}
+pre{margin:0;font-size:14px;line-height:1.65;overflow:auto;padding:18px}
+.kw{color:#c5a9ff}.ty{color:#85d4fa}.num{color:#ffb27c}.cm{color:#98afc6}.str{color:#86e3b7}
+.lab{margin:25px 0;border:1px solid var(--line);box-shadow:0 4px 16px #142c4b08;background:var(--card);border-radius:14px;overflow:hidden}
+.labtop,.controls,.fields,.scrub{display:flex;align-items:center;flex-wrap:wrap;gap:10px 15px;padding:14px 20px}
+.labtop{justify-content:space-between;padding-bottom:10px}.labtop b{font-size:19px;letter-spacing:-.35px}
+.fields{padding-top:2px;font-size:13px;color:var(--fade)}.fields label{display:flex;align-items:center;gap:7px}.fields select{background:var(--soft);color:var(--ink);padding:3px 7px}.fields select,.fields button{font-size:13px}
+.viz{background:#102239;color:#edf6ff;overflow:auto}.viz svg{width:100%;height:auto;min-width:580px;display:block;font:15px var(--mono)}
+.lab .summary{background:#192e47;color:#fff;padding:10px 20px;font-size:15px;min-height:47px}
+.controls{padding:12px 20px;gap:8px}.play{min-width:82px;color:white;background:#185689;border-color:#185689;font-weight:bold}
+.scrub{padding:0 20px 12px;flex-wrap:nowrap}.scrub input{width:100%;min-width:60px}.scrub output{font:13px var(--mono);white-space:nowrap;color:var(--fade)}
+.lab details{border-top:1px solid var(--line);font-size:14px;padding:10px 20px}.lab summary{cursor:pointer;font-weight:600}.lab dl{display:grid;grid-template-columns:1fr 3fr;gap:6px 14px}dt{color:var(--fade)}dd{margin:0;font:14px/1.6 var(--mono)}.count{font:13px var(--mono);color:var(--fade);margin-left:auto}footer{padding:40px 0;color:var(--fade)}
+@media(max-width:1140px){.cover{width:27%}.hero{padding:30px}.heroLinks{gap:6px}.heroLinks a{font-size:13px}}
+@media(max-width:980px){aside{display:none}aside.open{display:block;box-shadow:0 0 0 100vmax #09172577}main{margin:0}#menu{display:block}}
+@media(max-width:740px){.cover,.bar strong,#locationLabel{display:none}.hero p{max-width:100%;font-size:16px}.bar{gap:6px}#search{flex:1;min-width:60px}.hero{padding:23px}.guide{font-size:13px}.labtop,.fields,.controls,.scrub{padding-left:12px;padding-right:12px}.controls button,.bar button{padding:5px 8px}.controls .count{display:none}.lab .summary{font-size:14px}.lab dl{display:block}dd{margin-bottom:8px}.table table{min-width:530px}.heroLinks a{padding:7px 10px}}
+@media print{html{--ink:#111!important;--paper:white!important;--fade:#333!important;--accent:#69401f!important;--card:white!important;--line:#bbb!important;--soft:#eee!important;color-scheme:light!important}aside,header,.cover,.heroLinks,.controls,.scrub,.copy,.fields,#hits{display:none!important}main{margin:0}article{width:100%}body{font-size:10pt}.hero{margin:0;padding:0;background:white}.hero *{color:#111!important;max-width:100%!important}section{break-before:page;padding:8px 0}#time{break-before:auto}h1,h2,.srcbar{break-after:avoid}tr,.lab,.map{break-inside:avoid}.scroll,.source,.viz,pre{overflow:visible}pre{white-space:pre-wrap;font-size:9pt}table{font-size:9pt}th,td{min-width:0;padding:5px}.viz svg,.map svg{min-width:0}.source,.srcbar,.source span{background:white;color:#111}.lab .summary,.viz{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+html{--rail:258px;--reading:'Charter','Bitstream Charter','Sitka Text',Georgia,'Liberation Serif',serif;--paper:#fcfbf7}
+html.dark{--paper:#0d1725}
+aside{padding:16px 15px 48px}.brand{margin-bottom:28px}
+nav a{padding:7px 11px;font-size:14px;line-height:1.5}
+nav .cat{color:#ffbd91;padding:0;margin:20px 10px 10px}
+nav details{margin:20px 0 10px;padding-top:14px;border-top:1px solid #30445f}
+nav summary{cursor:pointer;color:#ccdaed;padding:4px 10px;font-size:14px}nav details .cat{color:#8ca4c2;font-size:10px}
+nav .shortcuts{margin-top:20px;padding-top:12px;border-top:1px solid #30445f}
+nav .shortcuts a{color:#b0c9df;font-size:13px}
+.bar,article{max-width:920px}
+.coverBook{margin:32px 0 6px;position:relative;border-radius:14px;background:radial-gradient(ellipse at 100% 70%,#1f435e,transparent 65%),#102239;color:white;padding:38px 40px;overflow:hidden}
+.coverBook h1{font-family:var(--reading);line-height:1.03;font-size:clamp(45px,4.3vw,68px);margin:15px 0 13px;font-weight:normal;letter-spacing:-.04em}
+.coverBook h1 i{color:#ffd2ae}.coverBook p{max-width:56%;color:#d1deef;margin:14px 0 22px;line-height:1.5}
+.coverBook svg{position:absolute;width:40%;right:2%;top:50%;transform:translateY(-50%)}
+.coverBook .heroLinks a+a{background:transparent;border:1px solid #65819c;padding:8px 14px}
+.coverBook .heroLinks a:hover{box-shadow:0 0 0 2px white}
+.coverBook .heroLinks{position:relative}
+.chapter{max-width:812px;margin:auto;padding:48px 0}
+.chapter h1{font:500 clamp(36px,3.6vw,50px)/1.12 var(--reading);letter-spacing:-.035em;margin:12px auto 20px}
+.chapter h2{margin:40px 0 12px;letter-spacing:-.02em;font-size:24px}
+.chapter>p,.chapter>ul,.chapter>ol,.chapter>blockquote{font:20px/1.64 var(--reading);max-width:68ch}
+.chapter>p:first-of-type{font:23px/1.52 var(--reading);color:var(--ink)}
+.chapter>p{margin:0 0 18px}
+.chapter>ul li{margin-bottom:11px}
+.chapter>blockquote{background:transparent;border-left:3px solid #ed9151;padding:0 20px;color:var(--fade);font-style:italic}
+.chapter :not(pre)>code{font-size:.8em}
+.chapter .source,.chapter .lab{margin:23px 0 26px}
+.source pre{tab-size:4}.chapter .source pre{font-size:15px}
+.checkpoint{padding:15px 20px;background:var(--soft);border-radius:8px;margin:30px 0 15px}
+.checkpoint summary{font-weight:650;cursor:pointer;line-height:1.5}
+.checkpoint div{padding:10px 0 0}
+.checkpoint small{display:block;margin-bottom:6px}
+.story .labtop{padding:12px 16px}.story .fields:empty{display:none}
+.story .fields{gap:9px;align-items:center}.story .fields button{padding:4px 9px}
+.story .summary{padding:12px 18px;font-size:16px}
+.story .viz svg{min-width:0}
+.story .snippet{padding:13px 17px;background:#132640;color:#d6ebff;display:flex;gap:12px;flex-direction:row-reverse;align-items:flex-start;justify-content:space-between}
+.story .snippet pre{font-size:14px;line-height:1.65;padding:0;tab-size:2}
+.snippet span{color:#ffbf89;display:inline-block;width:34px}.snippet a{white-space:nowrap;color:#96cfef;font:13px/1.6 var(--mono)}
+.additional{font-size:14px;padding:10px 16px;color:var(--fade);border-top:1px solid var(--line)}#book-alias .additional{font-family:var(--mono)}
+.additional:empty,.story .snippet:empty{display:none}
+.turn{display:flex;gap:14px;justify-content:space-between;flex-wrap:wrap;margin-top:32px;font-size:15px}
+.turn a{color:var(--accent);text-decoration:none;font-weight:600}.turn a:hover{text-decoration:underline}
+.turn a:first-child{color:var(--fade)}
+.download{padding:11px 17px;background:#175574;font-weight:600;border-radius:6px;color:white;text-decoration:none;display:inline-block}
+.programText pre{max-height:580px}.programText{border-radius:9px}.programText summary{cursor:pointer;padding:13px 18px;font-weight:bold;background:var(--soft);border-radius:8px}
+.chapter .programText .source{margin-top:0}
+.commands{background:var(--soft);color:var(--ink);border-radius:8px;margin:16px 0 23px;font:15px/1.85 var(--mono)}
+.part{padding:38px;margin:36px 0 4px;background:var(--soft);border-radius:12px}.part h1{font:normal 42px/1.1 var(--reading);margin:10px 0}.part p{margin-bottom:0}.part a{margin-right:13px}
+.lab .speed{padding:6px}.chapter .story{scroll-margin-top:4px}
+:focus-visible{outline:3px solid #ef995e;outline-offset:3px}
+@media(max-width:1190px){.coverBook{padding:28px}.coverBook svg{width:36%}.coverBook p{max-width:62%}}
+@media(max-width:760px){.coverBook{padding:26px 22px;margin-top:18px}.coverBook p{max-width:none}.coverBook svg{display:none}.chapter>p,.chapter>ul,.chapter>blockquote{font-size:19px}.chapter>p:first-of-type{font-size:21px}.chapter{padding:28px 0}.story .snippet a{display:none}.story .snippet pre{font-size:13px}.part{padding:21px}.chapter .source pre{font-size:13px}}
+@media(max-width:560px){.story .viz svg{min-width:515px}.story .controls{gap:6px}.story .controls button{padding:5px 7px}.story .play{min-width:65px}.story .fields{padding:0 12px 12px}.story .labtop b{font-size:16px}.story .summary{font-size:14px}.story .labtop small{font-size:10px}.chapter h1{font-size:35px}.story .snippet{padding:10px}.story .speed{max-width:65px}.coverBook h1{font-size:42px}}
+@media print{.coverBook{padding:10px 0;margin:0;background:none}.coverBook *{color:black!important}.coverBook p{max-width:90%}.coverBook svg,.turn,.download,.snippet a{display:none}.chapter>p,.chapter>ul,.chapter>blockquote{font-size:12pt}.chapter>p:first-of-type{font-size:14pt}.chapter .source pre{font-size:9pt}.programText pre{max-height:none}.story .snippet{print-color-adjust:exact;-webkit-print-color-adjust:exact}.chapter{padding:0}#first{break-before:auto}#time{break-before:page}.part{break-before:page}}
+
+@media(max-width:560px){#book-journey .viz svg{min-width:0}#book-journey .snippet pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}#book-journey .fields label{width:100%}#book-journey .viz text{font-size:17px}#book-journey .fields button{padding:5px 10px}.chapter .story .fields{gap:6px}}
+.mobileLabel{display:none}@media(max-width:740px){.mobileLabel{display:inline}}
+</style>
+</head>
+<body>
+<a href="#first" class="skip">Skip to first chapter</a>
+<aside>
+<a class="brand" href="#top"><svg viewBox="0 0 38 38" width="34" height="34" fill="currentColor"><path d="M6 19H18L30 7M18 19L30 31" stroke="currentColor" stroke-width="3" fill="none"/><circle cx="6" cy="19" r="5"/><circle cx="30" cy="7" r="5"/><circle cx="30" cy="31" r="5"/></svg>Dendrite</a>
+<nav aria-label="Chapters"><div class="cat">The guided story</div><a href="#first"><em>01</em>A single lookup</a><a href="#future"><em>02</em>A clock you control</a><a href="#values"><em>03</em>Packets in memory</a><a href="#ordering"><em>04</em>Go’s heap interface</a><a href="#database-read"><em>05</em>The database read</a><a href="#return"><em>06</em>Following the reply</a><a href="#program"><em>07</em>Run the program</a><div class="cat">Interactive exercises</div><a href="#practice-time"><em>08</em>Events and links</a><a href="#practice-waits"><em>09</em>Waiting and failure</a><a href="#practice-load"><em>10</em>Load experiments</a><div class="shortcuts"><a href="dendrite.html">Project specification ↗</a><a href="#book-journey">Play the journey</a><a href="#lab-cpu">Explore contention</a><a href="#lab-scale">Compare 5,000 requests</a></div></nav>
+</aside>
+<main id="top">
+<header><div class="bar">
+<button id="menu" aria-label="Toggle chapters">☰</button><strong>Learning guide</strong><span id="locationLabel"></span>
+<input type="search" id="search" placeholder="Search the book   /" aria-label="Search the book">
+<button id="theme" title="Toggle colour theme">Dark</button><button onclick="print()">Print</button>
+</div><div id="progress"></div></header>
+<div id="hits" hidden></div>
+<article>
+<div class="coverBook">
+<div class="eyebrow">DENDRITE &nbsp; / &nbsp; SIMULATION ENGINE<span class="mobileLabel"> · LEARNING GUIDE</span></div>
+<h1>One request,<br><i>ten packets</i></h1>
+<p>Build a simulation in Go, one event at a time. Follow a profile lookup from the client to the database and back.</p>
+<div class="heroLinks"><a href="#book-journey">Follow the packet ↓</a><a href="#program">Get the Go program</a></div>
+<svg viewBox="0 0 340 260" aria-hidden="true">
+<defs><pattern id="book-grid" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#a7d4f5" opacity=".2"/></pattern></defs>
+<rect width="340" height="260" fill="url(#book-grid)"/>
+<g stroke-linejoin="round" stroke-width="2" fill="none">
+<path d="M60 181H145Q166 181 166 160V92Q166 68 190 68H270" stroke="#8abada"/>
+<path d="M270 98H219Q196 98 196 119V193Q196 211 176 211H60" stroke="#77cbbd" stroke-dasharray="6 7"/>
+<g fill="#14283f" stroke="#acd8f7"><rect x="18" y="136" width="52" height="93" rx="9"/><path d="M35 144H53 M35 220H53"/><circle cx="44" cy="174" r="8"/><path d="M30 197Q44 177 58 197"/></g>
+<g stroke="#94e5cb" fill="#174053"><path d="M246 49V110C246 130 318 130 318 110V49"/><ellipse cx="282" cy="49" rx="36" ry="13"/><path d="M246 70C246 90 318 90 318 70M246 90C246 110 318 110 318 90"/></g>
+<g fill="#ffb476" stroke="#102239"><circle cx="108" cy="181" r="6"/><circle cx="213" cy="68" r="6"/></g>
+<g transform="translate(166 125) rotate(-15)"><rect x="-26" y="-18" width="52" height="36" rx="5" fill="#ffb476" stroke="#ffe0bf"/><path d="M-25 -15L0 4L25 -15" stroke="#94461e"/></g>
+</g>
+<g font-family="monospace" font-size="13" fill="#d1e3f2"><text x="25" y="95">user:42</text><text x="246" y="153">Alice</text></g>
+</svg></div>
+<noscript>Enable JavaScript to operate the interactive figures. The complete text, diagrams and code are available below.</noscript>
+<section class="chapter" id="first" data-title="A single lookup"><small>Chapter 01 &nbsp; / &nbsp; A single lookup</small><h1>Where does a packet go?</h1><p>You tap a profile on your phone. The screen should say <strong>Alice</strong>. Somewhere a database holds a row for <code>user:42</code>. How much of a distributed system would you have to build to find out why that name took 24 milliseconds to appear?</p>
+<p>For this first experiment you need one Go process, three small maps and a list of things that will happen later. You can run it on a laptop with the network switched off. Even the phone is a Go value.</p>
+<p>A <strong>simulation</strong> is a program in which you choose the rules for how a system behaves. Here we choose how long a link takes to deliver a message and how long each service takes to act. We then let the program work out when the phone gets an answer. Try the animation before reading the code.</p>
+<div class="story lab" id="book-journey" data-story="journey"></div>
+<h2>One question, several packets</h2>
+<p>Press <strong>Play</strong> once with the cache cold. The small envelope moves from the client to the load balancer. Watch what happens to its number. The first packet, M1, ends its journey at the balancer. The balancer then asks the application server to do the work. That second question travels in M2. By the time the database gets involved we are looking at M5.</p>
+<p>If you were debugging the lookup, filtering the logs for M1 would hide almost everything interesting. You need three different ways of recognising related work.</p>
+<ul>
+<li><strong>A packet</strong> crosses one link in one direction. M5 carries the database read. M6 carries its answer. Here “packet” means a whole application message. We leave IP headers and fragmentation out of the model.</li>
+<li><strong>A call</strong> joins a question to its eventual answer. Both M5 and M6 belong to call R4. You can now tell which question a late answer belongs to.</li>
+<li><strong>A trace</strong> joins all the calls caused by the original tap. This program runs just one root lookup, so every line belongs to that trace. Dendrite will give each trace its own ID when there are thousands of them.</li>
+</ul>
+<p>Think of following a single function call in a debugger. You step into another function and eventually step back out. Across a network there is no shared call stack. We will build just enough of one to get Alice back to the phone.</p>
+<h2>Read the drawing as a program</h2>
+<p>The <strong>client</strong> starts a lookup. The <strong>load balancer</strong> chooses an application server. We give it one possible choice so that you can follow the packet without guessing where it will go. The <strong>VM</strong> is a simulated computer running the profile handler. It asks a <strong>cache</strong>, a small store that may already have the answer. Only a miss sends the VM to the <strong>database</strong>, the store that owns the original record.</p>
+<p>Choose <strong>Database arrival</strong> in the figure. The clock says 9 ms. The VM has already asked for the record, but the row has yet to be read. Press <strong>Step</strong> once. The clock now says 14 ms and the reply holds Alice. Where did the other five milliseconds go?</p>
+<blockquote>
+<p>Keep that five-millisecond gap in mind. It is the central idea in this book. Once you understand the jump from 9 to 14, the same idea will explain how thousands of requests can all be waiting at once.</p>
+</blockquote>
+<h2>How to read this book</h2>
+<p>The first seven chapters build a working example in small pieces. Every numbered listing comes from the <a href="#program">complete Go program</a>. The diagrams have playback controls so you can stop and predict the next change. Afterwards, <a href="#practice-time">eleven exercises</a> let you change the rules and see the consequences. The separate <a href="dendrite.html">project specification</a> describes the proposed Dendrite engine.</p>
+<p>We start with an empty cache, a 1 ms delay on each link and a 1 ms processing cost at each stop except the 5 ms database read. Our first client waits for the cache fill before getting the result. Later we will add the extra work of publishing an audit job. That distinction explains the two different cold-read times you will see in the book.</p><div class="turn"><a href="#top">← Cover</a><a href="#future">Next · A clock you control →</a></div></section><section class="chapter" id="future" data-title="A clock you control"><small>Chapter 02 &nbsp; / &nbsp; A clock you control</small><h1>Five milliseconds in one assignment</h1><p>Suppose you already know how to write an HTTP handler. A natural first attempt at simulating a database is to have a Go function sleep for five milliseconds and then look in a map. Now try pausing that world halfway through the sleep. Should the read finish while you are inspecting it?</p>
+<p>A simulator can represent waiting with a value. At virtual time 9 ms, write down “finish this database operation at 14 ms.” Keep the record of work and return to the loop. If the earliest thing left to do is at 14, we can move the clock there immediately.</p>
+<div class="story lab" id="book-jump" data-story="jump"></div>
+<h2>The loop that makes time pass</h2>
+<p>Here is the entire loop from the program. For now, read <code>heap.Pop</code> as “take the earliest appointment.” Everything else follows from the difference between <strong>arrival</strong> and <strong>completion</strong>.</p>
+<div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; lookup.go · lines 161–179<button class="copy">Copy</button></div><pre><code><span class="kw">func</span> (w *<span class="ty">World</span>) run(key <span class="kw">string</span>) {
+	heap.<span class="ty">Init</span>(&amp;w.future)
+	w.ask(<span class="ty">Packet</span>{<span class="ty">To</span>: <span class="str">&quot;client&quot;</span>, <span class="ty">Key</span>: key}, <span class="str">&quot;lb&quot;</span>, <span class="str">&quot;lookup&quot;</span>, <span class="str">&quot;&quot;</span>)
+	<span class="kw">for</span> w.future.<span class="ty">Len</span>() &gt; <span class="num">0</span> {
+		e := heap.<span class="ty">Pop</span>(&amp;w.future).(<span class="ty">Event</span>)
+		w.now = e.<span class="ty">At</span>
+		p := e.<span class="ty">P</span>
+		<span class="kw">if</span> e.<span class="ty">Phase</span> == arrive {
+			cost := ms
+			<span class="kw">if</span> p.<span class="ty">To</span> == <span class="str">&quot;db&quot;</span> {
+				cost = w.readCost
+			}
+			w.later(cost, finish, p)
+			w.record(<span class="str">&quot;arrive&quot;</span>, p)
+		} <span class="kw">else</span> {
+			w.handle(p)
+		}
+	}
+}</code></pre></div>
+<p>A <strong>goroutine</strong> is an independently scheduled execution of a Go function. The example needs just the one that runs <code>main</code>. Start with the line <code>w.now = e.At</code>. This assignment is the only place the running example advances its clock. No timer ticks in the background. The time at which you start the program, your CPU's clock speed and how long you spend looking at the animation have no part in that value.</p>
+<p>Now read the two branches. On arrival, the receiver chooses a cost and puts a completion into the future. On completion, the receiver calls <code>handle</code>, which can read state and send another packet. That send creates a new arrival. Eventually the client accepts an answer without scheduling more work. The list becomes empty and the loop ends.</p>
+<p>If an unrelated server finishes at 11 ms, the scheduler visits 11 before 14. The read still takes five virtual milliseconds. The two operations overlapped even though a single goroutine made both changes. <strong>Concurrency in the model comes from overlapping intervals.</strong> Host goroutines are a separate implementation choice.</p>
+<h2>How Go represents a duration</h2>
+<div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; lookup.go · lines 15–15<button class="copy">Copy</button></div><pre><code><span class="kw">const</span> ms = time.<span class="ty">Millisecond</span></code></pre></div>
+<p>A <code>time.Duration</code> is a signed integer number of nanoseconds with methods such as <code>String</code>. The expression <code>5 * ms</code> is a duration of five milliseconds. The expression <code>time.Duration(5)</code> is five <strong>nanoseconds</strong>. A conversion changes the type of the number. It does not guess its units.</p>
+<p>When <code>n</code> is an <code>int</code> variable, write <code>time.Duration(n) * time.Millisecond</code>. With a literal, <code>5 * time.Millisecond</code> works because the untyped constant 5 can take the other operand's type. This small Go rule matters when a cost moves from a literal in a demo to an integer in a configuration file.</p>
+<div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; lookup.go · lines 75–79<button class="copy">Copy</button></div><pre><code><span class="kw">func</span> (w *<span class="ty">World</span>) later(d time.<span class="ty">Duration</span>, phase <span class="ty">Phase</span>, p <span class="ty">Packet</span>) {
+	w.seq++
+	e := <span class="ty">Event</span>{<span class="ty">At</span>: w.now + d, <span class="ty">Phase</span>: phase, <span class="ty">Seq</span>: w.seq, <span class="ty">P</span>: p}
+	heap.<span class="ty">Push</span>(&amp;w.future, e)
+}</code></pre></div>
+<p>The receiver <code>w *World</code> means this method gets a pointer to the same world the loop owns. The method increments a sequence number, adds the delay to the current time, and queues a value containing that absolute timestamp. It leaves <code>w.now</code> alone. If scheduling a future operation advanced the clock, the first slow service would accidentally delay all the others.</p>
+<details class="checkpoint"><summary><small>Predict the result</small>What happens if we replace the five-millisecond read with a one-hour read?</summary><div>Arrival still occurs at 9 ms. With nothing else scheduled, the next clock value is one hour and 9 ms. The loop still performs one pop for the completion. The small program has no deadline. In the full design a timeout could occur first.</div></details><div class="turn"><a href="#first">← A single lookup</a><a href="#values">Next · Packets in memory →</a></div></section><section class="chapter" id="values" data-title="Packets in memory"><small>Chapter 03 &nbsp; / &nbsp; Packets in memory</small><h1>What exactly did the client send?</h1><p>The client wants a profile, but it has no reference to the database. It knows the key and the name of its neighbour. Let's put that information into a value we can inspect between two function calls.</p>
+<div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; lookup.go · lines 19–24<button class="copy">Copy</button></div><pre><code><span class="kw">type</span> <span class="ty">Packet</span> <span class="kw">struct</span> {
+	<span class="ty">ID</span>, <span class="ty">Call</span>     <span class="kw">int</span>
+	<span class="ty">From</span>, <span class="ty">To</span>, <span class="ty">Op</span> <span class="kw">string</span>
+	<span class="ty">Key</span>, <span class="ty">Value</span>   <span class="kw">string</span>
+	<span class="ty">Reply</span>, <span class="ty">Found</span> <span class="kw">bool</span>
+}</code></pre></div>
+<p>In process memory, an outgoing packet is just a struct. <code>From</code> and <code>To</code> identify the endpoints of the current hop. <code>Op</code> tells the receiver what the caller wants. <code>Key</code> survives each hop. <code>Value</code> carries a write or an answer. <code>Reply</code> distinguishes the two directions of a call. Only interpret <code>Found</code> as a lookup result on a reply.</p>
+<h2>The first send, line by line</h2>
+<p>The first call in <code>run</code> passes <code>Packet{To: "client", Key: key}</code> to <code>ask</code>. That value is a convenient starting context. Its other fields have Go's zero values, including <code>Call == 0</code>. There is no upstream caller for the client to remember.</p>
+<div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; lookup.go · lines 103–111<button class="copy">Copy</button></div><pre><code><span class="kw">func</span> (w *<span class="ty">World</span>) ask(parent <span class="ty">Packet</span>, to, op, value <span class="kw">string</span>) {
+	w.calls++
+	id := w.calls
+	<span class="kw">if</span> parent.<span class="ty">Call</span> != <span class="num">0</span> {
+		w.pending[id] = parent
+	}
+	w.send(<span class="ty">Packet</span>{<span class="ty">Call</span>: id, <span class="ty">From</span>: parent.<span class="ty">To</span>, <span class="ty">To</span>: to, <span class="ty">Op</span>: op,
+		<span class="ty">Key</span>: parent.<span class="ty">Key</span>, <span class="ty">Value</span>: value})
+}</code></pre></div>
+<p>The counter starts at zero, so this call becomes R1. Because there is no parent call, the method skips the map insertion. It sets <code>From</code> to the service currently doing the asking, <code>parent.To</code>. Our initial context therefore becomes a real packet from <code>client</code> to <code>lb</code>.</p>
+<div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; lookup.go · lines 93–101<button class="copy">Copy</button></div><pre><code><span class="kw">func</span> (w *<span class="ty">World</span>) send(p <span class="ty">Packet</span>) {
+	<span class="kw">if</span> !linked(p.<span class="ty">From</span>, p.<span class="ty">To</span>) {
+		panic(<span class="str">&quot;no direct link&quot;</span>)
+	}
+	w.messages++
+	p.<span class="ty">ID</span> = w.messages
+	w.later(ms, arrive, p)
+	w.record(<span class="str">&quot;send&quot;</span>, p)
+}</code></pre></div>
+<p><code>linked</code> checks whether the topology permits this one hop. Its implementation sorts the two endpoint names into a canonical order so either direction matches the same link. Trying to send straight from the client to the database would trigger the example's guard. The <a href="dendrite.html#kernel-network">network contract</a> makes this a recoverable rejection.</p>
+<p><code>send</code> assigns M1, then calls <code>later</code> with a one-millisecond delay. When <code>send</code> returns, the client has finished sending. The load balancer has yet to receive anything. You can inspect the future queue and find the arrival there.</p>
+<h2>A Go copy can still share memory</h2>
+<p>Go passes arguments by value. When <code>send</code> sets <code>p.ID</code>, the caller's local packet keeps its old ID. The strings inside the packet can safely share their underlying bytes because Go strings are immutable. Change the payload type to <code>[]byte</code> and a subtle bug becomes possible.</p>
+<div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; A slice experiment<button class="copy">Copy</button></div><pre><code>payload := []byte(<span class="str">&quot;id=42&quot;</span>)
+queued := payload
+payload[<span class="num">4</span>] = <span class="str">&#x27;7&#x27;</span>
+fmt.<span class="ty">Println</span>(<span class="kw">string</span>(queued)) <span class="cm">// id=47</span>
+</code></pre></div>
+<div class="story lab" id="book-alias" data-story="alias"></div>
+<p>A slice describes a stretch of an array. Copying the slice copies the description, including which storage it refers to. The two descriptions can still point at the same bytes. Switch the figure to <strong>Clone</strong>. Calling <code>bytes.Clone(payload)</code> at the send boundary gives the queued message its own copy. Reusing the caller's buffer can no longer rewrite a packet in flight.</p>
+<p>At scale, we would rather copy once than once per hop. The proposed engine puts the validated bytes in a private store and passes an ID. Every reader treats that entry as immutable. A handler that needs a changed payload creates another entry. The store releases the original after its last owner finishes.</p>
+<h2>Why the maps need make</h2>
+<div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; lookup.go · lines 66–73<button class="copy">Copy</button></div><pre><code><span class="kw">type</span> <span class="ty">World</span> <span class="kw">struct</span> {
+	now, readCost        time.<span class="ty">Duration</span>
+	future               <span class="ty">Events</span>
+	seq, messages, calls <span class="kw">int</span>
+	cache, records       map[<span class="kw">string</span>]<span class="kw">string</span>
+	pending              map[<span class="kw">int</span>]<span class="ty">Packet</span> <span class="cm">// child call -&gt; upstream request</span>
+	jsonOutput           <span class="kw">bool</span>
+}</code></pre></div>
+<p>A new <code>World</code> starts with zero counters, an empty clock and a nil slice that can accept <code>append</code>. Its maps also start nil, and here the similarity ends. A lookup on a nil map returns the zero value and <code>false</code>. Writing an entry to a nil map panics. The program allocates <code>pending</code>, <code>records</code> and <code>cache</code> with <code>make</code> before sending anything.</p>
+<p>A value receiver on <code>World</code> would be particularly confusing. Changes to its copied counter could disappear after the call, while writes through a copied map would still reach the shared map. Pointer receivers on the world keep those two kinds of updates together. They do not provide synchronisation. The single scheduler owns mutation.</p>
+<details class="checkpoint"><summary><small>Predict the result</small>If the sender changes p.Key after scheduling, will the queued event change?</summary><div>No. The queued Event contains its own copy of Packet and assigning another string changes only the sender's field. Mutating an element of a shared slice would be different. Try both modes of the figure.</div></details><div class="turn"><a href="#future">← A clock you control</a><a href="#ordering">Next · Go’s heap interface →</a></div></section><section class="chapter" id="ordering" data-title="Go’s heap interface"><small>Chapter 04 &nbsp; / &nbsp; Go’s heap interface</small><h1>Who gets to go next?</h1><p>Our single lookup leaves at most one appointment in the queue at a time. Add another client and the order of insertion stops being enough. A read scheduled first might finish at 14 ms. A packet scheduled later might arrive at 10 ms. We have to take the packet first.</p>
+<p>The operation we need is “remove the earliest item.” A <strong>priority queue</strong> supplies it. Go's <code>container/heap</code> package provides algorithms for maintaining a priority queue using a binary heap. Here the word heap describes how we order values. It has no connection to the memory allocator that stores Go objects.</p>
+<h2>Read the queue as a tree</h2>
+<div class="story lab" id="book-tree" data-story="tree"></div>
+<p>A binary heap keeps its smallest item at index zero. Each parent comes before its children according to the comparison rule. Two siblings can appear in either order. The array can therefore look unsorted even when its first element is guaranteed to be correct.</p>
+<p>Count from zero. The children of position <code>i</code> occupy <code>2*i+1</code> and <code>2*i+2</code>. The parent of any non-root position is <code>(i-1)/2</code> using integer division. Follow the 2 ms event upward in the figure. Each swap shortens its distance to the root by one level. A thousand items take about ten levels, which explains why insertion is cheap.</p>
+<h2>Specify an order even when times tie</h2>
+<div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; lookup.go · lines 26–53<button class="copy">Copy</button></div><pre><code><span class="kw">type</span> <span class="ty">Phase</span> <span class="kw">int</span>
+
+<span class="kw">const</span> (
+	finish <span class="ty">Phase</span> = <span class="kw">iota</span>
+	arrive
+)
+
+<span class="kw">type</span> <span class="ty">Event</span> <span class="kw">struct</span> {
+	<span class="ty">At</span>    time.<span class="ty">Duration</span>
+	<span class="ty">Phase</span> <span class="ty">Phase</span>
+	<span class="ty">Seq</span>   <span class="kw">int</span>
+	<span class="ty">P</span>     <span class="ty">Packet</span>
+}
+
+<span class="kw">type</span> <span class="ty">Events</span> []<span class="ty">Event</span>
+
+<span class="kw">func</span> (q <span class="ty">Events</span>) <span class="ty">Len</span>() <span class="kw">int</span> { <span class="kw">return</span> len(q) }
+<span class="kw">func</span> (q <span class="ty">Events</span>) <span class="ty">Less</span>(i, j <span class="kw">int</span>) <span class="kw">bool</span> {
+	a, b := q[i], q[j]
+	<span class="kw">if</span> a.<span class="ty">At</span> != b.<span class="ty">At</span> {
+		<span class="kw">return</span> a.<span class="ty">At</span> &lt; b.<span class="ty">At</span>
+	}
+	<span class="kw">if</span> a.<span class="ty">Phase</span> != b.<span class="ty">Phase</span> {
+		<span class="kw">return</span> a.<span class="ty">Phase</span> &lt; b.<span class="ty">Phase</span>
+	}
+	<span class="kw">return</span> a.<span class="ty">Seq</span> &lt; b.<span class="ty">Seq</span>
+}
+<span class="kw">func</span> (q <span class="ty">Events</span>) <span class="ty">Swap</span>(i, j <span class="kw">int</span>) { q[i], q[j] = q[j], q[i] }</code></pre></div>
+<p><code>type Events []Event</code> defines a new named slice type. We can give it methods, which is how it can satisfy an interface. <code>type Phase int</code> similarly lets us name the two kinds of work. Inside a constant group, <code>iota</code> starts at zero and advances with each constant specification. The missing expression on the line for <code>arrive</code> repeats the previous expression with the new value. So <code>finish</code> is 0 and <code>arrive</code> is 1.</p>
+<p>Look at <code>Less</code>. Earlier time wins. At the same time a completion wins over an arrival. If both fields match, the smaller sequence number wins. Without that last comparison a heap need not preserve insertion order. The full engine expands the two phases to <a href="dendrite.html#kernel-scheduler">six</a> to make deadlines and crashes unambiguous.</p>
+<h2>Why Swap and Push have different receivers</h2>
+<div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; lookup.go · lines 54–64<button class="copy">Copy</button></div><pre><code><span class="kw">func</span> (q *<span class="ty">Events</span>) <span class="ty">Push</span>(x <span class="kw">any</span>)   { *q = append(*q, x.(<span class="ty">Event</span>)) }
+<span class="kw">func</span> (q *<span class="ty">Events</span>) <span class="ty">Pop</span>() <span class="kw">any</span> {
+	old := *q
+	last := len(old) - <span class="num">1</span>
+	e := old[last]
+	old[last] = <span class="ty">Event</span>{}
+	*q = old[:last]
+	<span class="kw">return</span> e
+}
+
+<span class="kw">var</span> _ heap.<span class="ty">Interface</span> = (*<span class="ty">Events</span>)(<span class="kw">nil</span>)</code></pre></div>
+<p>The previous listing gave <code>Swap</code> a value receiver. A copy of the slice still refers to the same array, so swapping two elements changes what the caller sees. <code>Push</code> changes the slice's <strong>length</strong>, and <code>append</code> can also allocate another array. Only updating the local copy of the slice would leave the caller with the old length. That is why the method writes the result back through <code>*q</code>.</p>
+<p>The same reasoning applies to <code>Pop</code>. It saves the item, clears its old position and shortens the live slice. Clearing the position matters when the backing array stays around. Otherwise a removed event can keep the strings or pointers it held reachable by the garbage collector.</p>
+<h2>The surprise at the end of Pop</h2>
+<p>Why does our method take the <strong>last</strong> element when the earliest event is at the front? There are two functions here. The package function <code>heap.Pop(&amp;w.future)</code> moves the root to the end and repairs the remaining heap. It then calls our method to shorten the slice and return the item it just moved. Calling <code>w.future.Pop()</code> directly would skip that preparation.</p>
+<p><code>any</code> is an alias for the empty interface. The package can use it for different element types. The expression <code>x.(Event)</code> asserts that the dynamic value stored in that interface has the exact type <code>Event</code>. It would panic for <code>*Event</code>. This example consistently pushes values. The <a href="dendrite.html#kernel-scheduler">proposed scheduler</a> pushes pointers because cancellation needs a stable handle.</p>
+<p>The last line, <code>var _ heap.Interface = (*Events)(nil)</code>, is a compile-time check. We assign a typed nil pointer to the interface and discard the result. It checks that <code>*Events</code> provides all required methods. A plain <code>Events</code> does not have the pointer receiver methods in its method set. Go can automatically take an address for some ordinary method calls, but it will not do that to make an interface assignment work.</p>
+<details class="checkpoint"><summary><small>Predict the result</small>If two events have the same timestamp and phase, can we assign their sequence numbers by ranging over a map?</summary><div>That would give an order, but Go leaves map iteration order unspecified. Walk a declared slice of IDs, or sort the keys first. The example sorts its pending IDs before printing so a change in printing order cannot masquerade as a change in the run.</div></details><div class="turn"><a href="#values">← Packets in memory</a><a href="#database-read">Next · The database read →</a></div></section><section class="chapter" id="database-read" data-title="The database read"><small>Chapter 05 &nbsp; / &nbsp; The database read</small><h1>From the phone to the database</h1><p>Now we have the pieces to follow the cold request without skipping a step. Put a finger on the key <code>user:42</code> and follow it through the program. There are three things to keep separate as you read. Who has the packet? What can that service do right now? What has it scheduled for later?</p>
+<h2>0–4 ms · Two links and two handlers</h2>
+<p>At <strong>0 ms</strong> the client sends M1. The earliest event becomes “deliver M1 at 1 ms.” At <strong>1 ms</strong> the loop removes that event. It copies <code>e.At</code> into <code>w.now</code> and schedules a finish at 2 ms. The balancer now has the request. It has not chosen a server yet.</p>
+<p>At <strong>2 ms</strong> the loop pops the finish. This time it calls <code>handle</code>. The method first checks whether the packet is a response. M1 is a request, so execution reaches the switch.</p>
+<div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; lookup.go · lines 118–128<button class="copy">Copy</button></div><pre><code><span class="cm">// Called only after the destination has paid its processing cost.</span>
+<span class="kw">func</span> (w *<span class="ty">World</span>) handle(p <span class="ty">Packet</span>) {
+	<span class="kw">if</span> p.<span class="ty">Reply</span> {
+		w.resume(p)
+		<span class="kw">return</span>
+	}
+	<span class="kw">switch</span> p.<span class="ty">To</span> {
+	<span class="kw">case</span> <span class="str">&quot;lb&quot;</span>:
+		w.ask(p, <span class="str">&quot;vm&quot;</span>, <span class="str">&quot;lookup&quot;</span>, <span class="str">&quot;&quot;</span>)
+	<span class="kw">case</span> <span class="str">&quot;vm&quot;</span>:
+		w.ask(p, <span class="str">&quot;cache&quot;</span>, <span class="str">&quot;get&quot;</span>, <span class="str">&quot;&quot;</span>)</code></pre></div>
+<p>The balancer calls <code>ask(p, "vm", "lookup", "")</code>. This time <code>parent.Call</code> is 1. The line we skipped on the first send now matters. It saves M1 under the new child call R2. When a reply for R2 eventually arrives, the balancer can recover the address of the phone.</p>
+<p>M2 reaches the VM at <strong>3 ms</strong>. At <strong>4 ms</strong> the VM asks the cache for the key. We now have R1 waiting on R2, and R2 waiting on R3. All three calls concern one user action.</p>
+<h2>5–8 ms · What a cache miss actually means</h2>
+<div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; lookup.go · lines 129–134<button class="copy">Copy</button></div><pre><code>	<span class="kw">case</span> <span class="str">&quot;cache&quot;</span>:
+		<span class="kw">if</span> p.<span class="ty">Op</span> == <span class="str">&quot;set&quot;</span> {
+			w.cache[p.<span class="ty">Key</span>] = p.<span class="ty">Value</span>
+		}
+		v, ok := w.cache[p.<span class="ty">Key</span>]
+		w.reply(p, v, ok)</code></pre></div>
+<p>M3 reaches the cache at <strong>5 ms</strong>. Once its processing completes at <strong>6 ms</strong>, the cache executes the lookup. The key has never been inserted. What value should Go put into <code>v</code>?</p>
+<p>Go gives you the zero value of the map's element type. For a string that is <code>""</code>. Now imagine that Alice deliberately saved an empty display name. That lookup would <strong>also</strong> return <code>""</code>. If the code compared only the string, it would send unnecessary database reads for every empty name.</p>
+<p>The second result, <code>ok</code>, tells the two cases apart. In a two-value map lookup <code>ok</code> is true exactly when the key exists. This Go idiom is often called <strong>comma ok</strong>. M4 carries <code>Found: false</code> to the VM. It is a successful answer to a cache question. A missing record and a broken network are different outcomes.</p>
+<p>At <strong>7 ms</strong> M4 arrives. At <strong>8 ms</strong> the VM finishes processing it. <code>resume</code> recovers the waiting request from the map. Because the finished operation was a get and the cache did not have the key, the VM issues a read.</p>
+<div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; lookup.go · lines 146–155<button class="copy">Copy</button></div><pre><code>	parent, ok := w.pending[p.<span class="ty">Call</span>]
+	<span class="kw">if</span> !ok {
+		panic(<span class="str">&quot;unexpected reply&quot;</span>)
+	}
+	delete(w.pending, p.<span class="ty">Call</span>)
+	<span class="kw">switch</span> {
+	<span class="kw">case</span> p.<span class="ty">Op</span> == <span class="str">&quot;get&quot;</span> &amp;&amp; !p.<span class="ty">Found</span>:
+		w.ask(parent, <span class="str">&quot;db&quot;</span>, <span class="str">&quot;read&quot;</span>, <span class="str">&quot;&quot;</span>)
+	<span class="kw">case</span> p.<span class="ty">Op</span> == <span class="str">&quot;read&quot;</span> &amp;&amp; p.<span class="ty">Found</span>:
+		w.ask(parent, <span class="str">&quot;cache&quot;</span>, <span class="str">&quot;set&quot;</span>, p.<span class="ty">Value</span>)</code></pre></div>
+<h2>8–14 ms · Inside the read</h2>
+<div class="story lab" id="book-read" data-story="read"></div>
+<p>The line <code>w.ask(parent, "db", "read", "")</code> creates call R4. The outgoing packet is M5, because R3's answer already used M4. The VM remembers the <strong>original</strong> application request under R4. It can now return from the Go function. There is no blocked Go call to unwind.</p>
+<p>At <strong>9 ms</strong> the database receives M5. The loop selects <code>w.readCost</code> and schedules a finish at <strong>14 ms</strong>. At this point the program has a packet, an operation due in five milliseconds and a key. It has not yet looked up the row. That distinction matters when other writes can finish while a read is in progress.</p>
+<div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; lookup.go · lines 135–139<button class="copy">Copy</button></div><pre><code>	<span class="kw">case</span> <span class="str">&quot;db&quot;</span>:
+		v, ok := w.records[p.<span class="ty">Key</span>]
+		w.reply(p, v, ok)
+	}
+}</code></pre></div>
+<p>At <strong>14 ms</strong> the method indexes the database's own map. This is the exact point where the profile name enters the trace. The database calls <code>reply</code> with <code>"Alice"</code> and <code>true</code>. The destination of the reply is the VM, the sender of M5. The database never received the address of the phone as its direct caller.</p>
+<p>The example puts both maps in <code>World</code> so that you can read the entire path in one file. Only the database branch reads the records during the lookup. In the full design a service receives a restricted context that enforces that boundary.</p>
+<details class="checkpoint"><summary><small>Predict the result</small>Suppose another write changes the name to Ada at 12 ms. Which value should this read return?</summary><div>With the book's completion-time read, Ada. At 9 ms we scheduled work using a key. We did not save a copy of Alice. A database modelling a snapshot taken at read start would need to retain that earlier view. The one-lookup program has no competing writer, so this is a design exercise.</div></details><div class="turn"><a href="#ordering">← Go’s heap interface</a><a href="#return">Next · Following the reply →</a></div></section><section class="chapter" id="return" data-title="Following the reply"><small>Chapter 06 &nbsp; / &nbsp; Following the reply</small><h1>How Alice gets back to the phone</h1><p>A normal Go function remembers where to return because its caller is still on the stack. The function that sent M5 has already returned. What does the VM use instead?</p>
+<h2>Save the question before you send the next one</h2>
+<div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; lookup.go · lines 113–116<button class="copy">Copy</button></div><pre><code><span class="kw">func</span> (w *<span class="ty">World</span>) reply(p <span class="ty">Packet</span>, value <span class="kw">string</span>, found <span class="kw">bool</span>) {
+	w.send(<span class="ty">Packet</span>{<span class="ty">Call</span>: p.<span class="ty">Call</span>, <span class="ty">From</span>: p.<span class="ty">To</span>, <span class="ty">To</span>: p.<span class="ty">From</span>, <span class="ty">Op</span>: p.<span class="ty">Op</span>,
+		<span class="ty">Key</span>: p.<span class="ty">Key</span>, <span class="ty">Value</span>: value, <span class="ty">Reply</span>: <span class="kw">true</span>, <span class="ty">Found</span>: found})
+}</code></pre></div>
+<p><code>reply</code> reverses the endpoints and copies the call number. <code>send</code> supplies a <strong>new</strong> packet number. The envelope for Alice is M6. It is an answer to R4. When it arrives at the VM at 15 ms, the wait is almost over. Receiving the answer still costs one millisecond of processing.</p>
+<div class="story lab" id="book-parents" data-story="parents"></div>
+<p>Look closely at what is stored under R4. It is M2, the packet that asked the VM for a profile. M4 reported a cache miss. M2 is the request we still owe an answer to. Saving M4 as the parent would route Alice back to the cache as though the cache had asked the question.</p>
+<p>The saved context and the rule for what to do next form a <strong>continuation</strong>. Here the context is a single packet, and the rule is a switch over the reply. A more elaborate handler might also remember a retry count or how many independent results are still missing.</p>
+<h2>16–20 ms · A deliberate delay</h2>
+<div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; lookup.go · lines 141–159<button class="copy">Copy</button></div><pre><code><span class="kw">func</span> (w *<span class="ty">World</span>) resume(p <span class="ty">Packet</span>) {
+	<span class="kw">if</span> p.<span class="ty">To</span> == <span class="str">&quot;client&quot;</span> {
+		w.record(<span class="str">&quot;settled&quot;</span>, p)
+		<span class="kw">return</span>
+	}
+	parent, ok := w.pending[p.<span class="ty">Call</span>]
+	<span class="kw">if</span> !ok {
+		panic(<span class="str">&quot;unexpected reply&quot;</span>)
+	}
+	delete(w.pending, p.<span class="ty">Call</span>)
+	<span class="kw">switch</span> {
+	<span class="kw">case</span> p.<span class="ty">Op</span> == <span class="str">&quot;get&quot;</span> &amp;&amp; !p.<span class="ty">Found</span>:
+		w.ask(parent, <span class="str">&quot;db&quot;</span>, <span class="str">&quot;read&quot;</span>, <span class="str">&quot;&quot;</span>)
+	<span class="kw">case</span> p.<span class="ty">Op</span> == <span class="str">&quot;read&quot;</span> &amp;&amp; p.<span class="ty">Found</span>:
+		w.ask(parent, <span class="str">&quot;cache&quot;</span>, <span class="str">&quot;set&quot;</span>, p.<span class="ty">Value</span>)
+	<span class="kw">default</span>:
+		w.reply(parent, p.<span class="ty">Value</span>, p.<span class="ty">Found</span>)
+	}
+}</code></pre></div>
+<p>Read the switch from top to bottom. The first condition led to the database. The second one now applies because the operation was a successful read. At 16 ms the VM sends M7 with Alice to the cache. It gives that operation a fresh number, R5, and remembers M2 again.</p>
+<p>The cache receives M7 at 17 ms, stores the value at 18 ms and returns M8. In this small program the set response echoes the value it just stored. In a system where a write returns only an acknowledgement, the VM would have to keep Alice alongside the continuation until the acknowledgement arrives.</p>
+<p>At 20 ms the VM handles M8. Neither special condition matches, so the default branch replies to M2. M9 belongs to R2. The balancer receives it at 21 ms and responds at 22 ms with M10, which finally belongs to R1. It reaches the phone at 23 ms. At <strong>24 ms</strong> the client finishes processing the answer. The event queue is empty.</p>
+<h2>Account for every millisecond</h2>
+<div class="scroll table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Work on the cold path</th>
+<th>Calculation</th>
+<th style="text-align: right;">Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Link travel</td>
+<td>Ten packets cross one link apiece</td>
+<td style="text-align: right;">10 ms</td>
+</tr>
+<tr>
+<td>Balancer</td>
+<td>Forward once and relay once</td>
+<td style="text-align: right;">2 ms</td>
+</tr>
+<tr>
+<td>VM</td>
+<td>Initial request, miss, database result, fill acknowledgement</td>
+<td style="text-align: right;">4 ms</td>
+</tr>
+<tr>
+<td>Cache</td>
+<td>Read then write</td>
+<td style="text-align: right;">2 ms</td>
+</tr>
+<tr>
+<td>Database</td>
+<td>One read</td>
+<td style="text-align: right;">5 ms</td>
+</tr>
+<tr>
+<td>Client</td>
+<td>Process the final reply</td>
+<td style="text-align: right;">1 ms</td>
+</tr>
+<tr>
+<td>Total</td>
+<td>The operations here are sequential</td>
+<td style="text-align: right;"><strong>24 ms</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>The table lets you predict a warm read without running it. Remove the two round trips for the read and the fill. They cost four link traversals, five milliseconds of database work, one cache write and two VM callbacks. That removes 12 ms. The warm read should finish in 12 ms.</p>
+<p>When several branches run in parallel, adding every duration would count overlapping time twice. Instead, follow the chain the last required answer depended on. The next chapter shows why that same reasoning matters for thousands of users.</p>
+<details class="checkpoint"><summary><small>Predict the result</small>What happens if the database has no matching key either?</summary><div>Its answer still reaches the VM. The second switch condition is false, so the VM returns a missing result without filling the cache. That saves the 4 ms fill round trip. Try Missing key in the first figure. You should see 20 ms and an empty cache.</div></details><div class="turn"><a href="#database-read">← The database read</a><a href="#program">Next · Run the program →</a></div></section><section class="chapter" id="program" data-title="Run the program"><small>Chapter 07 &nbsp; / &nbsp; Run the program</small><h1>Take the simulator apart</h1><p>You have now read the whole request path. Here is the program in one piece. It runs with the Go standard library and writes one line whenever a packet is sent, arrives or settles the original lookup.</p>
+<a class="download" download="lookup.go" href="data:application/octet-stream;base64,Ly8gT25lIHByb2ZpbGUgbG9va3VwIGluIGEgdGlueSBkaXNjcmV0ZS1ldmVudCBzaW11bGF0b3IuCi8vIFJ1biB3aXRoIEdvIDEuMjErLiBUcnkgLXdhcm0sIC1taXNzaW5nLCAtcmVhZD0xMm1zIG9yIC1qc29uLgpwYWNrYWdlIG1haW4KCmltcG9ydCAoCgkiY29udGFpbmVyL2hlYXAiCgkiZW5jb2RpbmcvanNvbiIKCSJmbGFnIgoJImZtdCIKCSJvcyIKCSJzb3J0IgoJInRpbWUiCikKCmNvbnN0IG1zID0gdGltZS5NaWxsaXNlY29uZAoKLy8gVGhlIHRlYWNoaW5nIG1vZGVsIGNhcnJpZXMgb25lIGtleSBhbmQgYW4gb3B0aW9uYWwgc3RyaW5nIHJlc3VsdC4KLy8gRXZlcnkgY2FsbCBhbmQgZXZlcnkgcGFja2V0IGdldHMgaXRzIG93biBudW1iZXIuCnR5cGUgUGFja2V0IHN0cnVjdCB7CglJRCwgQ2FsbCAgICAgaW50CglGcm9tLCBUbywgT3Agc3RyaW5nCglLZXksIFZhbHVlICAgc3RyaW5nCglSZXBseSwgRm91bmQgYm9vbAp9Cgp0eXBlIFBoYXNlIGludAoKY29uc3QgKAoJZmluaXNoIFBoYXNlID0gaW90YQoJYXJyaXZlCikKCnR5cGUgRXZlbnQgc3RydWN0IHsKCUF0ICAgIHRpbWUuRHVyYXRpb24KCVBoYXNlIFBoYXNlCglTZXEgICBpbnQKCVAgICAgIFBhY2tldAp9Cgp0eXBlIEV2ZW50cyBbXUV2ZW50CgpmdW5jIChxIEV2ZW50cykgTGVuKCkgaW50IHsgcmV0dXJuIGxlbihxKSB9CmZ1bmMgKHEgRXZlbnRzKSBMZXNzKGksIGogaW50KSBib29sIHsKCWEsIGIgOj0gcVtpXSwgcVtqXQoJaWYgYS5BdCAhPSBiLkF0IHsKCQlyZXR1cm4gYS5BdCA8IGIuQXQKCX0KCWlmIGEuUGhhc2UgIT0gYi5QaGFzZSB7CgkJcmV0dXJuIGEuUGhhc2UgPCBiLlBoYXNlCgl9CglyZXR1cm4gYS5TZXEgPCBiLlNlcQp9CmZ1bmMgKHEgRXZlbnRzKSBTd2FwKGksIGogaW50KSB7IHFbaV0sIHFbal0gPSBxW2pdLCBxW2ldIH0KZnVuYyAocSAqRXZlbnRzKSBQdXNoKHggYW55KSAgIHsgKnEgPSBhcHBlbmQoKnEsIHguKEV2ZW50KSkgfQpmdW5jIChxICpFdmVudHMpIFBvcCgpIGFueSB7CglvbGQgOj0gKnEKCWxhc3QgOj0gbGVuKG9sZCkgLSAxCgllIDo9IG9sZFtsYXN0XQoJb2xkW2xhc3RdID0gRXZlbnR7fQoJKnEgPSBvbGRbOmxhc3RdCglyZXR1cm4gZQp9Cgp2YXIgXyBoZWFwLkludGVyZmFjZSA9ICgqRXZlbnRzKShuaWwpCgp0eXBlIFdvcmxkIHN0cnVjdCB7Cglub3csIHJlYWRDb3N0ICAgICAgICB0aW1lLkR1cmF0aW9uCglmdXR1cmUgICAgICAgICAgICAgICBFdmVudHMKCXNlcSwgbWVzc2FnZXMsIGNhbGxzIGludAoJY2FjaGUsIHJlY29yZHMgICAgICAgbWFwW3N0cmluZ11zdHJpbmcKCXBlbmRpbmcgICAgICAgICAgICAgIG1hcFtpbnRdUGFja2V0IC8vIGNoaWxkIGNhbGwgLT4gdXBzdHJlYW0gcmVxdWVzdAoJanNvbk91dHB1dCAgICAgICAgICAgYm9vbAp9CgpmdW5jICh3ICpXb3JsZCkgbGF0ZXIoZCB0aW1lLkR1cmF0aW9uLCBwaGFzZSBQaGFzZSwgcCBQYWNrZXQpIHsKCXcuc2VxKysKCWUgOj0gRXZlbnR7QXQ6IHcubm93ICsgZCwgUGhhc2U6IHBoYXNlLCBTZXE6IHcuc2VxLCBQOiBwfQoJaGVhcC5QdXNoKCZ3LmZ1dHVyZSwgZSkKfQoKZnVuYyBsaW5rZWQoYSwgYiBzdHJpbmcpIGJvb2wgewoJaWYgYSA+IGIgewoJCWEsIGIgPSBiLCBhCgl9Cglzd2l0Y2ggWzJdc3RyaW5ne2EsIGJ9IHsKCWNhc2UgWzJdc3RyaW5neyJjbGllbnQiLCAibGIifSwgWzJdc3RyaW5neyJsYiIsICJ2bSJ9LAoJCVsyXXN0cmluZ3siY2FjaGUiLCAidm0ifSwgWzJdc3RyaW5neyJkYiIsICJ2bSJ9OgoJCXJldHVybiB0cnVlCgl9CglyZXR1cm4gZmFsc2UKfQoKZnVuYyAodyAqV29ybGQpIHNlbmQocCBQYWNrZXQpIHsKCWlmICFsaW5rZWQocC5Gcm9tLCBwLlRvKSB7CgkJcGFuaWMoIm5vIGRpcmVjdCBsaW5rIikKCX0KCXcubWVzc2FnZXMrKwoJcC5JRCA9IHcubWVzc2FnZXMKCXcubGF0ZXIobXMsIGFycml2ZSwgcCkKCXcucmVjb3JkKCJzZW5kIiwgcCkKfQoKZnVuYyAodyAqV29ybGQpIGFzayhwYXJlbnQgUGFja2V0LCB0bywgb3AsIHZhbHVlIHN0cmluZykgewoJdy5jYWxscysrCglpZCA6PSB3LmNhbGxzCglpZiBwYXJlbnQuQ2FsbCAhPSAwIHsKCQl3LnBlbmRpbmdbaWRdID0gcGFyZW50Cgl9Cgl3LnNlbmQoUGFja2V0e0NhbGw6IGlkLCBGcm9tOiBwYXJlbnQuVG8sIFRvOiB0bywgT3A6IG9wLAoJCUtleTogcGFyZW50LktleSwgVmFsdWU6IHZhbHVlfSkKfQoKZnVuYyAodyAqV29ybGQpIHJlcGx5KHAgUGFja2V0LCB2YWx1ZSBzdHJpbmcsIGZvdW5kIGJvb2wpIHsKCXcuc2VuZChQYWNrZXR7Q2FsbDogcC5DYWxsLCBGcm9tOiBwLlRvLCBUbzogcC5Gcm9tLCBPcDogcC5PcCwKCQlLZXk6IHAuS2V5LCBWYWx1ZTogdmFsdWUsIFJlcGx5OiB0cnVlLCBGb3VuZDogZm91bmR9KQp9CgovLyBDYWxsZWQgb25seSBhZnRlciB0aGUgZGVzdGluYXRpb24gaGFzIHBhaWQgaXRzIHByb2Nlc3NpbmcgY29zdC4KZnVuYyAodyAqV29ybGQpIGhhbmRsZShwIFBhY2tldCkgewoJaWYgcC5SZXBseSB7CgkJdy5yZXN1bWUocCkKCQlyZXR1cm4KCX0KCXN3aXRjaCBwLlRvIHsKCWNhc2UgImxiIjoKCQl3LmFzayhwLCAidm0iLCAibG9va3VwIiwgIiIpCgljYXNlICJ2bSI6CgkJdy5hc2socCwgImNhY2hlIiwgImdldCIsICIiKQoJY2FzZSAiY2FjaGUiOgoJCWlmIHAuT3AgPT0gInNldCIgewoJCQl3LmNhY2hlW3AuS2V5XSA9IHAuVmFsdWUKCQl9CgkJdiwgb2sgOj0gdy5jYWNoZVtwLktleV0KCQl3LnJlcGx5KHAsIHYsIG9rKQoJY2FzZSAiZGIiOgoJCXYsIG9rIDo9IHcucmVjb3Jkc1twLktleV0KCQl3LnJlcGx5KHAsIHYsIG9rKQoJfQp9CgpmdW5jICh3ICpXb3JsZCkgcmVzdW1lKHAgUGFja2V0KSB7CglpZiBwLlRvID09ICJjbGllbnQiIHsKCQl3LnJlY29yZCgic2V0dGxlZCIsIHApCgkJcmV0dXJuCgl9CglwYXJlbnQsIG9rIDo9IHcucGVuZGluZ1twLkNhbGxdCglpZiAhb2sgewoJCXBhbmljKCJ1bmV4cGVjdGVkIHJlcGx5IikKCX0KCWRlbGV0ZSh3LnBlbmRpbmcsIHAuQ2FsbCkKCXN3aXRjaCB7CgljYXNlIHAuT3AgPT0gImdldCIgJiYgIXAuRm91bmQ6CgkJdy5hc2socGFyZW50LCAiZGIiLCAicmVhZCIsICIiKQoJY2FzZSBwLk9wID09ICJyZWFkIiAmJiBwLkZvdW5kOgoJCXcuYXNrKHBhcmVudCwgImNhY2hlIiwgInNldCIsIHAuVmFsdWUpCglkZWZhdWx0OgoJCXcucmVwbHkocGFyZW50LCBwLlZhbHVlLCBwLkZvdW5kKQoJfQp9CgpmdW5jICh3ICpXb3JsZCkgcnVuKGtleSBzdHJpbmcpIHsKCWhlYXAuSW5pdCgmdy5mdXR1cmUpCgl3LmFzayhQYWNrZXR7VG86ICJjbGllbnQiLCBLZXk6IGtleX0sICJsYiIsICJsb29rdXAiLCAiIikKCWZvciB3LmZ1dHVyZS5MZW4oKSA+IDAgewoJCWUgOj0gaGVhcC5Qb3AoJncuZnV0dXJlKS4oRXZlbnQpCgkJdy5ub3cgPSBlLkF0CgkJcCA6PSBlLlAKCQlpZiBlLlBoYXNlID09IGFycml2ZSB7CgkJCWNvc3QgOj0gbXMKCQkJaWYgcC5UbyA9PSAiZGIiIHsKCQkJCWNvc3QgPSB3LnJlYWRDb3N0CgkJCX0KCQkJdy5sYXRlcihjb3N0LCBmaW5pc2gsIHApCgkJCXcucmVjb3JkKCJhcnJpdmUiLCBwKQoJCX0gZWxzZSB7CgkJCXcuaGFuZGxlKHApCgkJfQoJfQp9CgovLyBFbWl0IGEgaHVtYW4tcmVhZGFibGUgbGluZSBvciBvbmUgSlNPTiBzbmFwc2hvdCBwZXIgdHJhbnNpdGlvbi4KZnVuYyAodyAqV29ybGQpIHJlY29yZChhY3Rpb24gc3RyaW5nLCBwIFBhY2tldCkgewoJdmFyIGlkcyBbXWludAoJZm9yIGlkIDo9IHJhbmdlIHcucGVuZGluZyB7CgkJaWRzID0gYXBwZW5kKGlkcywgaWQpCgl9Cglzb3J0LkludHMoaWRzKQoJaWYgdy5qc29uT3V0cHV0IHsKCQlfLCBjYWNoZWQgOj0gdy5jYWNoZVtwLktleV0KCQlyb3cgOj0gbWFwW3N0cmluZ11hbnl7CgkJCSJ0aW1lIjogZmxvYXQ2NCh3Lm5vdykgLyBmbG9hdDY0KG1zKSwgImFjdGlvbiI6IGFjdGlvbiwKCQkJInBhY2tldCI6IHAsICJpZHMiOiBpZHMsICJjYWNoZWQiOiBjYWNoZWQsICJxdWV1ZSI6IHcuZnV0dXJlLAoJCX0KCQlpZiBlcnIgOj0ganNvbi5OZXdFbmNvZGVyKG9zLlN0ZG91dCkuRW5jb2RlKHJvdyk7IGVyciAhPSBuaWwgewoJCQlwYW5pYyhlcnIpCgkJfQoJCXJldHVybgoJfQoJZm10LlByaW50ZigiJTZ2ICAlLTdzIE0lLTJkIFIlZCAgJXMgLT4gJXMgICVzICAlcSAgZm91bmQ9JXRcbiIsCgkJdy5ub3csIGFjdGlvbiwgcC5JRCwgcC5DYWxsLCBwLkZyb20sIHAuVG8sIHAuT3AsIHAuVmFsdWUsIHAuRm91bmQpCn0KCmZ1bmMgbWFpbigpIHsKCXdhcm0gOj0gZmxhZy5Cb29sKCJ3YXJtIiwgZmFsc2UsICJwcmVsb2FkIEFsaWNlIGludG8gY2FjaGUiKQoJbWlzc2luZyA6PSBmbGFnLkJvb2woIm1pc3NpbmciLCBmYWxzZSwgInN0YXJ0IHdpdGhvdXQgQWxpY2UiKQoJcmVhZCA6PSBmbGFnLkR1cmF0aW9uKCJyZWFkIiwgNSptcywgImRhdGFiYXNlIHJlYWQgY29zdCIpCglkdW1wIDo9IGZsYWcuQm9vbCgianNvbiIsIGZhbHNlLCAiZW1pdCBKU09OIGxpbmVzIikKCWZsYWcuUGFyc2UoKQoJaWYgKnJlYWQgPD0gMCB8fCAqcmVhZCA+IHRpbWUuSG91ciB8fCAoKndhcm0gJiYgKm1pc3NpbmcpIHsKCQlmbXQuRnByaW50bG4ob3MuU3RkZXJyLCAidXNlIGEgcG9zaXRpdmUgcmVhZCBjb3N0IHVwIHRvIDFoIGFuZCBhdCBtb3N0IG9uZSBzY2VuYXJpbyIpCgkJb3MuRXhpdCgyKQoJfQoJdyA6PSBXb3JsZHsKCQlyZWFkQ29zdDogKnJlYWQsIGpzb25PdXRwdXQ6ICpkdW1wLAoJCXJlY29yZHM6IG1ha2UobWFwW3N0cmluZ11zdHJpbmcpLCBjYWNoZTogbWFrZShtYXBbc3RyaW5nXXN0cmluZyksCgkJcGVuZGluZzogbWFrZShtYXBbaW50XVBhY2tldCksCgl9CglrZXkgOj0gInVzZXI6NDIiCglpZiAhKm1pc3NpbmcgewoJCXcucmVjb3Jkc1trZXldID0gIkFsaWNlIgoJfQoJaWYgKndhcm0gewoJCXcuY2FjaGVba2V5XSA9ICJBbGljZSIKCX0KCXcucnVuKGtleSkKfQo=">Download lookup.go ↓</a>
+<p>Save the file as <code>lookup.go</code> and open a terminal in that directory. Use Go 1.21 or later. Each command starts with a fresh world. The second run only has a warm cache because the flag explicitly preloads it.</p>
+<pre class="commands">go run lookup.go
+go run lookup.go -warm
+go run lookup.go -missing
+go run lookup.go -read=12ms
+go run lookup.go -json</pre>
+<details id="listing" class="programText"><summary>Read the complete program · 226 lines of Go</summary><div class="source"><div class="srcbar"><b>GO</b> &nbsp; / &nbsp; lookup.go · full source<button class="copy">Copy</button></div><pre><code><span class="cm">// One profile lookup in a tiny discrete-event simulator.</span>
+<span class="cm">// Run with Go 1.21+. Try -warm, -missing, -read=12ms or -json.</span>
+<span class="kw">package</span> main
+
+<span class="kw">import</span> (
+	<span class="str">&quot;container/heap&quot;</span>
+	<span class="str">&quot;encoding/json&quot;</span>
+	<span class="str">&quot;flag&quot;</span>
+	<span class="str">&quot;fmt&quot;</span>
+	<span class="str">&quot;os&quot;</span>
+	<span class="str">&quot;sort&quot;</span>
+	<span class="str">&quot;time&quot;</span>
+)
+
+<span class="kw">const</span> ms = time.<span class="ty">Millisecond</span>
+
+<span class="cm">// The teaching model carries one key and an optional string result.</span>
+<span class="cm">// Every call and every packet gets its own number.</span>
+<span class="kw">type</span> <span class="ty">Packet</span> <span class="kw">struct</span> {
+	<span class="ty">ID</span>, <span class="ty">Call</span>     <span class="kw">int</span>
+	<span class="ty">From</span>, <span class="ty">To</span>, <span class="ty">Op</span> <span class="kw">string</span>
+	<span class="ty">Key</span>, <span class="ty">Value</span>   <span class="kw">string</span>
+	<span class="ty">Reply</span>, <span class="ty">Found</span> <span class="kw">bool</span>
+}
+
+<span class="kw">type</span> <span class="ty">Phase</span> <span class="kw">int</span>
+
+<span class="kw">const</span> (
+	finish <span class="ty">Phase</span> = <span class="kw">iota</span>
+	arrive
+)
+
+<span class="kw">type</span> <span class="ty">Event</span> <span class="kw">struct</span> {
+	<span class="ty">At</span>    time.<span class="ty">Duration</span>
+	<span class="ty">Phase</span> <span class="ty">Phase</span>
+	<span class="ty">Seq</span>   <span class="kw">int</span>
+	<span class="ty">P</span>     <span class="ty">Packet</span>
+}
+
+<span class="kw">type</span> <span class="ty">Events</span> []<span class="ty">Event</span>
+
+<span class="kw">func</span> (q <span class="ty">Events</span>) <span class="ty">Len</span>() <span class="kw">int</span> { <span class="kw">return</span> len(q) }
+<span class="kw">func</span> (q <span class="ty">Events</span>) <span class="ty">Less</span>(i, j <span class="kw">int</span>) <span class="kw">bool</span> {
+	a, b := q[i], q[j]
+	<span class="kw">if</span> a.<span class="ty">At</span> != b.<span class="ty">At</span> {
+		<span class="kw">return</span> a.<span class="ty">At</span> &lt; b.<span class="ty">At</span>
+	}
+	<span class="kw">if</span> a.<span class="ty">Phase</span> != b.<span class="ty">Phase</span> {
+		<span class="kw">return</span> a.<span class="ty">Phase</span> &lt; b.<span class="ty">Phase</span>
+	}
+	<span class="kw">return</span> a.<span class="ty">Seq</span> &lt; b.<span class="ty">Seq</span>
+}
+<span class="kw">func</span> (q <span class="ty">Events</span>) <span class="ty">Swap</span>(i, j <span class="kw">int</span>) { q[i], q[j] = q[j], q[i] }
+<span class="kw">func</span> (q *<span class="ty">Events</span>) <span class="ty">Push</span>(x <span class="kw">any</span>)   { *q = append(*q, x.(<span class="ty">Event</span>)) }
+<span class="kw">func</span> (q *<span class="ty">Events</span>) <span class="ty">Pop</span>() <span class="kw">any</span> {
+	old := *q
+	last := len(old) - <span class="num">1</span>
+	e := old[last]
+	old[last] = <span class="ty">Event</span>{}
+	*q = old[:last]
+	<span class="kw">return</span> e
+}
+
+<span class="kw">var</span> _ heap.<span class="ty">Interface</span> = (*<span class="ty">Events</span>)(<span class="kw">nil</span>)
+
+<span class="kw">type</span> <span class="ty">World</span> <span class="kw">struct</span> {
+	now, readCost        time.<span class="ty">Duration</span>
+	future               <span class="ty">Events</span>
+	seq, messages, calls <span class="kw">int</span>
+	cache, records       map[<span class="kw">string</span>]<span class="kw">string</span>
+	pending              map[<span class="kw">int</span>]<span class="ty">Packet</span> <span class="cm">// child call -&gt; upstream request</span>
+	jsonOutput           <span class="kw">bool</span>
+}
+
+<span class="kw">func</span> (w *<span class="ty">World</span>) later(d time.<span class="ty">Duration</span>, phase <span class="ty">Phase</span>, p <span class="ty">Packet</span>) {
+	w.seq++
+	e := <span class="ty">Event</span>{<span class="ty">At</span>: w.now + d, <span class="ty">Phase</span>: phase, <span class="ty">Seq</span>: w.seq, <span class="ty">P</span>: p}
+	heap.<span class="ty">Push</span>(&amp;w.future, e)
+}
+
+<span class="kw">func</span> linked(a, b <span class="kw">string</span>) <span class="kw">bool</span> {
+	<span class="kw">if</span> a &gt; b {
+		a, b = b, a
+	}
+	<span class="kw">switch</span> [<span class="num">2</span>]<span class="kw">string</span>{a, b} {
+	<span class="kw">case</span> [<span class="num">2</span>]<span class="kw">string</span>{<span class="str">&quot;client&quot;</span>, <span class="str">&quot;lb&quot;</span>}, [<span class="num">2</span>]<span class="kw">string</span>{<span class="str">&quot;lb&quot;</span>, <span class="str">&quot;vm&quot;</span>},
+		[<span class="num">2</span>]<span class="kw">string</span>{<span class="str">&quot;cache&quot;</span>, <span class="str">&quot;vm&quot;</span>}, [<span class="num">2</span>]<span class="kw">string</span>{<span class="str">&quot;db&quot;</span>, <span class="str">&quot;vm&quot;</span>}:
+		<span class="kw">return</span> <span class="kw">true</span>
+	}
+	<span class="kw">return</span> <span class="kw">false</span>
+}
+
+<span class="kw">func</span> (w *<span class="ty">World</span>) send(p <span class="ty">Packet</span>) {
+	<span class="kw">if</span> !linked(p.<span class="ty">From</span>, p.<span class="ty">To</span>) {
+		panic(<span class="str">&quot;no direct link&quot;</span>)
+	}
+	w.messages++
+	p.<span class="ty">ID</span> = w.messages
+	w.later(ms, arrive, p)
+	w.record(<span class="str">&quot;send&quot;</span>, p)
+}
+
+<span class="kw">func</span> (w *<span class="ty">World</span>) ask(parent <span class="ty">Packet</span>, to, op, value <span class="kw">string</span>) {
+	w.calls++
+	id := w.calls
+	<span class="kw">if</span> parent.<span class="ty">Call</span> != <span class="num">0</span> {
+		w.pending[id] = parent
+	}
+	w.send(<span class="ty">Packet</span>{<span class="ty">Call</span>: id, <span class="ty">From</span>: parent.<span class="ty">To</span>, <span class="ty">To</span>: to, <span class="ty">Op</span>: op,
+		<span class="ty">Key</span>: parent.<span class="ty">Key</span>, <span class="ty">Value</span>: value})
+}
+
+<span class="kw">func</span> (w *<span class="ty">World</span>) reply(p <span class="ty">Packet</span>, value <span class="kw">string</span>, found <span class="kw">bool</span>) {
+	w.send(<span class="ty">Packet</span>{<span class="ty">Call</span>: p.<span class="ty">Call</span>, <span class="ty">From</span>: p.<span class="ty">To</span>, <span class="ty">To</span>: p.<span class="ty">From</span>, <span class="ty">Op</span>: p.<span class="ty">Op</span>,
+		<span class="ty">Key</span>: p.<span class="ty">Key</span>, <span class="ty">Value</span>: value, <span class="ty">Reply</span>: <span class="kw">true</span>, <span class="ty">Found</span>: found})
+}
+
+<span class="cm">// Called only after the destination has paid its processing cost.</span>
+<span class="kw">func</span> (w *<span class="ty">World</span>) handle(p <span class="ty">Packet</span>) {
+	<span class="kw">if</span> p.<span class="ty">Reply</span> {
+		w.resume(p)
+		<span class="kw">return</span>
+	}
+	<span class="kw">switch</span> p.<span class="ty">To</span> {
+	<span class="kw">case</span> <span class="str">&quot;lb&quot;</span>:
+		w.ask(p, <span class="str">&quot;vm&quot;</span>, <span class="str">&quot;lookup&quot;</span>, <span class="str">&quot;&quot;</span>)
+	<span class="kw">case</span> <span class="str">&quot;vm&quot;</span>:
+		w.ask(p, <span class="str">&quot;cache&quot;</span>, <span class="str">&quot;get&quot;</span>, <span class="str">&quot;&quot;</span>)
+	<span class="kw">case</span> <span class="str">&quot;cache&quot;</span>:
+		<span class="kw">if</span> p.<span class="ty">Op</span> == <span class="str">&quot;set&quot;</span> {
+			w.cache[p.<span class="ty">Key</span>] = p.<span class="ty">Value</span>
+		}
+		v, ok := w.cache[p.<span class="ty">Key</span>]
+		w.reply(p, v, ok)
+	<span class="kw">case</span> <span class="str">&quot;db&quot;</span>:
+		v, ok := w.records[p.<span class="ty">Key</span>]
+		w.reply(p, v, ok)
+	}
+}
+
+<span class="kw">func</span> (w *<span class="ty">World</span>) resume(p <span class="ty">Packet</span>) {
+	<span class="kw">if</span> p.<span class="ty">To</span> == <span class="str">&quot;client&quot;</span> {
+		w.record(<span class="str">&quot;settled&quot;</span>, p)
+		<span class="kw">return</span>
+	}
+	parent, ok := w.pending[p.<span class="ty">Call</span>]
+	<span class="kw">if</span> !ok {
+		panic(<span class="str">&quot;unexpected reply&quot;</span>)
+	}
+	delete(w.pending, p.<span class="ty">Call</span>)
+	<span class="kw">switch</span> {
+	<span class="kw">case</span> p.<span class="ty">Op</span> == <span class="str">&quot;get&quot;</span> &amp;&amp; !p.<span class="ty">Found</span>:
+		w.ask(parent, <span class="str">&quot;db&quot;</span>, <span class="str">&quot;read&quot;</span>, <span class="str">&quot;&quot;</span>)
+	<span class="kw">case</span> p.<span class="ty">Op</span> == <span class="str">&quot;read&quot;</span> &amp;&amp; p.<span class="ty">Found</span>:
+		w.ask(parent, <span class="str">&quot;cache&quot;</span>, <span class="str">&quot;set&quot;</span>, p.<span class="ty">Value</span>)
+	<span class="kw">default</span>:
+		w.reply(parent, p.<span class="ty">Value</span>, p.<span class="ty">Found</span>)
+	}
+}
+
+<span class="kw">func</span> (w *<span class="ty">World</span>) run(key <span class="kw">string</span>) {
+	heap.<span class="ty">Init</span>(&amp;w.future)
+	w.ask(<span class="ty">Packet</span>{<span class="ty">To</span>: <span class="str">&quot;client&quot;</span>, <span class="ty">Key</span>: key}, <span class="str">&quot;lb&quot;</span>, <span class="str">&quot;lookup&quot;</span>, <span class="str">&quot;&quot;</span>)
+	<span class="kw">for</span> w.future.<span class="ty">Len</span>() &gt; <span class="num">0</span> {
+		e := heap.<span class="ty">Pop</span>(&amp;w.future).(<span class="ty">Event</span>)
+		w.now = e.<span class="ty">At</span>
+		p := e.<span class="ty">P</span>
+		<span class="kw">if</span> e.<span class="ty">Phase</span> == arrive {
+			cost := ms
+			<span class="kw">if</span> p.<span class="ty">To</span> == <span class="str">&quot;db&quot;</span> {
+				cost = w.readCost
+			}
+			w.later(cost, finish, p)
+			w.record(<span class="str">&quot;arrive&quot;</span>, p)
+		} <span class="kw">else</span> {
+			w.handle(p)
+		}
+	}
+}
+
+<span class="cm">// Emit a human-readable line or one JSON snapshot per transition.</span>
+<span class="kw">func</span> (w *<span class="ty">World</span>) record(action <span class="kw">string</span>, p <span class="ty">Packet</span>) {
+	<span class="kw">var</span> ids []<span class="kw">int</span>
+	<span class="kw">for</span> id := <span class="kw">range</span> w.pending {
+		ids = append(ids, id)
+	}
+	sort.<span class="ty">Ints</span>(ids)
+	<span class="kw">if</span> w.jsonOutput {
+		_, cached := w.cache[p.<span class="ty">Key</span>]
+		row := map[<span class="kw">string</span>]<span class="kw">any</span>{
+			<span class="str">&quot;time&quot;</span>: float64(w.now) / float64(ms), <span class="str">&quot;action&quot;</span>: action,
+			<span class="str">&quot;packet&quot;</span>: p, <span class="str">&quot;ids&quot;</span>: ids, <span class="str">&quot;cached&quot;</span>: cached, <span class="str">&quot;queue&quot;</span>: w.future,
+		}
+		<span class="kw">if</span> err := json.<span class="ty">NewEncoder</span>(os.<span class="ty">Stdout</span>).<span class="ty">Encode</span>(row); err != <span class="kw">nil</span> {
+			panic(err)
+		}
+		<span class="kw">return</span>
+	}
+	fmt.<span class="ty">Printf</span>(<span class="str">&quot;%6v  %-7s M%-2d R%d  %s -&gt; %s  %s  %q  found=%t\n&quot;</span>,
+		w.now, action, p.<span class="ty">ID</span>, p.<span class="ty">Call</span>, p.<span class="ty">From</span>, p.<span class="ty">To</span>, p.<span class="ty">Op</span>, p.<span class="ty">Value</span>, p.<span class="ty">Found</span>)
+}
+
+<span class="kw">func</span> main() {
+	warm := flag.<span class="ty">Bool</span>(<span class="str">&quot;warm&quot;</span>, <span class="kw">false</span>, <span class="str">&quot;preload Alice into cache&quot;</span>)
+	missing := flag.<span class="ty">Bool</span>(<span class="str">&quot;missing&quot;</span>, <span class="kw">false</span>, <span class="str">&quot;start without Alice&quot;</span>)
+	read := flag.<span class="ty">Duration</span>(<span class="str">&quot;read&quot;</span>, <span class="num">5</span>*ms, <span class="str">&quot;database read cost&quot;</span>)
+	dump := flag.<span class="ty">Bool</span>(<span class="str">&quot;json&quot;</span>, <span class="kw">false</span>, <span class="str">&quot;emit JSON lines&quot;</span>)
+	flag.<span class="ty">Parse</span>()
+	<span class="kw">if</span> *read &lt;= <span class="num">0</span> || *read &gt; time.<span class="ty">Hour</span> || (*warm &amp;&amp; *missing) {
+		fmt.<span class="ty">Fprintln</span>(os.<span class="ty">Stderr</span>, <span class="str">&quot;use a positive read cost up to 1h and at most one scenario&quot;</span>)
+		os.<span class="ty">Exit</span>(<span class="num">2</span>)
+	}
+	w := <span class="ty">World</span>{
+		readCost: *read, jsonOutput: *dump,
+		records: make(map[<span class="kw">string</span>]<span class="kw">string</span>), cache: make(map[<span class="kw">string</span>]<span class="kw">string</span>),
+		pending: make(map[<span class="kw">int</span>]<span class="ty">Packet</span>),
+	}
+	key := <span class="str">&quot;user:42&quot;</span>
+	<span class="kw">if</span> !*missing {
+		w.records[key] = <span class="str">&quot;Alice&quot;</span>
+	}
+	<span class="kw">if</span> *warm {
+		w.cache[key] = <span class="str">&quot;Alice&quot;</span>
+	}
+	w.run(key)
+}
+</code></pre></div></details>
+<h2>Check a prediction before you edit</h2>
+<p>What happens if the database takes 12 ms instead of five? The lookup still reaches the database at 9 ms. Returning the row now takes until 21 ms. Every later step in this sequential trace shifts by seven milliseconds, so the client finishes at 31 ms. A warm hit should be insensitive to that setting. Try <code>go run lookup.go -warm -read=12ms</code>.</p>
+<p>For a different experiment, replace <code>"Alice"</code> in the initial database assignment with an empty string. Look at the value of <code>found</code> on M6. Compare it with <code>-missing</code>. The two outputs contain identical empty strings, but only one takes the cache-fill branch. Inspect <code>Found</code> on the <strong>reply</strong>. On requests it is just the default boolean value.</p>
+<p>The JSON form exposes the heap after each recorded action. At 9 ms, <code>time</code> is in milliseconds while the raw <code>At</code> field holds a <code>time.Duration</code> serialised as nanoseconds. The number <code>14000000</code> means 14 ms. The first figure plays these exact records. Changing your local file changes your terminal output. The embedded recordings capture the version printed here.</p>
+<h2>What changes for the second client?</h2>
+<p>Imagine a desktop issues the same lookup at 6 ms, after the first cache miss. With unconstrained processing it asks the cache at 10 ms and the cache checks at 12 ms. Alice will not be stored until 18 ms. Both users can therefore miss on the same key and send two reads. A cache alone does not combine simultaneous misses.</p>
+<p>A useful next experiment is to keep a list of callers waiting for one key. The first miss sends the read. Later misses join the list and wait for that answer. This is called <strong>request coalescing</strong>. It reduces duplicate reads, but a single failed read now affects every waiter. Deciding how to share failures is part of the application design.</p>
+<p>The tiny program deliberately uses one caller, one route choice and immediate access to CPU. Its future heap rarely needs to choose between events. It has no crash model, deadline, audit job or worker pool. Calling <code>run</code> twice would start the second lookup after the first drains. To overlap them, schedule both starts before entering the loop and process their events together. Add CPU reservations before interpreting their latency under load.</p>
+<h2>What to try next</h2>
+<p>If you have time for one more experiment, open <a href="#lab-cpu">the two-core VM</a> and step to 2 ms. Both processors are idle and there is still work in the mailbox. The admitted requests are waiting for external answers. Grant more request slots, keep two cores, and watch the difference.</p>
+<p>Then return to <a href="#lab-trace">the full profile trace</a>. Turn audit off and reproduce this book's 24 ms result. Turn it back on. The VM now waits for the message queue to accept a job. Two extra links, one queue operation and one VM callback add 4 ms. The lookup takes 28 ms. The question “where did the extra four milliseconds go?” is exactly the kind of question a simulator should let you answer.</p>
+<p>Try the <a href="#lab-scale">5,000-request experiment</a> to see what happens when many reads compete for the same database. For the exact rules, see <a href="dendrite.html#kernel-scheduler">event ordering</a> and <a href="dendrite.html#kernel-async">continuations</a> in the project specification.</p>
+<h2>Go reading notes</h2>
+<p>The following links lead to the relevant definitions for readers who want to go deeper. Everything needed to follow the examples is included in this book.</p>
+<ul>
+<li><a href="https://go.dev/ref/spec#Slice_types">Go language specification · Slice types</a> explains why copying a slice can leave the bytes shared.</li>
+<li><a href="https://go.dev/ref/spec#Method_sets">Go language specification · Method sets</a> explains why the heap receives a pointer to Events.</li>
+<li><a href="https://go.dev/ref/spec#Index_expressions">Go language specification · Index expressions</a> describes the second value returned by a map lookup. <a href="https://go.dev/ref/spec#For_range">Range clauses</a> cover map iteration order.</li>
+<li><a href="https://pkg.go.dev/container/heap">Go standard library · container/heap</a> shows the division of work between the package functions and the methods you supply.</li>
+<li><a href="https://pkg.go.dev/time#Duration">Go standard library · time.Duration</a> defines the clock unit used throughout the program.</li>
+</ul><div class="turn"><a href="#return">← Following the reply</a><a href="#practice-time">Next · Events and links →</a></div></section><div class="part"><small>Part two &nbsp; / &nbsp; Interactive exercises</small><h1>Change one thing</h1><p>Try eleven experiments with the clock, the network and the services from the story. Each runs locally in your browser.</p><p><a href="#practice-time">Events and links</a><a href="#practice-waits">Waiting and failure</a><a href="#practice-load">Load experiments</a></p></div><section class="chapter" id="practice-time" data-title="Events and links"><small>Chapter 08 &nbsp; / &nbsp; Events and links</small><h1>Which event happens next?</h1><p>Use <b>Step</b> to advance one change at a time. Before each step, name the next event and its timestamp. Open <b>Inspect state</b> to check your reasoning.</p>
+<h2>How long does an echo take?</h2><p>A request crosses a link twice and uses 1 ms of CPU at each end. With a 1 ms link the total is 4 ms. Raise the delay to 3 ms, then switch the second server off. Why does the echo still take 8 ms? Server C works independently and never holds a resource that the echo needs.</p>
+<div id="lab-clock" class="lab" data-lab="clock"></div><details class="programText" id="echo"><summary>Run the echo in Go · echo.go</summary><p>This small program reproduces the two-node echo figure at the default delay. Copy it into <code>echo.go</code> and run <code>go run echo.go</code> with Go 1.21 or later. It deliberately models the four echo transitions and one independent completion. Its sorted slice keeps the example short. Compare the stable sort here with the heap in <a href="#ordering">Chapter 4</a>. Both choose the earliest event.</p>
+<div class="source"><div class="srcbar"><b>GO</b>   /   Complete example <button class="copy">Copy</button></div><pre><code class="language-go">package main
+
+import (
+    <span class="str">"fmt"</span>
+    <span class="str">"sort"</span>
+    <span class="str">"time"</span>
+)
+
+<span class="kw">type</span> event <span class="kw">struct</span> {
+    at   time.<span class="ty">Duration</span>
+    kind <span class="kw">string</span>
+}
+
+<span class="kw">func</span> main() {
+    link, cpu := time.<span class="ty">Millisecond</span>, time.<span class="ty">Millisecond</span>
+    now := time.<span class="ty">Duration</span>(<span class="num">0</span>)
+    <span class="kw">var</span> future []event
+    after := <span class="kw">func</span>(delay time.<span class="ty">Duration</span>, kind <span class="kw">string</span>) {
+        future = append(future, event{now + delay, kind})
+    }
+    payload := <span class="str">"hello"</span>
+    fmt.<span class="ty">Println</span>(now, <span class="str">"A sends"</span>, payload)
+    after(link, <span class="str">"B receives"</span>)
+    after(link+cpu, <span class="str">"C releases its independent core"</span>)
+    <span class="kw">for</span> len(future) &gt; <span class="num">0</span> {
+        sort.<span class="ty">SliceStable</span>(future, <span class="kw">func</span>(i, j <span class="kw">int</span>) <span class="kw">bool</span> {
+            <span class="kw">return</span> future[i].at &lt; future[j].at
+        })
+        e := future[<span class="num">0</span>]
+        future = future[<span class="num">1</span>:]
+        now = e.at
+        fmt.<span class="ty">Println</span>(now, e.kind)
+        <span class="kw">switch</span> e.kind {
+        <span class="kw">case</span> <span class="str">"B receives"</span>:
+            after(cpu, <span class="str">"B sends echo"</span>)
+        <span class="kw">case</span> <span class="str">"B sends echo"</span>:
+            after(link, <span class="str">"A receives"</span>)
+        <span class="kw">case</span> <span class="str">"A receives"</span>:
+            after(cpu, <span class="str">"A settles"</span>)
+        <span class="kw">case</span> <span class="str">"A settles"</span>:
+            fmt.<span class="ty">Println</span>(<span class="str">"result"</span>, payload, <span class="str">"latency"</span>, now)
+        }
+    }
+}
+</code></pre></div>
+<p>At 2 ms the independent completion and the echo send share a timestamp. Stable sorting preserves their insertion order. C finishes first because its completion was queued at startup. Neither operation advances the other by an extra millisecond. The final line reads <code>result hello latency 4ms</code>.</p></details>
+<h2>Who wins a tie?</h2><p>Look at the three events due at 4 ms. A crash, a timeout and a commit all have the same timestamp. Watch their phase numbers decide the order. Then set a new commit for 5 ms and select <b>Insert another</b> to create two identical events. When both time and phase match, the lower sequence number wins.</p>
+<div id="lab-heap" class="lab" data-lab="heap"></div>
+<h2>Why can the third packet arrive before the second?</h2><p>P1 and P2 leave the same end of a link. P3 travels in the opposite direction. At 1 MB/s it takes 1 ms to put 1,000 bytes on the wire. P2 must wait for P1 to finish transmitting. P3 has its own transmitter. Change the delay from 2 ms to 5 ms and check which parts of the timeline grow.</p>
+<div id="lab-link" class="lab" data-lab="link"></div><div class="turn"><a href="#program">← Run the program</a><a href="#practice-waits">Next · Waiting and failure →</a></div></section>
+<section class="chapter" id="practice-waits" data-title="Waiting and failure"><small>Chapter 09 &nbsp; / &nbsp; Waiting and failure</small><h1>What survives a wait?</h1><p>A call can remain open after its handler gives up the CPU. Follow the pieces of state that outlive a handler, from a request slot to the record of a committed write.</p>
+<h2>How can an idle VM have a queue?</h2><p>Eight requests arrive at once. Four get request slots, two wait in the mailbox and two are rejected. At 2 ms the first four are waiting for replies, so both cores are free. Increase the slots to eight. Now try adding cores to the original configuration. Which change lets the VM accept more requests?</p>
+<div id="lab-cpu" class="lab" data-lab="cpu"></div>
+<h2>Is arrival early enough?</h2><p>The VM saves the parent request while it asks the cache for a value. The answer arrives at 3 ms and takes another millisecond to process. Shorten the child deadline to 4 ms. The timeout runs before the completion at the same instant, so the late result cannot resume the parent a second time.</p>
+<div id="lab-async" class="lab" data-lab="async"></div>
+<h2>What happens if the handler stops halfway through?</h2><p>A guest is the user’s code running inside the simulator. Watch it record a write and a send in a temporary list called a journal. Change <b>Handler exit</b> to <b>Trap</b> to simulate an abrupt failure. Both changes disappear together because neither has been committed.</p>
+<div id="lab-guest" class="lab" data-lab="guest"></div>
+<h2>Can a timed-out write survive?</h2><p>The database is due to commit at 15 ms. Compare a crash at 15 ms with one at 16 ms. For the later crash, disconnect the link while the acknowledgement is travelling. Watch what the caller learns, then inspect the database after restart. A timeout alone cannot tell you whether a retry is safe.</p>
+<div id="lab-crash" class="lab" data-lab="crash"></div>
+<h2>Why might two workers see the same job?</h2><p>The queue lends worker A the job for 100 ms. This temporary right to process it is a <em>lease</em>. If A crashes before it acknowledges the job, the lease expires and B can take it. Compare the two lease tokens, then replay with A set to acknowledge the job.</p>
+<div id="lab-entity" class="lab" data-lab="entity"></div><div class="turn"><a href="#practice-time">← Events and links</a><a href="#practice-load">Next · Load experiments →</a></div></section>
+<section class="chapter" id="practice-load" data-title="Load experiments"><small>Chapter 10 &nbsp; / &nbsp; Load experiments</small><h1>One lookup becomes 5,000</h1><p>Begin with the profile lookup from the book. Change one input at a time so you can explain which part of the system changed the result. The numbers here come from small models in this page.</p>
+<h2>Where did four extra milliseconds come from?</h2><p>With a cold cache and audit off, the original lookup takes 24 ms. Enable audit and follow call R6. The VM waits for the queue to store a job before it replies. Two link crossings and two handlers add 4 ms. Try a warm cache and look for the calls that vanish.</p>
+<div id="lab-trace" class="lab" data-lab="trace"></div>
+<h2>How many requests are in flight?</h2><p>At 50 requests per second and 100 ms per response, roughly five requests overlap in steady state. Double the latency. Now repeat in <b>Concurrency</b> mode with ten users. Each user waits for a response before issuing another request, so slower replies reduce the issue rate. In <b>Burst</b> mode every user sends just once.</p>
+<div id="lab-workload" class="lab" data-lab="workload"></div>
+<h2>Will more database connections help?</h2><p>Half the clients use mobile and half use desktop. A balancer distributes their requests across four VMs. Every tenth key misses the cache, and every lookup queues an audit job. Compare the wait for request 5,000 with eight connections and with 64. At the end, compare the median (p50) with the time by which 99% have finished (p99). Then cut the database to eight cores and run both again.</p>
+<div id="lab-scale" class="lab" data-lab="scale"></div><p>A database with eight cores can run only eight reads at once in this model. Extra connections leave that limit in place. These timings describe the simulated system. Measuring how quickly the engine can run it requires a separate benchmark.</p><div class="turn"><a href="#practice-waits">← Waiting and failure</a><a href="dendrite.html#kernel-walkthrough">See the experiment specification →</a></div></section>
+<footer><a href="#top">↑ Back to the beginning</a> · <a href="dendrite.html">Project specification ↗</a></footer>
+</article></main>
+<script>'use strict';
+const $=(s,root=document)=>root.querySelector(s),all=(s,root=document)=>Array.from(root.querySelectorAll(s));
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const ice='#8acbff',orange='#ffb476',mint='#73e3cb',white='#eaf4ff',gray='#a5bcd5',red='#ff939d',violet='#c6aefa',dim='#304c6a',ink='#102239';
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const tx=(x,y,str,col=white,size=15,anchor='start')=>'<text x="'+x+'" y="'+y+'" fill="'+col+'" text-anchor="'+anchor+'" font-size="'+size+'">'+esc(str)+'</text>';
+const rect=(x,y,w,h,fill=dim,rx=6)=>'<rect x="'+x+'" y="'+y+'" width="'+Math.max(w,0)+'" height="'+h+'" rx="'+rx+'" fill="'+fill+'"/>';
+const dot=(x,y,r,col)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+col+'"/>';
+const line=(x,y,u,v,col=dim,width=2)=>'<path d="M'+x+' '+y+' L'+u+' '+v+'" stroke="'+col+'" stroke-width="'+width+'"/>';
+const svg=(body,h)=>'<svg viewBox="0 0 820 '+h+'" xmlns="http://www.w3.org/2000/svg" role="img">'+body+'</svg>';
+const block=(x,y,w,label,col=ice)=>rect(x,y,w,40,col)+tx(x+w/2,y+26,label,ink,16,'middle');
+const anim=(x,y,u,v,col=orange)=>reduced.matches?dot(u,v,6,col):'<circle cx="'+u+'" cy="'+v+'" r="6" fill="'+col+'"><animate attributeName="cx" from="'+x+'" to="'+u+'" dur=".32s"/><animate attributeName="cy" from="'+y+'" to="'+v+'" dur=".32s"/></circle>';
+function stats(values,y=9){
+ const w=780/values.length;
+ return values.map(([k,v,col],i)=>tx(24+i*w,y+18,k,gray,14)+tx(24+i*w,y+49,v,col||white,23)).join('')
+}
+const frame=(time,note,body,state)=>({time,note,body,state});
+function lanes(names,spans,at,end,extra=''){
+ let x=v=>160+626*v/end,h=names.length*42+85,b='';
+ names.forEach((n,i)=>{b+=tx(20,58+42*i,n)+rect(160,38+42*i,626,28,'#1f3854')});
+ for(let [i,a,z,label,col] of spans){
+  const w=x(Math.min(at,z))-x(a);
+  if(w>0)b+=rect(x(a),38+i*42,w,28,col,4)+(w>label.length*9+8?tx(x(a)+w/2,58+i*42,label,ink,14,'middle'):'')
+ }
+ b+=line(x(at),30,x(at),h-36,orange)+tx(Math.min(750,Math.max(160,x(at))),21,fmt(at)+' ms',orange,15,'middle');
+ b+=tx(160,h-12,'0',gray)+tx(786,h-12,fmt(end)+' ms',gray,14,'end')+tx(465,h-12,extra,gray,13,'middle');
+ return svg(b,h)
+}
+function fmt(n){return String(+n.toFixed(3))}
+const labs={};
+labs.clock=['Clock jumps and overlapping work',[['Link delay (ms)',[1,2,3,5,10]],['Second server',['On','Off']]],([d,on])=>{
+ const end=2*d+2,events=[[0,'A emits request R1. The clock can jump straight to the next arrival.'],[d,'B receives R1 and reserves its core.'],[d+1,'B commits the echo. The response enters the return link.'],[end-1,'A receives the reply. Processing still takes 1 ms.'],[end,'A completes R1 and cancels its deadline.']];
+ let paths=[[0,0,d,'request',ice],[1,d,d+1,'B',mint],[2,d+1,end-1,'reply',ice],[3,end-1,end,'A',orange]],names=['A → B','B CPU','B → A','A CPU'];
+ if(on==='On'){names.push('C CPU');paths.push([4,0,d+1,'independent work',violet])}
+ return events.map(([t,n],i)=>frame(t,n,lanes(names,paths,t,end,'Virtual reservations'),{'Next change':i<4?events[i+1][0]+' ms':'Idle','Pending root':i<4?'R1 · deadline 1,000 ms':'None','C CPU':on==='Off'?'Disabled':t<d+1?'Reserved until '+(d+1)+' ms':'Released','Transition':i<4?'Clock skips empty time':'Latency = '+end+' ms'}))
+}];
+labs.heap=['Inspect the binary min-heap',[['New time (ms)',[3,0,1,5,8]],['New event',['Arrive','Crash','Commit','Timeout']]],([time,kind],extra)=>{
+ let q=[],frames=[],seq=0,ph={Crash:1,Timeout:2,Commit:3,Arrive:4};
+ const less=(a,b)=>a.t!==b.t?a.t<b.t:a.p!==b.p?a.p<b.p:a.s<b.s;
+ function snap(note,focus){
+  let b='',xy=i=>{let l=Math.floor(Math.log2(i+1)),n=2**l;return [(i-n+1.5)*820/n,37+l*71]};
+  q.forEach((x,i)=>{if(i)b+=line(...xy((i-1)>>1),...xy(i))});
+  q.forEach((x,i)=>{let [u,v]=xy(i);b+=block(u-48,v-21,96,x.t+' / '+x.p+' / '+x.s,x===focus?orange:i===0?mint:ice)});
+  if(!q.length)b+=tx(410,118,'Heap empty',gray,20,'middle');
+  b+=tx(410,303,'Node = time (ms) / phase / sequence',gray,15,'middle');
+  frames.push(frame(null,note,svg(b,325),{'Heap array':q.map(e=>e.k+'@'+e.t+' #'+e.s).join(' · ')||'Empty','Root':q.length?q[0].k+' at '+q[0].t+' ms':'None'}))
+ }
+ for(let [t,k] of [[7,'Arrive'],[4,'Commit'],[4,'Crash'],[4,'Timeout'],[2,'Arrive'],[time,kind],...extra]){
+  let e={t,k,p:ph[k],s:++seq};q.push(e);let i=q.length-1;
+  snap('Append '+k+' at '+t+' ms. Check its parent.',e);
+  while(i&&less(q[i],q[(i-1)>>1])){let j=(i-1)>>1;[q[i],q[j]]=[q[j],q[i]];i=j;snap('Swap upward. The smaller key moves towards the root.',e)}
+ }
+ while(q.length){
+  let e=q[0],last=q.pop();
+  if(q.length){q[0]=last;let i=0;
+   while(2*i+1<q.length){let j=i*2+1;if(q[j+1]&&less(q[j+1],q[j]))j++;if(!less(q[j],q[i]))break;[q[i],q[j]]=[q[j],q[i]];i=j}}
+  snap('Pop '+e.k+' at '+e.t+' ms, phase '+e.p+'. Restore order by sifting down.',last)
+ }
+ return frames
+}];
+function flow(labels,rows){
+ return rows.map(([t,active,note,a,b,c],i)=>{
+  const w=780/labels.length;
+  let v=labels.map((name,j)=>block(22+j*w,34,w-12,name,j===active?orange:'#97b6d7')).join('');
+  if(i)v+=anim(16+(rows[i-1][1]+.5)*w,89,16+(active+.5)*w,89);
+  v+=stats([['Context',a,ice],['Current work',b,mint],['Result',c,orange]],108);
+  return frame(t,note,svg(v,190),{'Transition':note,'Owner':labels[active],'Context':a,'Work':b,'Outcome':c})
+ })
+}
+labs.entity=['Durable queue and redelivery',[['Worker',['Crashes','Acknowledges']]],([worker])=>{
+ const bad=worker==='Crashes';
+ return flow(['Producer','Queue','Worker A','Worker B'],[
+ [0,0,'Publish J1 over the link.','J1','Send','Pending'],
+ [2,1,'The queue commits J1 before sending its acknowledgement.','J1','Append','Visible'],
+ [10,2,'Worker A sends take().','J1','Poll','Visible'],
+ [12,1,'The queue grants a 100 ms lease.','J1','Lease L1','Attempt 1'],
+ [14,2,'Worker A finishes receiving the job.','J1','Process','Leased'],
+ ...(bad?[[20,2,'Worker A crashes before acknowledgement.','J1','No ACK','Leased'],
+ [112,1,'The lease expires. The same job becomes eligible again.','J1','Expire L1','Visible'],
+ [120,3,'Worker B sends take().','J1','Poll','Visible'],
+ [122,1,'A fresh token is essential. L1 can no longer acknowledge J1.','J1','Lease L2','Attempt 2'],
+ [124,3,'Worker B receives the job and sends ack(L2).','J1','ACK L2','Leased'],
+ [126,1,'Remove J1 once. The stale token has no authority.','J1','Commit','Removed']]:
+ [[20,2,'Worker A sends ack(L1).','J1','ACK L1','Leased'],[22,1,'Commit the removal and invalidate the expiry token.','J1','Commit','Removed']])
+ ])
+}];
+labs.cpu=['Admission and CPU lanes',[['Cores',[2,1,4,8]],['Request slots',[4,1,2,8]],['Mailbox',[2,0,4,8]],['CPU ms',[1,2,5]],['Wait ms',[50,1,10,100]],['Spacing ms',[0,1,5,25]],['Requests',[8,16,100,200]]],([cores,capacity,limit,cost,delay,spacing,num])=>{
+ let calendar=new Map(),active=0,waiting=[],ready=[],running=new Map(),external=new Set(),rejected=0,complete=0,frames=[],lat=0;
+ function add(t,kind,id){if(!calendar.has(t))calendar.set(t,[]);calendar.get(t).push({kind,id})}
+ for(let id=1;id<=num;id++)add((id-1)*spacing,'new',id);
+ while(calendar.size){
+  let t=Math.min(...calendar.keys()),batch=calendar.get(t);calendar.delete(t);
+  for(const {kind,id} of batch){
+   if(kind==='out'||kind==='in'){
+    running.delete(id);
+    if(kind==='out'){external.add(id);add(t+delay,'return',id)}
+    else{active--;complete++;lat+=t-(id-1)*spacing}
+   }
+  }
+  for(const {kind,id} of batch){
+   if(kind==='return'){external.delete(id);ready.push([id,'in'])}
+   if(kind==='new')waiting.push(id)
+  }
+  while(active<capacity&&waiting.length){let r=waiting.shift();active++;ready.push([r,'out'])}
+  if(waiting.length>limit)rejected+=waiting.splice(limit).length;
+  while(running.size<cores&&ready.length){
+   let [id,part]=ready.shift();running.set(id,part);add(t+cost,part,id)
+  }
+  const list=items=>items.length?items.slice(0,12).map(i=>'R'+i).join(' ')+(items.length>12?' …':''):'—';
+  let v=stats([['Busy cores',running.size+' / '+cores,ice],['Active slots',active+' / '+capacity,mint],['Completed',complete,white],['Rejected',rejected,red]]);
+  let lanes=[['Mailbox',waiting,orange],['CPU ready',ready.map(a=>a[0]),violet],['On CPU',[...running.keys()],ice],['External wait',[...external],mint]];
+  lanes.forEach(([name,ids,col],i)=>{
+   let y=85+i*42;v+=tx(25,y+22,name,gray);
+   if(!ids.length)v+=tx(180,y+22,'—',dim);
+   ids.slice(0,9).forEach((id,j)=>v+=rect(170+j*63,y,56,31,col,5)+tx(198+j*63,y+21,'R'+id,ink,14,'middle'));
+   if(ids.length>9)v+=tx(740,y+22,'+'+(ids.length-9),col)
+  });
+  let note=!active?'Finished. '+complete+' completed, '+rejected+' rejected.':!running.size?'Cores are idle while request slots remain occupied.':running.size===cores?'All cores are busy. '+ready.length+' operations are ready for CPU.':'The scheduler has spare processing capacity.';
+  frames.push(frame(t,note,svg(v,260),{'Mailbox':list(waiting),'Ready':list(ready.map(x=>x[0])),'CPU phases':[...running].map(([id,k])=>'R'+id+' '+(k==='in'?'reply':'start')).join(', ')||'Idle','Blocked':list([...external]),'Mean completed latency':complete?fmt(lat/complete)+' ms':'No completions','Next timestamp':calendar.size?Math.min(...calendar.keys())+' ms':'Idle'}))
+ }
+ return frames
+}];
+labs.link=['Three simultaneous packets',[['Bytes',[1000,500,4000]],['Bandwidth (MB/s)',[1,.5,2,4]],['Delay (ms)',[2,1,5,10]]],([size,rate,d])=>{
+ let z=size/(rate*1000),spans=[],ev=new Map();
+ function add(t,s){ev.set(t,(ev.get(t)||[]).concat(s))}
+ for(let i=0;i<3;i++){
+  let a=i===1?z:0,b=a+z,j='P'+(i+1);
+  if(a)spans.push([i,0,a,'wait',orange]);
+  spans.push([i,a,b,'TX',ice],[i,b,b+d,'travel',mint]);
+  add(a,j+' starts');add(b,j+' finishes TX');add(b+d,j+' arrives')
+ }
+ return [...ev.keys()].sort((a,b)=>a-b).map(t=>frame(t,ev.get(t).join(' · '),lanes(['P1  A → B','P2  A → B','P3  B → A'],spans,t,2*z+d,'Orange wait · blue TX · green propagation'),{'Serialisation':z+' ms per message','A → B free':2*z+' ms','B → A free':z+' ms','Arrival order':'P1 and P3 at '+(z+d)+' ms, P2 at '+(2*z+d)+' ms'}))
+}];
+labs.async=['Follow an asynchronous lookup',[['Child deadline (ms)',[8,4,3]]],([d])=>flow(['VM','Link','Cache','VM response'],[
+ [0,0,'OnMessage commits a cache call and saves the parent.','R2 → R1','Send','1 slot held'],
+ [1,2,'Cache starts processing. The VM can use its core for another request.','R2','Get','VM CPU free'],
+ [2,1,'Cache returns a hit. The parent remains admitted.','R2','Reply','Pending'],
+ [3,3,d===3?'Deadline wins before response arrival.':'The reply arrives and competes for CPU.','R2',d===3?'OnError ready':'Process',d===3?'Timed out':'Pending'],
+ [4,3,d>4?'Resolve R2 and resume R1 on its existing slot.':d===4?'Timeout wins at response completion. Suppress the stale result.':'The error callback finishes on the original request slot.','R1',d>4?'OnResponse':'OnError',d>4?'Reply':'Timeout'],
+ ...(d===4?[[5,0,'The error handler releases the parent slot.','R1','Fail','Released']]:[])
+])];
+labs.guest=['A transaction inside the guest',[['Handler exit',['Return','Trap']]],([exit])=>flow(['Scheduler','Guest','Journal','Commit'],[
+ [0,0,'Reserve 1 ms of virtual CPU.','VM 1','Reserve','No changes'],
+ [1,1,'Dispatch OnMessage at completion.','VM 1','Invoke','No changes'],
+ [1,2,'Stage a local write. A later read in this callback can see it.','VM 1','Put','1 staged'],
+ [1,2,'Validate the neighbour and reserve a child ID.','VM 1','Send','2 staged'],
+ [1,exit==='Trap'?0:3,exit==='Trap'?'Discard both effects and invalidate this guest.':'Commit state and insert the packet delivery into the heap.','VM 1',exit,exit==='Trap'?'0 applied':'2 applied']
+])];
+labs.crash=['Crash at the write boundary',[['Crash at (ms)',[15,14,16]],['Link at 16 ms',['Up','Disconnect']]],([at,cable])=>{
+ let ok=at>15,ack=ok&&cable==='Up',rows=[[0,0,'Database accepts the write.','Generation 1','15 ms cost','Empty']];
+ if(ok)rows.push([15,1,'The commit succeeds and the acknowledgement enters the link.','Generation 1','Committed','Stored']);
+ rows.push([at,2,ok?'Crash clears local work. The committed value remains.':'Invalidate the pending completion before it can commit.','Generation 2','Down',ok?'Stored':'Empty']);
+ if(!ok)rows.push([15,2,'The completion token is stale. No acknowledgement is sent.','Generation 2','Discard','Empty']);
+ if(cable!=='Up')rows.push([16,2,'Disconnect invalidates any remaining transport reservations.','Link','Down',ok?'Stored':'Empty']);
+ if(ack)rows.push([17,3,'The reply reached the caller despite the database crash.','Caller','Receive','Stored']);
+ rows.push([ack?18:20,3,ack?'The caller processes the acknowledgement.':'The caller cannot infer durability from the timeout.','Caller',ack?'Success':'Timeout',ok?'Stored':'Empty'],[25,1,'Restart and inspect durable state.','Generation 2','Running',ok?'Stored':'Empty']);
+ return flow(['Execute','Database','Failure','Caller'],rows)
+}];
+labs.workload=['Arrival rate versus population',[['Mode',['Rate','Concurrency','Burst']],['Rate / s',[50,100,200]],['Users or burst',[10,5,25]],['Latency ms',[100,20,200]]],([mode,rate,n,w])=>{
+ let frames=[],issued=0,done=0,due={},series=[],area=0,stop=1000;
+ for(let t=0;t<=stop+w;t+=5){
+  if(t>0&&t<=stop)area+=5*(issued-done);
+  let ended=due[t]||0;done+=ended;
+  let starts=t>=stop?0:mode==='Rate'?+(t%(1000/rate)===0):t===0?n:mode==='Burst'?0:ended;
+  issued+=starts;due[t+w]=(due[t+w]||0)+starts;
+  let open=issued-done;series.push(open);
+  if(t%20!==0&&t!==stop+w)continue;
+  const max=mode==='Rate'?w*rate/1000:n;
+  let b=stats([['Started',issued,ice],['Settled',done,mint],['In flight',open,orange],['Mean in flight',t?fmt(area/Math.min(t,stop)):'—',white]]);
+  b+=line(43,208,790,208)+line(43,88,43,208)+line(43+747*stop/(stop+w),88,43+747*stop/(stop+w),208,red);
+  let prev=[43,208];series.forEach((v,i)=>{const x=43+i*5*747/(stop+w),y=208-108*v/max;b+=line(...prev,x,prev[1],ice,3)+line(x,prev[1],x,y,ice,3);prev=[x,y]});
+  b+=tx(40,233,'0 ms',gray)+tx(785,233,'Issue cutoff at 1,000 ms',red,14,'end');
+  frames.push(frame(t,t>=stop?'Issuance stopped. Let the last requests finish.':mode==='Rate'?'An independent clock drives arrivals.':mode==='Concurrency'?'Each settlement releases one user to send again.':'One simultaneous group. No replacements.',svg(b,247),{'Mode':mode,'Issue window':'[0, 1,000) ms','Area':area+' request-ms in issue window','Model':'Unlimited capacity, constant latency, snapshots every 20 ms'}))
+ }
+ return frames
+}];
+labs.trace=['Trace T1 through the whole system',[['Cache',['Cold','Warm']],['Audit',['On','Off']],['Read ms',[5,10,20]]],([cache,audit,read])=>{
+ let actions=[[0,1,'Request','R1'],[1,2,'Forward','R2'],[2,3,'Get','R3'],[3,2,cache==='Warm'?'Hit':'Miss','R3']];
+ if(cache==='Cold')actions.push([2,4,'Read','R4'],[4,2,'Alice','R4'],[2,3,'Set','R5'],[3,2,'Stored','R5']);
+ if(audit==='On')actions.push([2,5,'Publish','R6'],[5,2,'Job J1','R6']);
+ actions.push([2,1,'Result','R2'],[1,0,'200 OK','R1']);
+ let state=cache==='Cold'?'Empty':'Alice',jobs=0,t=0,calls=new Map(),frames=[],names=['Client','LB','VM','Cache','DB','Queue'],xy=[[76,132],[251,132],[442,132],[707,43],[707,132],[707,221]];
+ function snap(i,phase,note){
+  let [a,b,label,id]=actions[i],cost=b===4?read:1;
+  let v='',moving=phase===0,current=phase===2?0:moving?a:b;
+  const seen=Array.from(new Set(actions.slice(0,i+1).map(row=>row[3])));
+  v+=line(25,264,795,264)+tx(25,288,'Call tree',gray)+tx(795,288,'Orange = pending    Green = settled',gray,14,'end');
+  const labelFor={R1:'lookup',R2:'forward',R3:'get',R4:'read',R5:'set',R6:'audit'};
+  
+  for(const [n,r] of seen.entries()){
+   const x=n<2?25+180*n:445+(n-2)%2*173, y=n<2?332:305+Math.floor((n-2)/2)*60;
+   if(n===1)v+=line(170,352,205,352);
+   if(n>=2)v+=line(350,352,390,352)+line(390,352,390,y+46)+line(390,y+46,x+70,y+46)+line(x+70,y+46,x+70,y+40);
+   v+=block(x,y,145,r+' '+labelFor[r],calls.has(r)?orange:mint)
+  }
+  for(const [x,y] of [[0,1],[1,2],[2,3],[2,4],[2,5]])v+=line(...xy[x],...xy[y],(x===a&&y===b)||(x===b&&y===a)?orange:dim,3);
+  if(moving)v+=anim(...xy[a],...xy[b]);
+  names.forEach((n,j)=>{let [x,y]=xy[j];v+=block(x-54,y-20,108,n,j===current?orange:ice)});
+  v+=tx(25,43,'T1  /  M'+(i+1)+'  /  '+id,gray)+tx(25,78,phase===2?'Settled':label,white,21);
+  v+=tx(25,217,'Cache   '+state,mint)+tx(25,244,'Jobs    '+jobs,violet)+tx(250,244,'Pending   '+(Array.from(calls.keys()).join(' › ')||'None'),gray);
+  let next=phase===2?'Idle':moving?'Arrive at '+(t+1)+' ms':'Complete at '+(t+cost)+' ms';
+  let heap=[next,...Array.from(calls,([k,at])=>k+' timeout '+at+' ms')];
+  if(phase!==2)heap.sort((x,y)=>parseInt(x.match(/([0-9]+) ms/)[1])-parseInt(y.match(/([0-9]+) ms/)[1]));
+  if(cache==='Cold'&&state==='Alice'){if(phase===2)heap.shift();heap.push('TTL at '+(60013+read)+' ms')}
+  frames.push(frame(t,note,svg(v,425),{'Trace':'T1 · '+seen.join(' / '),'Causal message':i?'M'+i:'Root emission','Envelope':names[a]+' → '+names[b]+' · M'+(i+1)+' / '+id,'Input':label,'Handler':phase===2?'Client settlement':moving?'Send committed':b===2?(id==='R2'?'OnMessage':'OnResponse'):names[b]+' native','CPU':phase===1?names[b]+' busy until '+(t+cost)+' ms':'Idle','Mailboxes':'All empty after dispatch','Future work':heap.join(' · '),'State':'Cache '+state+' · '+jobs+' audit jobs','Observation':phase===2?'One success · '+t+' ms':moving?'Packet in flight':'Delivered and admitted'}))
+ }
+ actions.forEach(([a,b,op,id],i)=>{
+  if(!calls.has(id))calls.set(id,t+(id==='R2'?500:1000));
+  snap(i,0,names[a]+' → '+names[b]+' · '+op+' · '+id);
+  t++;snap(i,1,names[b]+' receives M'+(i+1)+' and starts '+(b===4?read:1)+' ms of work.');
+  t+=b===4?read:1;
+  if(a>b)calls.delete(id);
+  if(op==='Set')state='Alice';
+  if(op==='Publish')jobs++;
+ });
+ snap(actions.length-1,2,'Root R1 settled in '+t+' ms. All call deadlines have been removed.');
+ return frames
+}];
+function forecast(pool,count,cores){
+ const slots=[512,512,512,128,128,128,128,512,Math.min(pool,cores),128];
+ const avail=slots.map(n=>new Array(n).fill(0)),index=slots.map(()=>0),calendar=[[]],done=[],changes=[],sample={};
+ // Each station has a fixed operation time. Its earliest free lane rotates in FIFO order.
+ for(let n=0;n<count;n++){
+  const client=+(n>=count/2),v=3+n%4;
+  calendar[0].push([n,[client,2,v,7,v,...(n%10===9?[8,v,7,v]:[]),9,v,2,client],1])
+ }
+ const change=(t,key,d)=>{const r=changes[t]??={};r[key]=(r[key]||0)+d};
+ for(let t=0;t<calendar.length;t++){
+  for(const [n,route,i] of calendar[t]||[]){
+   if(i===route.length){done.push(t);change(t,'settled',1);if(n===count-1)sample.end=t;continue}
+   const b=route[i],lane=index[b]++%slots[b],arrival=t+1,start=Math.max(arrival,avail[b][lane]),end=start+(b===8?5:1);
+   avail[b][lane]=end;
+   if(b===8){
+    change(arrival,'wait',1);change(start,'wait',-1);change(start,'busy',1);change(end,'busy',-1);
+    if(n===count-1)Object.assign(sample,{arrival,start,finish:end})
+   }
+   if(b===9)change(end,'jobs',1);
+   (calendar[end]??=[]).push([n,route,i+1])
+  }
+ }
+ let state={wait:0,busy:0,jobs:0,settled:0},timeline=[];
+ for(let t=0;t<calendar.length;t++){
+  for(const [key,v] of Object.entries(changes[t]||{}))state[key]+=v;
+  timeline.push({...state})
+ }
+ return {timeline,sample,median:done[Math.ceil(count*.5)-1],p99:done[Math.ceil(count*.99)-1],last:done.at(-1)}
+}
+labs.scale=['Database pool experiment',[['Burst',[5000,1000,100]],['Run A pool',[8,16,32,64]],['Run B pool',[64,32,16,8]],['DB cores',[64,8,16,32]]],([count,a,b,cores])=>{
+ const runs=[forecast(a,count,cores),forecast(b,count,cores)],end=Math.max(...runs.map(x=>x.last)),max=Math.max(1,...runs.flatMap(x=>x.timeline.map(s=>s.wait))),frames=[];
+ for(let t=0;t<=end;t++){
+  let v='',details={},status=[];
+  runs.forEach(({timeline,sample,median,p99,last},i)=>{
+   const h=i?mint:ice,y=17+i*152,r=timeline[Math.min(t,last)],name=i?'B':'A',wait=Math.max(0,Math.min(t,sample.start)-sample.arrival),state=t<sample.arrival?'Approaching DB':t<sample.start?'Waiting for DB':t<sample.finish?'Reading':t<sample.end?'Filling / audit / reply':'Complete';
+   v+=tx(24,y+18,name+'  /  '+[a,b][i]+' connections',h,17)+tx(24,y+48,'In flight   '+(count-r.settled),white)+tx(24,y+74,'DB waiting  '+r.wait,orange)+tx(24,y+100,'DB busy     '+r.busy,white)+tx(24,y+126,'Jobs        '+r.jobs,violet);
+   v+=tx(290,y+18,'#'+count+' · '+state+' · '+wait+' ms wait',h,15);
+   let p='';
+   for(let j=0;j<=t;j++)p+=(j?' L':'M')+(290+500*j/end)+' '+(y+100-65*timeline[Math.min(j,last)].wait/max);
+   v+=line(290,y+100,790,y+100)+'<path d="'+p+'" stroke="'+h+'" stroke-width="2.5" fill="none"/>'+dot(290+500*t/end,y+100-65*r.wait/max,4,h);
+   v+=tx(290,y+126,t>=last?'p50 '+median+' ms    p99 '+p99+' ms    last '+last+' ms':'DB backlog   ·   0 to '+max+' waiting   ·   '+end+' ms',gray,14);
+   details['Run '+name]=r.settled+' settled · '+(count-r.settled)+' pending · '+r.jobs+' jobs';
+   details[name+' / #'+count]='DB arrival '+sample.arrival+' ms · start '+sample.start+' ms · finish '+sample.finish+' ms · root settles '+sample.end+' ms';
+   status.push(p99)
+  });
+  frames.push(frame(t,t===end?'p99 latency · A '+status[0]+' ms  /  B '+status[1]+' ms. Both completed '+count+' requests.':'Both runs start together. The curves show requests waiting for a database connection.',svg(v,319),details))
+ }
+ return frames
+}];
+let activeStop=()=>{};
+function attachLab(el,no){
+ const key=el.dataset.lab,[title,fields,model]=labs[key];
+ el.innerHTML='<div class="labtop"><b>'+esc(title)+'</b><small>LAB '+String(no+1).padStart(2,'0')+'</small></div><div class="fields">'+fields.map(([label,opts])=>'<label>'+esc(label)+'<select>'+opts.map(v=>'<option>'+esc(v)+'</option>').join('')+'</select></label>').join('')+(key==='heap'?'<button class="insert">Insert another</button>':'')+'</div><div class="viz" tabindex="0"></div><div class="summary" aria-live="polite"></div><div class="controls"><button class="play">▶ Play</button><button class="prev">Back</button><button class="next">Step</button><button class="reset">Reset</button><select class="speed" aria-label="Playback speed"><option>0.5×</option><option selected>1×</option><option>2×</option><option>4×</option></select><span class="count"></span></div><div class="scrub"><input type="range" min="0" value="0" aria-label="Timeline"><output></output></div><details><summary>Inspect state</summary><dl></dl></details>';
+ const find=s=>$(s,el),play=find('.play'),slider=find('input'),next=find('.next'),prev=find('.prev'),speed=find('.speed'),inputs=all('.fields select',el);
+ let timer,frames=[],idx=0,extra=[];
+ function render(){
+  const f=frames[idx];find('.viz').innerHTML=f.body;find('svg').setAttribute('aria-label',title+' — '+f.note);
+  find('.summary').textContent=f.note;find('.count').textContent=(idx+1)+' / '+frames.length;
+  slider.value=idx;find('output').textContent=f.time===null?'Step '+(idx+1):fmt(f.time)+' ms';
+  find('dl').innerHTML=Object.entries(f.state).map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join('');
+  prev.disabled=idx===0;next.disabled=idx===frames.length-1
+ }
+ function stop(){clearTimeout(timer);timer=null;play.textContent=idx===frames.length-1?'Replay':'▶ Play'}
+ function jump(to){stop();idx=Math.max(0,Math.min(frames.length-1,to));render();stop()}
+ function read(){return inputs.map((s,i)=>fields[i][1][s.selectedIndex])}
+ function reset(added=false){
+  frames=model(read(),extra);slider.max=frames.length-1;
+  jump(key==='heap'?Math.max(0,frames.findIndex(f=>f.note.startsWith('Pop '))-1):0)
+ }
+ function run(){
+  if(idx>=frames.length-1){stop();return}
+  play.textContent='Pause';timer=setTimeout(()=>{idx++;render();run()},Math.max(22,Math.min(1100,14500/frames.length))/parseFloat(speed.value))
+ }
+ play.onclick=()=>{if(timer){stop();return}activeStop();activeStop=stop;if(idx===frames.length-1)jump(0);run()};
+ next.onclick=()=>jump(idx+1);prev.onclick=()=>jump(idx-1);slider.oninput=()=>jump(+slider.value);
+ find('.reset').onclick=()=>{extra=[];if(find('.insert'))find('.insert').disabled=false;reset();jump(0)};
+ for(const s of inputs)s.onchange=()=>reset();
+ if(find('.insert'))find('.insert').onclick=()=>{extra.push(read());find('.insert').disabled=extra.length>=3;reset(true)};
+ reset()
+}
+all('.lab[data-lab]').forEach(attachLab);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)activeStop()});
+const rail=$('aside'),search=$('#search'),hits=$('#hits'),sections=all('section'),links=all('nav a:not(.shortcuts a)');
+function track(){
+ const current=sections.filter(x=>x.getBoundingClientRect().top<115).pop()||sections[0];
+
+ links.forEach(a=>{
+  const on=a.hash==='#'+current.id;
+  a.classList.toggle('on',on);
+  if(on&&track.last!==current){
+   const rect=a.getBoundingClientRect();
+   if(rect.bottom>innerHeight||rect.top<0)rail.scrollTop+=rect.top-innerHeight/2;
+  }
+ });
+ track.last=current;
+ $('#locationLabel').textContent=' / '+current.dataset.title;
+ $('#progress').style.width=100*scrollY/(document.documentElement.scrollHeight-innerHeight)+'%';
+}
+addEventListener('scroll',track,{passive:true});addEventListener('load',track);track();
+$('#theme').onclick=()=>{$('#theme').textContent=document.documentElement.classList.toggle('dark')?'Light':'Dark'};
+$('#menu').onclick=()=>rail.classList.toggle('open');
+document.addEventListener('click',e=>{
+ const a=e.target.closest('a[href^="#"]');
+ if(a&&a.hash){const node=document.getElementById(a.hash.slice(1));const group=node?.closest('details');if(group)group.open=true}
+
+ if(!e.target.closest('#menu')&&(!rail.contains(e.target)||e.target.closest('a')))rail.classList.remove('open');
+ if(e.target!==search)hits.hidden=true;
+});
+const index=all('section p,section li,section tr,section pre,section h1,section h2,.labtop').map((el,i)=>{
+ if(!el.id)el.id='entry-'+i;
+ return {id:el.id,title:el.closest('section').dataset.title,text:el.tagName==='TR'?Array.from(el.cells,c=>c.textContent).join(' · '):el.textContent.trim()};
+});
+let printState=[];
+addEventListener('beforeprint',()=>{activeStop();printState=all('article details:not([open])');printState.forEach(x=>x.open=true)});
+addEventListener('afterprint',()=>printState.forEach(x=>x.open=false));
+function findMatches(){
+ const q=search.value.trim().toLowerCase();hits.replaceChildren();hits.hidden=!q;if(!q)return;
+ for(const item of index){
+  const pos=item.text.toLowerCase().indexOf(q);if(pos<0)continue;
+  const a=document.createElement('a'),name=document.createElement('small');
+  name.textContent=item.title;a.href='#'+item.id;a.append(name,document.createTextNode((pos>42?'…':'')+item.text.slice(Math.max(0,pos-42),pos+96)));hits.append(a);
+  if(hits.children.length>=40)break;
+ }
+ if(!hits.children.length){const p=document.createElement('p');p.textContent='No matches';hits.append(p)}
+}
+search.oninput=findMatches;search.onfocus=findMatches;
+document.addEventListener('keydown',e=>{
+ if(e.key==='/'&&e.target!==search){e.preventDefault();search.focus()}
+ if(e.key==='Escape'){hits.hidden=true;rail.classList.remove('open');search.blur()}
+ if(e.key==='Enter'&&e.target===search&&hits.querySelector('a')){hits.querySelector('a').click();search.blur()}
+});
+for(const b of all('.copy'))b.onclick=async()=>{
+ const code=$('code',b.closest('.source'));
+ try{await navigator.clipboard.writeText(code.textContent);b.textContent='Copied'}
+ catch{const r=document.createRange();r.selectNodeContents(code);getSelection().removeAllRanges();getSelection().addRange(r);b.textContent=document.execCommand('copy')?'Copied':'Selected'}
+ setTimeout(()=>b.textContent='Copy',1800)
+};
+const recordings={"Cold cache":[{"action":"send","cached":false,"ids":null,"packet":{"ID":1,"Call":1,"From":"client","To":"lb","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":1000000,"Phase":1,"Seq":1,"P":{"ID":1,"Call":1,"From":"client","To":"lb","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":0},{"action":"arrive","cached":false,"ids":null,"packet":{"ID":1,"Call":1,"From":"client","To":"lb","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":2000000,"Phase":0,"Seq":2,"P":{"ID":1,"Call":1,"From":"client","To":"lb","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":1},{"action":"send","cached":false,"ids":[2],"packet":{"ID":2,"Call":2,"From":"lb","To":"vm","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":3000000,"Phase":1,"Seq":3,"P":{"ID":2,"Call":2,"From":"lb","To":"vm","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":2},{"action":"arrive","cached":false,"ids":[2],"packet":{"ID":2,"Call":2,"From":"lb","To":"vm","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":4000000,"Phase":0,"Seq":4,"P":{"ID":2,"Call":2,"From":"lb","To":"vm","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":3},{"action":"send","cached":false,"ids":[2,3],"packet":{"ID":3,"Call":3,"From":"vm","To":"cache","Op":"get","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":5000000,"Phase":1,"Seq":5,"P":{"ID":3,"Call":3,"From":"vm","To":"cache","Op":"get","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":4},{"action":"arrive","cached":false,"ids":[2,3],"packet":{"ID":3,"Call":3,"From":"vm","To":"cache","Op":"get","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":6000000,"Phase":0,"Seq":6,"P":{"ID":3,"Call":3,"From":"vm","To":"cache","Op":"get","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":5},{"action":"send","cached":false,"ids":[2,3],"packet":{"ID":4,"Call":3,"From":"cache","To":"vm","Op":"get","Key":"user:42","Value":"","Reply":true,"Found":false},"queue":[{"At":7000000,"Phase":1,"Seq":7,"P":{"ID":4,"Call":3,"From":"cache","To":"vm","Op":"get","Key":"user:42","Value":"","Reply":true,"Found":false}}],"time":6},{"action":"arrive","cached":false,"ids":[2,3],"packet":{"ID":4,"Call":3,"From":"cache","To":"vm","Op":"get","Key":"user:42","Value":"","Reply":true,"Found":false},"queue":[{"At":8000000,"Phase":0,"Seq":8,"P":{"ID":4,"Call":3,"From":"cache","To":"vm","Op":"get","Key":"user:42","Value":"","Reply":true,"Found":false}}],"time":7},{"action":"send","cached":false,"ids":[2,4],"packet":{"ID":5,"Call":4,"From":"vm","To":"db","Op":"read","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":9000000,"Phase":1,"Seq":9,"P":{"ID":5,"Call":4,"From":"vm","To":"db","Op":"read","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":8},{"action":"arrive","cached":false,"ids":[2,4],"packet":{"ID":5,"Call":4,"From":"vm","To":"db","Op":"read","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":14000000,"Phase":0,"Seq":10,"P":{"ID":5,"Call":4,"From":"vm","To":"db","Op":"read","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":9},{"action":"send","cached":false,"ids":[2,4],"packet":{"ID":6,"Call":4,"From":"db","To":"vm","Op":"read","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[{"At":15000000,"Phase":1,"Seq":11,"P":{"ID":6,"Call":4,"From":"db","To":"vm","Op":"read","Key":"user:42","Value":"Alice","Reply":true,"Found":true}}],"time":14},{"action":"arrive","cached":false,"ids":[2,4],"packet":{"ID":6,"Call":4,"From":"db","To":"vm","Op":"read","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[{"At":16000000,"Phase":0,"Seq":12,"P":{"ID":6,"Call":4,"From":"db","To":"vm","Op":"read","Key":"user:42","Value":"Alice","Reply":true,"Found":true}}],"time":15},{"action":"send","cached":false,"ids":[2,5],"packet":{"ID":7,"Call":5,"From":"vm","To":"cache","Op":"set","Key":"user:42","Value":"Alice","Reply":false,"Found":false},"queue":[{"At":17000000,"Phase":1,"Seq":13,"P":{"ID":7,"Call":5,"From":"vm","To":"cache","Op":"set","Key":"user:42","Value":"Alice","Reply":false,"Found":false}}],"time":16},{"action":"arrive","cached":false,"ids":[2,5],"packet":{"ID":7,"Call":5,"From":"vm","To":"cache","Op":"set","Key":"user:42","Value":"Alice","Reply":false,"Found":false},"queue":[{"At":18000000,"Phase":0,"Seq":14,"P":{"ID":7,"Call":5,"From":"vm","To":"cache","Op":"set","Key":"user:42","Value":"Alice","Reply":false,"Found":false}}],"time":17},{"action":"send","cached":true,"ids":[2,5],"packet":{"ID":8,"Call":5,"From":"cache","To":"vm","Op":"set","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[{"At":19000000,"Phase":1,"Seq":15,"P":{"ID":8,"Call":5,"From":"cache","To":"vm","Op":"set","Key":"user:42","Value":"Alice","Reply":true,"Found":true}}],"time":18},{"action":"arrive","cached":true,"ids":[2,5],"packet":{"ID":8,"Call":5,"From":"cache","To":"vm","Op":"set","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[{"At":20000000,"Phase":0,"Seq":16,"P":{"ID":8,"Call":5,"From":"cache","To":"vm","Op":"set","Key":"user:42","Value":"Alice","Reply":true,"Found":true}}],"time":19},{"action":"send","cached":true,"ids":[2],"packet":{"ID":9,"Call":2,"From":"vm","To":"lb","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[{"At":21000000,"Phase":1,"Seq":17,"P":{"ID":9,"Call":2,"From":"vm","To":"lb","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true}}],"time":20},{"action":"arrive","cached":true,"ids":[2],"packet":{"ID":9,"Call":2,"From":"vm","To":"lb","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[{"At":22000000,"Phase":0,"Seq":18,"P":{"ID":9,"Call":2,"From":"vm","To":"lb","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true}}],"time":21},{"action":"send","cached":true,"ids":null,"packet":{"ID":10,"Call":1,"From":"lb","To":"client","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[{"At":23000000,"Phase":1,"Seq":19,"P":{"ID":10,"Call":1,"From":"lb","To":"client","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true}}],"time":22},{"action":"arrive","cached":true,"ids":null,"packet":{"ID":10,"Call":1,"From":"lb","To":"client","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[{"At":24000000,"Phase":0,"Seq":20,"P":{"ID":10,"Call":1,"From":"lb","To":"client","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true}}],"time":23},{"action":"settled","cached":true,"ids":null,"packet":{"ID":10,"Call":1,"From":"lb","To":"client","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[],"time":24}],"Warm cache":[{"action":"send","cached":true,"ids":null,"packet":{"ID":1,"Call":1,"From":"client","To":"lb","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":1000000,"Phase":1,"Seq":1,"P":{"ID":1,"Call":1,"From":"client","To":"lb","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":0},{"action":"arrive","cached":true,"ids":null,"packet":{"ID":1,"Call":1,"From":"client","To":"lb","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":2000000,"Phase":0,"Seq":2,"P":{"ID":1,"Call":1,"From":"client","To":"lb","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":1},{"action":"send","cached":true,"ids":[2],"packet":{"ID":2,"Call":2,"From":"lb","To":"vm","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":3000000,"Phase":1,"Seq":3,"P":{"ID":2,"Call":2,"From":"lb","To":"vm","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":2},{"action":"arrive","cached":true,"ids":[2],"packet":{"ID":2,"Call":2,"From":"lb","To":"vm","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":4000000,"Phase":0,"Seq":4,"P":{"ID":2,"Call":2,"From":"lb","To":"vm","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":3},{"action":"send","cached":true,"ids":[2,3],"packet":{"ID":3,"Call":3,"From":"vm","To":"cache","Op":"get","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":5000000,"Phase":1,"Seq":5,"P":{"ID":3,"Call":3,"From":"vm","To":"cache","Op":"get","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":4},{"action":"arrive","cached":true,"ids":[2,3],"packet":{"ID":3,"Call":3,"From":"vm","To":"cache","Op":"get","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":6000000,"Phase":0,"Seq":6,"P":{"ID":3,"Call":3,"From":"vm","To":"cache","Op":"get","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":5},{"action":"send","cached":true,"ids":[2,3],"packet":{"ID":4,"Call":3,"From":"cache","To":"vm","Op":"get","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[{"At":7000000,"Phase":1,"Seq":7,"P":{"ID":4,"Call":3,"From":"cache","To":"vm","Op":"get","Key":"user:42","Value":"Alice","Reply":true,"Found":true}}],"time":6},{"action":"arrive","cached":true,"ids":[2,3],"packet":{"ID":4,"Call":3,"From":"cache","To":"vm","Op":"get","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[{"At":8000000,"Phase":0,"Seq":8,"P":{"ID":4,"Call":3,"From":"cache","To":"vm","Op":"get","Key":"user:42","Value":"Alice","Reply":true,"Found":true}}],"time":7},{"action":"send","cached":true,"ids":[2],"packet":{"ID":5,"Call":2,"From":"vm","To":"lb","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[{"At":9000000,"Phase":1,"Seq":9,"P":{"ID":5,"Call":2,"From":"vm","To":"lb","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true}}],"time":8},{"action":"arrive","cached":true,"ids":[2],"packet":{"ID":5,"Call":2,"From":"vm","To":"lb","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[{"At":10000000,"Phase":0,"Seq":10,"P":{"ID":5,"Call":2,"From":"vm","To":"lb","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true}}],"time":9},{"action":"send","cached":true,"ids":null,"packet":{"ID":6,"Call":1,"From":"lb","To":"client","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[{"At":11000000,"Phase":1,"Seq":11,"P":{"ID":6,"Call":1,"From":"lb","To":"client","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true}}],"time":10},{"action":"arrive","cached":true,"ids":null,"packet":{"ID":6,"Call":1,"From":"lb","To":"client","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[{"At":12000000,"Phase":0,"Seq":12,"P":{"ID":6,"Call":1,"From":"lb","To":"client","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true}}],"time":11},{"action":"settled","cached":true,"ids":null,"packet":{"ID":6,"Call":1,"From":"lb","To":"client","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[],"time":12}],"Missing key":[{"action":"send","cached":false,"ids":null,"packet":{"ID":1,"Call":1,"From":"client","To":"lb","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":1000000,"Phase":1,"Seq":1,"P":{"ID":1,"Call":1,"From":"client","To":"lb","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":0},{"action":"arrive","cached":false,"ids":null,"packet":{"ID":1,"Call":1,"From":"client","To":"lb","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":2000000,"Phase":0,"Seq":2,"P":{"ID":1,"Call":1,"From":"client","To":"lb","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":1},{"action":"send","cached":false,"ids":[2],"packet":{"ID":2,"Call":2,"From":"lb","To":"vm","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":3000000,"Phase":1,"Seq":3,"P":{"ID":2,"Call":2,"From":"lb","To":"vm","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":2},{"action":"arrive","cached":false,"ids":[2],"packet":{"ID":2,"Call":2,"From":"lb","To":"vm","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":4000000,"Phase":0,"Seq":4,"P":{"ID":2,"Call":2,"From":"lb","To":"vm","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":3},{"action":"send","cached":false,"ids":[2,3],"packet":{"ID":3,"Call":3,"From":"vm","To":"cache","Op":"get","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":5000000,"Phase":1,"Seq":5,"P":{"ID":3,"Call":3,"From":"vm","To":"cache","Op":"get","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":4},{"action":"arrive","cached":false,"ids":[2,3],"packet":{"ID":3,"Call":3,"From":"vm","To":"cache","Op":"get","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":6000000,"Phase":0,"Seq":6,"P":{"ID":3,"Call":3,"From":"vm","To":"cache","Op":"get","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":5},{"action":"send","cached":false,"ids":[2,3],"packet":{"ID":4,"Call":3,"From":"cache","To":"vm","Op":"get","Key":"user:42","Value":"","Reply":true,"Found":false},"queue":[{"At":7000000,"Phase":1,"Seq":7,"P":{"ID":4,"Call":3,"From":"cache","To":"vm","Op":"get","Key":"user:42","Value":"","Reply":true,"Found":false}}],"time":6},{"action":"arrive","cached":false,"ids":[2,3],"packet":{"ID":4,"Call":3,"From":"cache","To":"vm","Op":"get","Key":"user:42","Value":"","Reply":true,"Found":false},"queue":[{"At":8000000,"Phase":0,"Seq":8,"P":{"ID":4,"Call":3,"From":"cache","To":"vm","Op":"get","Key":"user:42","Value":"","Reply":true,"Found":false}}],"time":7},{"action":"send","cached":false,"ids":[2,4],"packet":{"ID":5,"Call":4,"From":"vm","To":"db","Op":"read","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":9000000,"Phase":1,"Seq":9,"P":{"ID":5,"Call":4,"From":"vm","To":"db","Op":"read","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":8},{"action":"arrive","cached":false,"ids":[2,4],"packet":{"ID":5,"Call":4,"From":"vm","To":"db","Op":"read","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":14000000,"Phase":0,"Seq":10,"P":{"ID":5,"Call":4,"From":"vm","To":"db","Op":"read","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":9},{"action":"send","cached":false,"ids":[2,4],"packet":{"ID":6,"Call":4,"From":"db","To":"vm","Op":"read","Key":"user:42","Value":"","Reply":true,"Found":false},"queue":[{"At":15000000,"Phase":1,"Seq":11,"P":{"ID":6,"Call":4,"From":"db","To":"vm","Op":"read","Key":"user:42","Value":"","Reply":true,"Found":false}}],"time":14},{"action":"arrive","cached":false,"ids":[2,4],"packet":{"ID":6,"Call":4,"From":"db","To":"vm","Op":"read","Key":"user:42","Value":"","Reply":true,"Found":false},"queue":[{"At":16000000,"Phase":0,"Seq":12,"P":{"ID":6,"Call":4,"From":"db","To":"vm","Op":"read","Key":"user:42","Value":"","Reply":true,"Found":false}}],"time":15},{"action":"send","cached":false,"ids":[2],"packet":{"ID":7,"Call":2,"From":"vm","To":"lb","Op":"lookup","Key":"user:42","Value":"","Reply":true,"Found":false},"queue":[{"At":17000000,"Phase":1,"Seq":13,"P":{"ID":7,"Call":2,"From":"vm","To":"lb","Op":"lookup","Key":"user:42","Value":"","Reply":true,"Found":false}}],"time":16},{"action":"arrive","cached":false,"ids":[2],"packet":{"ID":7,"Call":2,"From":"vm","To":"lb","Op":"lookup","Key":"user:42","Value":"","Reply":true,"Found":false},"queue":[{"At":18000000,"Phase":0,"Seq":14,"P":{"ID":7,"Call":2,"From":"vm","To":"lb","Op":"lookup","Key":"user:42","Value":"","Reply":true,"Found":false}}],"time":17},{"action":"send","cached":false,"ids":null,"packet":{"ID":8,"Call":1,"From":"lb","To":"client","Op":"lookup","Key":"user:42","Value":"","Reply":true,"Found":false},"queue":[{"At":19000000,"Phase":1,"Seq":15,"P":{"ID":8,"Call":1,"From":"lb","To":"client","Op":"lookup","Key":"user:42","Value":"","Reply":true,"Found":false}}],"time":18},{"action":"arrive","cached":false,"ids":null,"packet":{"ID":8,"Call":1,"From":"lb","To":"client","Op":"lookup","Key":"user:42","Value":"","Reply":true,"Found":false},"queue":[{"At":20000000,"Phase":0,"Seq":16,"P":{"ID":8,"Call":1,"From":"lb","To":"client","Op":"lookup","Key":"user:42","Value":"","Reply":true,"Found":false}}],"time":19},{"action":"settled","cached":false,"ids":null,"packet":{"ID":8,"Call":1,"From":"lb","To":"client","Op":"lookup","Key":"user:42","Value":"","Reply":true,"Found":false},"queue":[],"time":20}],"Slow read":[{"action":"send","cached":false,"ids":null,"packet":{"ID":1,"Call":1,"From":"client","To":"lb","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":1000000,"Phase":1,"Seq":1,"P":{"ID":1,"Call":1,"From":"client","To":"lb","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":0},{"action":"arrive","cached":false,"ids":null,"packet":{"ID":1,"Call":1,"From":"client","To":"lb","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":2000000,"Phase":0,"Seq":2,"P":{"ID":1,"Call":1,"From":"client","To":"lb","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":1},{"action":"send","cached":false,"ids":[2],"packet":{"ID":2,"Call":2,"From":"lb","To":"vm","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":3000000,"Phase":1,"Seq":3,"P":{"ID":2,"Call":2,"From":"lb","To":"vm","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":2},{"action":"arrive","cached":false,"ids":[2],"packet":{"ID":2,"Call":2,"From":"lb","To":"vm","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":4000000,"Phase":0,"Seq":4,"P":{"ID":2,"Call":2,"From":"lb","To":"vm","Op":"lookup","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":3},{"action":"send","cached":false,"ids":[2,3],"packet":{"ID":3,"Call":3,"From":"vm","To":"cache","Op":"get","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":5000000,"Phase":1,"Seq":5,"P":{"ID":3,"Call":3,"From":"vm","To":"cache","Op":"get","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":4},{"action":"arrive","cached":false,"ids":[2,3],"packet":{"ID":3,"Call":3,"From":"vm","To":"cache","Op":"get","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":6000000,"Phase":0,"Seq":6,"P":{"ID":3,"Call":3,"From":"vm","To":"cache","Op":"get","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":5},{"action":"send","cached":false,"ids":[2,3],"packet":{"ID":4,"Call":3,"From":"cache","To":"vm","Op":"get","Key":"user:42","Value":"","Reply":true,"Found":false},"queue":[{"At":7000000,"Phase":1,"Seq":7,"P":{"ID":4,"Call":3,"From":"cache","To":"vm","Op":"get","Key":"user:42","Value":"","Reply":true,"Found":false}}],"time":6},{"action":"arrive","cached":false,"ids":[2,3],"packet":{"ID":4,"Call":3,"From":"cache","To":"vm","Op":"get","Key":"user:42","Value":"","Reply":true,"Found":false},"queue":[{"At":8000000,"Phase":0,"Seq":8,"P":{"ID":4,"Call":3,"From":"cache","To":"vm","Op":"get","Key":"user:42","Value":"","Reply":true,"Found":false}}],"time":7},{"action":"send","cached":false,"ids":[2,4],"packet":{"ID":5,"Call":4,"From":"vm","To":"db","Op":"read","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":9000000,"Phase":1,"Seq":9,"P":{"ID":5,"Call":4,"From":"vm","To":"db","Op":"read","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":8},{"action":"arrive","cached":false,"ids":[2,4],"packet":{"ID":5,"Call":4,"From":"vm","To":"db","Op":"read","Key":"user:42","Value":"","Reply":false,"Found":false},"queue":[{"At":21000000,"Phase":0,"Seq":10,"P":{"ID":5,"Call":4,"From":"vm","To":"db","Op":"read","Key":"user:42","Value":"","Reply":false,"Found":false}}],"time":9},{"action":"send","cached":false,"ids":[2,4],"packet":{"ID":6,"Call":4,"From":"db","To":"vm","Op":"read","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[{"At":22000000,"Phase":1,"Seq":11,"P":{"ID":6,"Call":4,"From":"db","To":"vm","Op":"read","Key":"user:42","Value":"Alice","Reply":true,"Found":true}}],"time":21},{"action":"arrive","cached":false,"ids":[2,4],"packet":{"ID":6,"Call":4,"From":"db","To":"vm","Op":"read","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[{"At":23000000,"Phase":0,"Seq":12,"P":{"ID":6,"Call":4,"From":"db","To":"vm","Op":"read","Key":"user:42","Value":"Alice","Reply":true,"Found":true}}],"time":22},{"action":"send","cached":false,"ids":[2,5],"packet":{"ID":7,"Call":5,"From":"vm","To":"cache","Op":"set","Key":"user:42","Value":"Alice","Reply":false,"Found":false},"queue":[{"At":24000000,"Phase":1,"Seq":13,"P":{"ID":7,"Call":5,"From":"vm","To":"cache","Op":"set","Key":"user:42","Value":"Alice","Reply":false,"Found":false}}],"time":23},{"action":"arrive","cached":false,"ids":[2,5],"packet":{"ID":7,"Call":5,"From":"vm","To":"cache","Op":"set","Key":"user:42","Value":"Alice","Reply":false,"Found":false},"queue":[{"At":25000000,"Phase":0,"Seq":14,"P":{"ID":7,"Call":5,"From":"vm","To":"cache","Op":"set","Key":"user:42","Value":"Alice","Reply":false,"Found":false}}],"time":24},{"action":"send","cached":true,"ids":[2,5],"packet":{"ID":8,"Call":5,"From":"cache","To":"vm","Op":"set","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[{"At":26000000,"Phase":1,"Seq":15,"P":{"ID":8,"Call":5,"From":"cache","To":"vm","Op":"set","Key":"user:42","Value":"Alice","Reply":true,"Found":true}}],"time":25},{"action":"arrive","cached":true,"ids":[2,5],"packet":{"ID":8,"Call":5,"From":"cache","To":"vm","Op":"set","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[{"At":27000000,"Phase":0,"Seq":16,"P":{"ID":8,"Call":5,"From":"cache","To":"vm","Op":"set","Key":"user:42","Value":"Alice","Reply":true,"Found":true}}],"time":26},{"action":"send","cached":true,"ids":[2],"packet":{"ID":9,"Call":2,"From":"vm","To":"lb","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[{"At":28000000,"Phase":1,"Seq":17,"P":{"ID":9,"Call":2,"From":"vm","To":"lb","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true}}],"time":27},{"action":"arrive","cached":true,"ids":[2],"packet":{"ID":9,"Call":2,"From":"vm","To":"lb","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[{"At":29000000,"Phase":0,"Seq":18,"P":{"ID":9,"Call":2,"From":"vm","To":"lb","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true}}],"time":28},{"action":"send","cached":true,"ids":null,"packet":{"ID":10,"Call":1,"From":"lb","To":"client","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[{"At":30000000,"Phase":1,"Seq":19,"P":{"ID":10,"Call":1,"From":"lb","To":"client","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true}}],"time":29},{"action":"arrive","cached":true,"ids":null,"packet":{"ID":10,"Call":1,"From":"lb","To":"client","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[{"At":31000000,"Phase":0,"Seq":20,"P":{"ID":10,"Call":1,"From":"lb","To":"client","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true}}],"time":30},{"action":"settled","cached":true,"ids":null,"packet":{"ID":10,"Call":1,"From":"lb","To":"client","Op":"lookup","Key":"user:42","Value":"Alice","Reply":true,"Found":true},"queue":[],"time":31}]};
+const programLines="// One profile lookup in a tiny discrete-event simulator.\n// Run with Go 1.21+. Try -warm, -missing, -read=12ms or -json.\npackage main\n\nimport (\n\t\"container/heap\"\n\t\"encoding/json\"\n\t\"flag\"\n\t\"fmt\"\n\t\"os\"\n\t\"sort\"\n\t\"time\"\n)\n\nconst ms = time.Millisecond\n\n// The teaching model carries one key and an optional string result.\n// Every call and every packet gets its own number.\ntype Packet struct {\n\tID, Call     int\n\tFrom, To, Op string\n\tKey, Value   string\n\tReply, Found bool\n}\n\ntype Phase int\n\nconst (\n\tfinish Phase = iota\n\tarrive\n)\n\ntype Event struct {\n\tAt    time.Duration\n\tPhase Phase\n\tSeq   int\n\tP     Packet\n}\n\ntype Events []Event\n\nfunc (q Events) Len() int { return len(q) }\nfunc (q Events) Less(i, j int) bool {\n\ta, b := q[i], q[j]\n\tif a.At != b.At {\n\t\treturn a.At < b.At\n\t}\n\tif a.Phase != b.Phase {\n\t\treturn a.Phase < b.Phase\n\t}\n\treturn a.Seq < b.Seq\n}\nfunc (q Events) Swap(i, j int) { q[i], q[j] = q[j], q[i] }\nfunc (q *Events) Push(x any)   { *q = append(*q, x.(Event)) }\nfunc (q *Events) Pop() any {\n\told := *q\n\tlast := len(old) - 1\n\te := old[last]\n\told[last] = Event{}\n\t*q = old[:last]\n\treturn e\n}\n\nvar _ heap.Interface = (*Events)(nil)\n\ntype World struct {\n\tnow, readCost        time.Duration\n\tfuture               Events\n\tseq, messages, calls int\n\tcache, records       map[string]string\n\tpending              map[int]Packet // child call -> upstream request\n\tjsonOutput           bool\n}\n\nfunc (w *World) later(d time.Duration, phase Phase, p Packet) {\n\tw.seq++\n\te := Event{At: w.now + d, Phase: phase, Seq: w.seq, P: p}\n\theap.Push(&w.future, e)\n}\n\nfunc linked(a, b string) bool {\n\tif a > b {\n\t\ta, b = b, a\n\t}\n\tswitch [2]string{a, b} {\n\tcase [2]string{\"client\", \"lb\"}, [2]string{\"lb\", \"vm\"},\n\t\t[2]string{\"cache\", \"vm\"}, [2]string{\"db\", \"vm\"}:\n\t\treturn true\n\t}\n\treturn false\n}\n\nfunc (w *World) send(p Packet) {\n\tif !linked(p.From, p.To) {\n\t\tpanic(\"no direct link\")\n\t}\n\tw.messages++\n\tp.ID = w.messages\n\tw.later(ms, arrive, p)\n\tw.record(\"send\", p)\n}\n\nfunc (w *World) ask(parent Packet, to, op, value string) {\n\tw.calls++\n\tid := w.calls\n\tif parent.Call != 0 {\n\t\tw.pending[id] = parent\n\t}\n\tw.send(Packet{Call: id, From: parent.To, To: to, Op: op,\n\t\tKey: parent.Key, Value: value})\n}\n\nfunc (w *World) reply(p Packet, value string, found bool) {\n\tw.send(Packet{Call: p.Call, From: p.To, To: p.From, Op: p.Op,\n\t\tKey: p.Key, Value: value, Reply: true, Found: found})\n}\n\n// Called only after the destination has paid its processing cost.\nfunc (w *World) handle(p Packet) {\n\tif p.Reply {\n\t\tw.resume(p)\n\t\treturn\n\t}\n\tswitch p.To {\n\tcase \"lb\":\n\t\tw.ask(p, \"vm\", \"lookup\", \"\")\n\tcase \"vm\":\n\t\tw.ask(p, \"cache\", \"get\", \"\")\n\tcase \"cache\":\n\t\tif p.Op == \"set\" {\n\t\t\tw.cache[p.Key] = p.Value\n\t\t}\n\t\tv, ok := w.cache[p.Key]\n\t\tw.reply(p, v, ok)\n\tcase \"db\":\n\t\tv, ok := w.records[p.Key]\n\t\tw.reply(p, v, ok)\n\t}\n}\n\nfunc (w *World) resume(p Packet) {\n\tif p.To == \"client\" {\n\t\tw.record(\"settled\", p)\n\t\treturn\n\t}\n\tparent, ok := w.pending[p.Call]\n\tif !ok {\n\t\tpanic(\"unexpected reply\")\n\t}\n\tdelete(w.pending, p.Call)\n\tswitch {\n\tcase p.Op == \"get\" && !p.Found:\n\t\tw.ask(parent, \"db\", \"read\", \"\")\n\tcase p.Op == \"read\" && p.Found:\n\t\tw.ask(parent, \"cache\", \"set\", p.Value)\n\tdefault:\n\t\tw.reply(parent, p.Value, p.Found)\n\t}\n}\n\nfunc (w *World) run(key string) {\n\theap.Init(&w.future)\n\tw.ask(Packet{To: \"client\", Key: key}, \"lb\", \"lookup\", \"\")\n\tfor w.future.Len() > 0 {\n\t\te := heap.Pop(&w.future).(Event)\n\t\tw.now = e.At\n\t\tp := e.P\n\t\tif e.Phase == arrive {\n\t\t\tcost := ms\n\t\t\tif p.To == \"db\" {\n\t\t\t\tcost = w.readCost\n\t\t\t}\n\t\t\tw.later(cost, finish, p)\n\t\t\tw.record(\"arrive\", p)\n\t\t} else {\n\t\t\tw.handle(p)\n\t\t}\n\t}\n}\n\n// Emit a human-readable line or one JSON snapshot per transition.\nfunc (w *World) record(action string, p Packet) {\n\tvar ids []int\n\tfor id := range w.pending {\n\t\tids = append(ids, id)\n\t}\n\tsort.Ints(ids)\n\tif w.jsonOutput {\n\t\t_, cached := w.cache[p.Key]\n\t\trow := map[string]any{\n\t\t\t\"time\": float64(w.now) / float64(ms), \"action\": action,\n\t\t\t\"packet\": p, \"ids\": ids, \"cached\": cached, \"queue\": w.future,\n\t\t}\n\t\tif err := json.NewEncoder(os.Stdout).Encode(row); err != nil {\n\t\t\tpanic(err)\n\t\t}\n\t\treturn\n\t}\n\tfmt.Printf(\"%6v  %-7s M%-2d R%d  %s -> %s  %s  %q  found=%t\\n\",\n\t\tw.now, action, p.ID, p.Call, p.From, p.To, p.Op, p.Value, p.Found)\n}\n\nfunc main() {\n\twarm := flag.Bool(\"warm\", false, \"preload Alice into cache\")\n\tmissing := flag.Bool(\"missing\", false, \"start without Alice\")\n\tread := flag.Duration(\"read\", 5*ms, \"database read cost\")\n\tdump := flag.Bool(\"json\", false, \"emit JSON lines\")\n\tflag.Parse()\n\tif *read <= 0 || *read > time.Hour || (*warm && *missing) {\n\t\tfmt.Fprintln(os.Stderr, \"use a positive read cost up to 1h and at most one scenario\")\n\t\tos.Exit(2)\n\t}\n\tw := World{\n\t\treadCost: *read, jsonOutput: *dump,\n\t\trecords: make(map[string]string), cache: make(map[string]string),\n\t\tpending: make(map[int]Packet),\n\t}\n\tkey := \"user:42\"\n\tif !*missing {\n\t\tw.records[key] = \"Alice\"\n\t}\n\tif *warm {\n\t\tw.cache[key] = \"Alice\"\n\t}\n\tw.run(key)\n}\n".split('\n');
+const displayNames={client:'Client',lb:'Balancer',vm:'VM',cache:'Cache',db:'Database'};
+const positions={client:[74,128],lb:[265,128],vm:[451,128],cache:[703,63],db:[703,193]};
+const rawSvg=(s,h)=>'<svg viewBox="0 0 800 '+h+'" role="img" xmlns="http://www.w3.org/2000/svg">'+s+'</svg>';
+function statusLine(x,y,w,lab,col){
+ return rect(x,y,w,34,'#1e3955',5)+tx(x+w/2,y+22,lab,col,15,'middle')
+}
+function motion(x,y,u,v,time=0.76){
+ const duration=time+'s';
+ const animXY=(axis,a,b)=>reduced.matches?'':'<animate attributeName="'+axis+'" from="'+a+'" to="'+b+'" dur="'+duration+'" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".32 0 .2 1"/>';
+ return '<svg x="'+(u-14)+'" y="'+(v-10)+'" width="28" height="20" overflow="visible">'+animXY('x',x-14,u-14)+animXY('y',y-10,v-10)+'<circle cx="14" cy="10" r="22" fill="#ffc28c25"/><rect x="1" y="1" width="26" height="18" rx="4" fill="'+orange+'" stroke="#fff2de"/><path d="M2 3 L14 12 L26 3" stroke="#8a4216" stroke-width="1.6" fill="none"/></svg>'
+}
+function device(name,x,y,hot){
+ const color=hot?orange:ice;
+ let g=rect(x-55,y-39,110,78,hot?'#583d32':'#1e3955',14);
+ const glyph={
+ client:'<rect x="-12" y="-18" width="24" height="36" rx="5"/><path d="M-4 13H4 M-6 -13H6"/><circle cy="-4" r="3"/><path d="M-6 6Q0 -3 6 6"/>',
+ lb:'<path d="M-14 0 H-5 L7 -12H15 M-5 0 L7 12H15 M-5 0H15"/><circle cx="-16" cy="0" r="3"/><circle cx="17" cy="-12" r="3"/><circle cx="17" r="3"/><circle cx="17" cy="12" r="3"/>',
+ vm:'<rect x="-19" y="-14" width="38" height="29" rx="5"/><path d="M-19 0H19 M-13 -7h3 M-13 7h3 M0 -7h12 M0 7h12"/>',
+ cache:'<path d="M-20 -6L0 -16L20 -6L0 4Z M-20 1L0 11L20 1 M-20 8L0 18L20 8"/>',
+ db:'<ellipse cy="-12" rx="16" ry="6"/><path d="M-16 -12V12C-16 20 16 20 16 12V-12 M-16 0C-16 8 16 8 16 0"/>'
+ };
+ g+='<g transform="translate('+x+' '+(y-9)+')" fill="none" stroke="'+color+'" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">'+glyph[name]+'</g>';
+ return g+tx(x,y+27,displayNames[name],hot?orange:white,16,'middle')
+}
+const bframe=(time,note,body,lo,hi,extra='')=>({time,note,body,lo,hi,extra});
+function packetMovie([mode]){
+ const trace=recordings[mode];
+ const narrow=matchMedia('(max-width:560px)').matches;
+ const map=narrow?{client:[71,117],lb:[253,117],vm:[435,117],cache:[117,249],db:[395,249]}:positions;
+ return trace.map(({action,packet:p,cached,ids,time,queue},i)=>{
+  const sending=action==='send',ended=action==='settled',hot=sending?p.From:p.To;
+  let [x,y]=map[p.From],[u,v]=map[p.To];
+  let g='',lit=orange;
+  for(let [a,b] of [['client','lb'],['lb','vm'],['vm','cache'],['vm','db']]){
+   const on=[a,b].includes(p.From)&&[a,b].includes(p.To)&&!ended;
+   g+=line(...map[a],...map[b],on?orange:dim,on?3:2)
+  }
+  Object.keys(map).forEach(n=>{g+=device(n,...map[n],hot===n)});
+  let note,lo,hi;
+  if(sending){
+   const f=Math.min(.47,Math.min(64/Math.abs(u-x),49/Math.abs(v-y))),a=x+(u-x)*f,b=u-(u-x)*f;
+   g+=motion(a,y+(v-y)*f,b,v+(y-v)*f);
+   if(p.From==='client'){note='The client asks the balancer for user:42. The scheduler records a future arrival.';lo=162;hi=163}
+   else if(!p.Reply&&p.From==='lb'){note='The balancer remembers R1 and creates a separate call to the VM.';lo=125;hi=126}
+   else if(!p.Reply&&p.Op==='get'){note='The VM checks the cache first. The original lookup is still open.';lo=127;hi=128}
+   else if(!p.Reply&&p.Op==='read'){note='The miss makes the VM ask the database. M5 carries a key. Alice has yet to enter the trace.';lo=152;hi=153}
+   else if(!p.Reply&&p.Op==='set'){note='The VM sends the value it received to the cache and waits for confirmation.';lo=154;hi=155}
+   else if(p.From==='cache'){note=p.Op==='set'?'The cache has stored Alice. Its reply confirms the write.':p.Found?'The cache already knows Alice. The VM can skip the database.':'The key is absent. The cache sends a valid reply with Found set to false.';lo=p.Op==='set'?130:133;hi=134}
+   else if(p.From==='db'){note=p.Found?'The database reads the map now. M6 carries Alice back to the VM on call R4.':'The record is absent. The database sends a missing result to the VM.';lo=135;hi=137}
+   else{note=p.From==='vm'?'Recover M2 and answer the balancer on call R2.':'Recover M1 and return the result to the client on call R1.';lo=156;hi=157}
+  }else if(ended){note='Client processing finishes at '+time+' ms. '+(p.Found?'The phone can display '+p.Value+'.':'The key is missing.');lo=142;hi=145}
+  else{
+   note=displayNames[p.To]+' receives M'+p.ID+'. Processing finishes at '+(queue[0].At/1e6)+' ms.'+(p.To==='db'?' The map has not been read yet.':'');
+   lo=p.To==='db'?170:168;hi=174;
+   g+=dot(u+43,v-27,5,mint)
+  }
+  g+=tx(21,29,'T + '+time+' ms',orange,19)+tx(21,55,'M'+p.ID+'   /   R'+p.Call+'   /   '+(p.Reply?'reply':p.Op),white,17);
+  if(narrow)g+='<g transform="translate(0 115)">';
+  g+=tx(21,211,'user:42',ice,17)+tx(21,236,p.Reply?(p.Found?'Value = Alice':'Key absent'):p.Value?'Write Alice':'Request',white,17);
+  g+=tx(286,211,'NEXT EVENT',gray,13)+tx(286,236,queue.length?(queue[0].Phase?'Arrival':'Finish')+' at '+queue[0].At/1e6+' ms':'No work left',white,16);
+  if(narrow)g+='</g>';
+  let extra='Waiting for child calls: '+((ids||[]).map(x=>'R'+x).join(', ')||'none')+'   ·   Cache: '+(cached?'Alice':'empty');
+  return bframe(time,note,narrow?rawSvg(g,372).replace('800 372','510 372'):rawSvg(g,261),lo,hi,extra);
+ })
+}
+function clockMovie([interleave]){
+ let steps=[[9,'M5 reaches the database. Schedule a read to finish in 5 ms.'],...(interleave==='Yes'?[[11,'C finishes first. Its work overlaps the database read.']]:[]),[14,'Read the row and schedule M6 for delivery to the VM.'],[15,'The VM receives M6 and queues its callback for 16 ms.']];
+ return steps.map(([t,n],i)=>{
+  let a=i?steps[i-1][0]:9,x=s=>85+100*(s-9);
+  let g=line(85,86,685,86,dim,4)+tx(24,30,'VIRTUAL TIME',gray,15)+tx(769,30,t+' ms',orange,19,'end');
+  for(let j=9;j<=15;j++)g+=dot(x(j),86,4,gray)+tx(x(j),113,j,gray,15,'middle');
+  g+=line(x(9),55,x(14),55,ice,3)+tx(335,44,'DB reserved for 5 ms',ice,15,'middle');
+  g+=anim(x(a),86,x(t),86);
+  const cards=[...(t<11&&interleave==='Yes'?['C at 11 ms']:[]),t<14?'Read at 14 ms':t<15?'Return at 15 ms':'VM at 16 ms'];
+  g+=tx(25,180,'Future queue',white,16);
+  cards.forEach((label,k)=>g+=block(204+k*235,155,217,label,k?ice:mint));
+  return bframe(t,n,rawSvg(g,220),i?165:170,i?166:174,'Clock advance: '+(t-a)+' ms · '+cards.length+' scheduled event'+(cards.length===1?'':'s'));
+ })
+}
+function aliasMovie([mode]){
+ const clone=mode==='Clone';
+ return ['Allocate five bytes. The sender has a slice describing that array.','Queue a payload. The copy choice determines where the second slice points.','Reuse the sender’s buffer and replace 2 with 7.','Deliver the queued bytes. The receiver reads '+(clone?'id=42.':'id=47, even though id=42 was sent.')].map((n,i)=>{
+  let g=block(25,39,154,'payload',ice)+tx(31,103,'len 5',gray),id=i>1?'id=47':'id=42';
+  function arr(y,val,color){let v='';[...val].forEach((ch,j)=>v+=block(368+70*j,y,62,ch,color));return v}
+  g+=line(179,59,361,59,ice,3)+arr(39,id,ice);
+  if(i>0){
+   let y=clone?167:59;
+   g+=block(25,147,154,'queued',mint)+line(179,167,361,y,mint,3)+anim(179,167,361,y,mint);
+   if(clone)g+=arr(147,'id=42',mint);
+   else g+=tx(369,170,'Both slices share this array.',mint,16);
+   if(i===2)g+=dot(679,25,6,orange);
+  }
+  return bframe(null,n,rawSvg(g,215),null,null,['payload := []byte("id=42")',clone?'queued := bytes.Clone(payload)':'queued := payload',"payload[4] = '7'",'fmt.Println(string(queued))'][i])
+ })
+}
+function treeMovie(){
+ const snapshots=[
+ [[4,8,6],null,'The earliest of these three events is at 4 ms. Read index zero.'],
+ [[4,8,6,2],3,'Append the new event at index 3. Its parent is at index 1.'],
+ [[4,2,6,8],1,'Swap 2 and 8. The parent is still larger than the new child.'],
+ [[2,4,6,8],0,'Swap 2 and 4. The root is ready for the next pop.'],
+ [[8,4,6,2],3,'The package swaps the root with the last element and sets that last cell aside.'],
+ [[4,8,6,2],3,'Repair the first three cells. Swap 8 with its smaller child, 4.'],
+ [[4,8,6],null,'Our Pop method removes the final cell and returns 2 ms. The next event is at 4 ms.']];
+ const coords=[[210,37],[105,117],[315,117],[54,197]];
+ return snapshots.map(([values,focus,n],i)=>{
+  let g='',selected=i===4||i===5;
+  values.forEach((v,j)=>{if(j)g+=line(...coords[(j-1)>>1],...coords[j],selected&&j===3?'#583d32':dim,3)});
+  g+=tx(460,51,'SAME SLICE IN MEMORY',gray,15);
+  values.forEach((v,j)=>{
+   const [x,y]=coords[j],col=focus===j?orange:ice;
+   const old=i?snapshots[i-1][0].indexOf(v):-1;
+   const moving=!reduced.matches&&old!==j&&old>=0;
+   const tween=(dx,dy)=>moving?'<animateTransform attributeName="transform" type="translate" values="'+dx+' '+dy+';0 0" dur=".48s" fill="freeze"/>':'';
+   const pair=moving?coords[old]:[x,y];
+   g+='<g>'+tween(pair[0]-x,pair[1]-y)+dot(x,y,24,col)+tx(x,y+6,v,ink,18,'middle')+'</g>';
+   g+='<g>'+tween((old-j)*78,0)+block(460+j*78,95,66,v,col)+'</g>'+tx(493+j*78,81,'['+j+']',gray,15,'middle');
+  });
+  g+=tx(460,180,selected?'Index 3 is outside the heap.':'Numbers are times in ms.',gray,15);
+  return bframe(null,n,rawSvg(g,240),i<2?54:i<6?53:55,i<2?54:i<6?53:62)
+ })
+}
+function readMovie([mode]){
+ let series=recordings[mode],arrival=series.find(r=>r.action==='arrive'&&r.packet.To==='db'),commit=series.find(r=>r.action==='send'&&r.packet.From==='db');
+ const found=commit.packet.Found,finish=commit.time;
+ return [[8,'The VM schedules the packet, leaving the database untouched.',152,153],
+ [arrival.time,'Delivery consumes M5’s arrival event. Reserve the database until '+finish+' ms.',170,174],
+ [finish,'Now evaluate records["user:42"]. The comma-ok lookup returns '+(found?'Alice and true.':'an empty string and false.'),135,136],
+ [finish,'At the same timestamp, build M6 and schedule its arrival one millisecond later.',113,116],
+ [finish+1,'The VM has the answer. Its response handler becomes eligible to run.',168,174]].map(([t,n,lo,hi],i)=>{
+  let g=tx(25,33,'T + '+t+' ms',orange,20)+tx(775,33,'Call R4',ice,17,'end');
+  g+=line(125,134,307,134,i===0||i>2?orange:dim,3)+device('vm',76,134,i===0||i===4)+device('db',366,134,i>0&&i<4);
+  g+=line(421,134,505,134,i===2?mint:dim,3)+rect(504,73,273,124,'#1c3858',10)+tx(521,99,'records',gray,15)+tx(521,136,found?'user:42     Alice':'(empty map)',i===2?mint:white,19)+tx(521,176,i<2?'Waiting to read':found?'ok = true':'ok = false',i<2?gray:mint);
+  if(i===0||i===3)g+=motion(i?305:136,134,i?136:305,134);
+  if(i===2)g+=anim(501,134,427,134,mint);
+  if(i===1)g+=tx(367,209,'Processing',orange,15,'middle');
+  g+=tx(219,104,i<2?'M5 · read':i===2?'Lookup':'M6 · reply',white,15,'middle');
+  return bframe(t,n,rawSvg(g,235),lo,hi,'Read cost '+(finish-arrival.time)+' ms · client key user:42')
+ })
+}
+function parentMovie(){
+ let trace=recordings['Cold cache'].filter(r=>r.action!=='arrive');
+ const parents={2:['M1','R1'],3:['M2','R2'],4:['M2','R2'],5:['M2','R2']};
+ return trace.map(({packet:p,ids,time,action},i)=>{
+  let g=tx(27,34,'Packet being sent',gray,15)+tx(374,34,'Child call',gray,15)+tx(604,34,'Saved request',gray,15);
+  const a=ids||[],end=action==='settled';
+  g+=block(27,70,256,end?'Client finished':'M'+p.ID+'  '+p.From+' → '+p.To,p.Reply?mint:ice);
+  g+=tx(27,146,'Call R'+p.Call,white,20)+tx(27,183,end?'Alice':p.Reply?'Reply':'Request',gray,16);
+  for(let [j,id] of a.entries()){
+   let y=57+j*58;
+   g+=block(374,y,102,'R'+id,orange)+line(476,y+20,596,y+20,dim,4)+block(596,y,170,parents[id].join(' / '),ice);
+   if(!p.Reply&&id===p.Call)g+=anim(482,y+20,588,y+20,mint);
+  }
+  if(!a.length)g+=tx(372,100,'No saved parents',gray,18);
+  const removed=(trace[i-1]?.ids||[]).find(id=>!a.includes(id));
+  let note=end?'The client consumes the final answer.':removed?'Take R'+removed+' out of pending. Recover '+parents[removed][0]+(p.Reply?' and reply to it.':' and save it under R'+p.Call+'.'):!p.Reply&&i?'Save '+parents[p.Call][0]+' before sending the next question.':i?'The parent stays saved while the reply is travelling.':'The client starts the root. It has no parent.';
+  return bframe(time,note,rawSvg(g,205),end?142:removed?146:p.Reply?113:103,end?145:removed?150:p.Reply?116:111,'Snapshot after '+(end?'settlement':'sending M'+p.ID)+' · '+a.length+' saved parent'+(a.length===1?'':'s'))
+ })
+}
+const stories={
+ journey:['From client to database',[['Run',['Cold cache','Warm cache','Missing key','Slow read']]],packetMovie],
+ jump:['Clock advance',[['Other work at 11 ms',['Yes','No']]],clockMovie],
+ alias:['A packet changes in flight',[['On send',['Share','Clone']]],aliasMovie],
+ tree:['The heap in two views',[],treeMovie],
+ read:['When does the read happen?',[['Run',['Cold cache','Missing key','Slow read']]],readMovie],
+ parents:['A map in place of a call stack',[],parentMovie]
+};
+function setupBook(el,number){
+ const name=el.dataset.story,[title,fields,build]=stories[name],get=s=>$(s,el);
+ let data=[],i=0,timer;
+ el.innerHTML='<div class="labtop"><b>'+title+'</b><small>Plate '+(number+1)+'</small></div><div class="fields">'+fields.map(([lab,v])=>'<label>'+lab+' <select>'+v.map(k=>'<option>'+k+'</option>').join('')+'</select></label>').join('')+(name==='journey'?'<button class="skipdb">Database arrival</button><button class="skipend">Final reply</button>':'')+'</div><div class="viz" tabindex="0"></div><div class="summary"></div><div class="controls"><button class="play">▶ Play</button><button class="prev">Back</button><button class="next">Step</button><button class="reset">Reset</button><select class="speed" aria-label="Playback speed"><option>0.5×</option><option selected>1×</option><option>2×</option></select><span class="count"></span></div><div class="scrub"><input type="range" aria-label="Walk through diagram" min="0" value="0"><output></output></div><div class="snippet"></div><div class="additional"></div>';
+ const slider=get('input'),play=get('.play'),speed=get('.speed');
+ function show(){
+  const f=data[i];get('.viz').innerHTML=f.body;
+  const graphic=get('svg');graphic.setAttribute('aria-label',title+'. '+f.note);
+  get('.summary').textContent=f.note;slider.value=i;
+  get('output').textContent=f.time==null?'Step '+(i+1):f.time+' ms';
+  get('.count').textContent=(i+1)+' / '+data.length;
+  get('.prev').disabled=i===0;get('.next').disabled=i===data.length-1;
+  get('.additional').textContent=f.extra;
+  const sn=get('.snippet');
+  sn.innerHTML=f.lo?'<a href="#program" title="See the complete Go listing">lookup.go ↗</a><pre>'+programLines.slice(f.lo-1,f.hi).map((s,j)=>'<span>'+(f.lo+j)+'</span>'+esc(s)).join('\n')+'</pre>':'';
+  if(timer)graphic.unpauseAnimations?.()
+ }
+ function stop(){clearTimeout(timer);timer=null;play.textContent=i===data.length-1?'Replay':'▶ Play';get('svg')?.pauseAnimations?.()}
+ function move(k){stop();i=Math.min(data.length-1,Math.max(0,k));show();play.textContent=i===data.length-1?'Replay':'▶ Play'}
+ function traceAtDB(){return recordings[get('.fields select').value].findIndex(s=>s.action==='arrive'&&s.packet.To==='db')}
+ function reset(){
+  data=build(all('.fields select',el).map(s=>s.value));slider.max=data.length-1;
+  if(name==='journey')get('.skipdb').disabled=traceAtDB()<0;
+  move(0)
+ }
+ function tick(){
+  if(i===data.length-1){stop();return}
+  timer=setTimeout(()=>{i++;show();tick()},(name==='journey'?1770:2300)/parseFloat(speed.value))
+ }
+ play.onclick=()=>{
+  if(timer){stop();return}
+  activeStop();activeStop=stop;
+  if(i===data.length-1)move(0);
+  get('svg')?.unpauseAnimations?.();play.textContent='Pause';tick()
+ };
+ get('.next').onclick=()=>move(i+1);get('.prev').onclick=()=>move(i-1);get('.reset').onclick=()=>move(0);
+ slider.oninput=()=>move(+slider.value);
+ for(const s of all('.fields select',el))s.onchange=reset;
+ if(name==='journey'){
+  matchMedia('(max-width:560px)').addEventListener('change',()=>{data=build(all('.fields select',el).map(s=>s.value));move(i)});
+  get('.skipdb').onclick=()=>move(traceAtDB());get('.skipend').onclick=()=>move(data.length-1)
+ }
+ reset()
+}
+all('.story').forEach(setupBook);
+</script>
+</body></html>
