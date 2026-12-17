@@ -60,7 +60,7 @@ T('internal-package', {
 T('repeatable', {
   title: 'Repeatable run',
   why: `If the same project can give two different answers, neither answer explains anything, and a failing test cannot be investigated.`,
-  body: `A run is repeatable when the same project and seed produce the same events in the same order every time. That rules out anything the simulation does not control: the <a data-term="wall-clock">wall clock</a>, the order in which Go runs <a data-term="goroutine">goroutines</a>, the iteration order of a Go map, and unseeded random numbers. The specification asks for repeatable runs of native services. It does not promise exact replay of arbitrary guest programs, which arrive in M2.`,
+  body: `A run is repeatable when the same project and seed produce the same events in the same order every time. That rules out anything the simulation does not control: the <a data-term="wall-clock">wall clock</a>, the order in which Go runs <a data-term="goroutine">goroutines</a>, the iteration order of a Go map, and unseeded random numbers. The specification asks for repeatable runs of native services. It does not promise exact replay of arbitrary guest programs, which arrive in the second guide, <em>The isolation trial</em>.`,
   spec: ['kernel-scheduler-5', 'Pacing and reproducibility']
 });
 T('virtual-time', {
@@ -188,7 +188,7 @@ T('goroutine', {
 T('one-owner', {
   title: 'One owner',
   why: `If several goroutines changed the simulated world at once, every shared value would need a lock, and the order of changes would depend on the Go scheduler rather than the model.`,
-  body: `Dendrite runs every <a data-term="event">event</a> on one goroutine, one at a time. Nothing else changes the world, so the engine needs no locks, and anything inspecting it between events sees a consistent state. The cost is that one run uses one CPU core of your machine. This is decision D04, still a proposal, to be revisited if profiling shows the scheduler is the limit. Goroutines remain fine for work that does not change the world, such as compiling or writing telemetry.`,
+  body: `Dendrite runs every <a data-term="event">event</a> on one goroutine, one at a time. Nothing else changes the world, so the engine needs no locks, and anything inspecting it between events sees a consistent state. The cost is that one run uses one CPU core of your machine. The design records this as a proposed decision, to be revisited if profiling shows the scheduler is the limit. Goroutines remain fine for work that does not change the world, such as compiling or writing telemetry.`,
   step: 'm1-native-path#step-03',
   spec: ['brief-discrete-event-execution', 'Discrete-event execution']
 });
@@ -262,7 +262,7 @@ T('admission', {
 T('continuation', {
   title: 'Continuation',
   why: `A service that has accepted a request must be able to finish it. Turning away its second half, such as handling the reply to a call it made, would strand work already begun.`,
-  body: `A continuation is the next piece of work for a request a service already holds. It never enters the <a data-term="mailbox">mailbox</a> and is never rejected; at a free <a data-term="cpu-core">core</a> it goes before every new request. In E1, A's 1 ms handling B's reply, from 3 ms to 4 ms, is a continuation of the call A started.`,
+  body: `A continuation is the next piece of work for a request a service already holds. It never enters the <a data-term="mailbox">mailbox</a> and is never rejected; at a free <a data-term="cpu-core">core</a> it goes before every new request. When A calls B and B echoes, A's 1 ms handling the echo, from 3 ms to 4 ms, is a continuation of the call A started.`,
   step: 'm1-native-path#step-04',
   spec: ['kernel-cpu-1', 'Exact admission algorithm']
 });
@@ -298,7 +298,7 @@ T('link', {
 T('propagation', {
   title: 'Propagation delay',
   why: `A signal takes time to travel, and no amount of bandwidth makes it faster. It sets the floor under every round trip.`,
-  body: `Propagation is the fixed time a message spends travelling once it is on the wire, such as E1's 1 ms. Messages propagate in parallel, so two sent one after the other overlap in flight. With 3 ms each way instead of 1 ms, E1's call settles at 8 ms instead of 4 ms.`,
+  body: `Propagation is the fixed time a message spends travelling once it is on the wire, such as the 1 ms each way when A calls B in the guide's first message. Messages propagate in parallel, so two sent one after the other overlap in flight. With 3 ms each way instead of 1 ms, that call settles at 8 ms instead of 4 ms.`,
   step: 'm1-native-path#step-05',
   spec: ['kernel-network-1', 'Direction and timing']
 });
@@ -312,7 +312,7 @@ T('transmission', {
 T('bandwidth', {
   title: 'Bandwidth',
   why: `A link can only put so many bytes on the wire each second. Big messages, and many at once, pay for it.`,
-  body: `Bandwidth is a link's rate, in bytes per second, in each direction. It sets the <a data-term="transmission">transmission</a> time: size divided by bandwidth, rounded up to a whole nanosecond. The specification's default is unlimited, which makes transmission free and leaves only <a data-term="propagation">propagation</a>, as on E1's links. A slow link turns a burst of messages into a queue at the sender's transmitter.`,
+  body: `Bandwidth is a link's rate, in bytes per second, in each direction. It sets the <a data-term="transmission">transmission</a> time: size divided by bandwidth, rounded up to a whole nanosecond. The specification's default is unlimited, which makes transmission free and leaves only <a data-term="propagation">propagation</a>, as on the links in the guide's first message. A slow link turns a burst of messages into a queue at the sender's transmitter.`,
   step: 'm1-native-path#step-05',
   spec: ['kernel-network-0', 'Scheduling one packet']
 });
@@ -335,26 +335,82 @@ T('duplex', {
 T('message', {
   title: 'Message',
   why: `Services share nothing. The only way one can affect another is to send it something, so every interaction is a message.`,
-  body: `A message is an immutable envelope: an ID, the sender and receiver, a kind such as request or reply, and a payload. It crosses one <a data-term="link">link</a> at a time. A reply names the request it answers with a <a data-term="correlation-id">correlation ID</a>. Because every message has a recorded cause, any result can be traced back through the messages that produced it.`,
+  body: `A message is an immutable envelope: an ID numbered in the order messages are made, such as m1, the <a data-term="trace">trace</a> it belongs to, the sender and receiver, a kind (request, reply or failure) and a payload. It crosses one <a data-term="link">link</a> at a time. A reply names the request it answers with a <a data-term="correlation-id">correlation ID</a>. Because every message has a recorded cause, any result can be traced back through the messages that produced it.`,
+  step: 'm1-native-path#step-06',
   spec: ['network-delivery-rules', 'Delivery rules']
 });
 T('call', {
   title: 'Call',
   why: `Many messages are questions. The sender needs to know when the answer has arrived, or that it never will.`,
-  body: `A call is a request together with its outcome. It starts pending and ends exactly once: succeeded, failed, <a data-term="timeout">timed out</a> or interrupted. It is settled when the reply finishes processing at the caller, not when the reply arrives. That is why E1 settles at 4 ms rather than 3 ms: A still spends 1 ms handling the reply.`,
+  body: `A call is a request together with its outcome. It starts pending and ends exactly once: succeeded, failed, <a data-term="timeout">timed out</a> or interrupted. It is settled when the reply finishes processing at the caller, not when the reply arrives. That is why A's call to B in the guide's first message settles at 4 ms rather than 3 ms: A still spends 1 ms handling the reply.`,
+  step: 'm1-native-path#step-06',
   spec: ['kernel-calls-2', 'Settlement and deadlines']
 });
 T('correlation-id', {
   title: 'Correlation ID',
   why: `A caller may have many requests outstanding at once. Each reply must find the request it answers.`,
-  body: `A reply carries the ID of the request it answers, and the caller looks that up among its pending <a data-term="call">calls</a>. The ID alone is not trusted: the engine also checks the sender, the receiver and that the call is still pending, so a stray or late reply cannot settle a call twice.`,
+  body: `A reply carries the ID of the request it answers, and the caller looks that up among its pending <a data-term="call">calls</a>. The ID alone is not trusted: Dendrite also checks that the reply comes from the service that was asked, goes to the caller, and finds its call still pending. Anything else is a <a data-term="stray-answer">stray</a>, so no call can be ended twice, or by the wrong service.`,
+  step: 'm1-native-path#step-06',
   spec: ['kernel-calls-0', 'Identities and routing']
 });
 T('timeout', {
   title: 'Timeout',
   why: `A reply that never comes would leave the caller waiting forever. A deadline turns silence into a result.`,
   body: `When a <a data-term="call">call</a> starts, the engine schedules an expiry <a data-term="event">event</a> at its deadline. Whichever happens first, the reply finishing or the deadline, settles the call, and the other finds nothing left to do. Expiry is <a data-term="phase">phase</a> 2 and completion phase 3, so a reply that finishes exactly at the deadline loses. A timeout does not stop the receiver, which may still finish the work and send a late reply.`,
+  step: 'm1-native-path#step-06',
   spec: ['kernel-calls-2', 'Settlement and deadlines']
+});
+T('trace', {
+  title: 'Trace',
+  why: `One request from a user can set off calls to many services. To explain its result, every message it caused must be found again, wherever it went.`,
+  body: `A trace is everything one <a data-term="root-call">root call</a> caused. The root gets a new trace ID, such as t1. Every reply, and every <a data-term="call">call</a> a service makes while serving a request, inherits the trace of the request that caused it. Each <a data-term="message">message</a> also names its parent, the message that caused it, so a trace is a tree. When A calls B and B echoes, m1 and m2 are both in t1, and m2's parent is m1.`,
+  step: 'm1-native-path#step-06',
+  spec: ['kernel-calls-0', 'Identities and routing']
+});
+T('root-call', {
+  title: 'Root call',
+  why: `Some calls are made for users, and the rest are made on their behalf. Counting how many users are waiting needs the two kept apart.`,
+  body: `A root call is one that no other call caused, such as a call a <a data-term="workload">workload</a> makes. It starts a new <a data-term="trace">trace</a>. A call a service makes while serving a request is a child of that request. The number of root calls pending at once is the number of users waiting at that moment: when B calls C to serve A's request, two calls are pending but only one root.`,
+  step: 'm1-native-path#step-06',
+  spec: ['kernel-calls-0', 'Identities and routing']
+});
+T('stray-answer', {
+  title: 'Stray answer',
+  why: `Answers can arrive after the caller gave up, twice, or from a service that was never asked. Each must be recognised and set aside, or a call could end twice.`,
+  body: `An answer is a stray when it can end no pending <a data-term="call">call</a>. It is <b>late</b> if its call already <a data-term="timeout">timed out</a> or was interrupted, a <b>duplicate</b> if its call was already answered, and an <b>orphan</b> if its <a data-term="correlation-id">correlation ID</a> names no call, or it comes from a service other than the one asked, or goes to one other than the caller. A stray is counted and dropped. Caught on arrival it costs nothing. If its call ends while the caller is still processing it, as when it would finish exactly at the deadline, that work was wasted, and is counted too.`,
+  step: 'm1-native-path#step-06',
+  spec: ['kernel-calls-2', 'Settlement and deadlines']
+});
+
+// ---------------------------------------------------------------- services (step 07)
+T('service', {
+  title: 'Service',
+  why: `Cores, links and calls each model one thing. A service is where they meet, so that a request can arrive, wait, be worked on and be answered.`,
+  body: `A service has a name on the network, <a data-term="cpu-core">cores</a> with a <a data-term="mailbox">mailbox</a>, and a <a data-term="handler">handler</a> that decides what to do with a request. Its type, looked up in the <a data-term="registry">registry</a>, chooses the handler: a compute service echoes each request's payload back. By default it has one core, a mailbox of 100 and 1 ms of work per operation, answers included. The specification calls a service an entity, and gives it a status, a generation and stores of its own, which later guides add.`,
+  step: 'm1-native-path#step-07',
+  spec: ['kernel-entities', 'Entities']
+});
+T('handler', {
+  title: 'Handler',
+  why: `Services differ in what they do with a request, and in nothing else: queueing, links and calls work the same for all of them. The handler is the one part that changes.`,
+  body: `A handler runs once a request has had its time on a <a data-term="cpu-core">core</a>, and answers it with a reply or a failure. Answers never reach it: they end <a data-term="call">calls</a> instead, so two services can never echo an echo back and forth. The compute service's handler is echo: when A calls B, B sends the request's payload back. Here a handler is a Go <a data-term="func-type">function type</a>. The specification defines a one-method <a data-term="interface">interface</a>, and the second guide, <em>The isolation trial</em>, runs handlers compiled to WebAssembly behind it.`,
+  step: 'm1-native-path#step-07',
+  spec: ['kernel-entities', 'Entities'],
+  go: 'm1-native-path#detour-handlers'
+});
+T('registry', {
+  title: 'Registry',
+  why: `A project names each service's type as text. Something must turn "compute" into code, and refuse a type it does not know, before the run starts.`,
+  body: `The registry maps each type's name to its <a data-term="handler">handler</a>. Adding a service looks its type up there, and an unknown type is refused with a list of the ones that exist. That list is sorted, never left in <a data-term="map-order">map order</a>, so the same mistake gives the same message every time. This guide registers only compute. The third guide, <em>The application path</em>, adds clients, load balancers, caches and databases.`,
+  step: 'm1-native-path#step-07',
+  spec: ['kernel-scheduler-5', 'Pacing and reproducibility']
+});
+T('workload', {
+  title: 'Workload',
+  why: `Services only ever answer. Without something that starts calls, a run has nothing to do.`,
+  body: `A workload makes <a data-term="root-call">root calls</a> at scheduled instants, such as A calling B at 0 ms with the operation echo and the payload {"text":"hello"}. Making the request costs the caller no CPU time. Handling the answer costs one operation, which is why that call settles at 4 ms and not 3 ms. Remove the workload and the same services and links send no message at all. Later guides add steady rates, steps and populations of users.`,
+  step: 'm1-native-path#step-07',
+  spec: ['engine-workloads-and-pacing', 'Workloads and pacing']
 });
 // ---------------------------------------------------------------- Go itself (the Go detours)
 T('type-alias', {
@@ -440,5 +496,17 @@ T('integer-division', {
   why: `Dendrite's time is a whole number of nanoseconds, so every division drops a fraction and every multiplication can run past the largest int64.`,
   body: `Go's integer division rounds towards zero: <code>7/2</code> is 3 and <code>-7/2</code> is -3. To round a positive quotient up, add one when the remainder <code>a%b</code> is not zero; the familiar <code>(a+b-1)/b</code> can itself <a data-term="overflow">overflow</a>. Multiplication wraps round as silently as addition, so compare with <code>math.MaxInt64 / b</code> before multiplying by <code>b</code>. The network rounds transmission up, so 1 byte at 3 bytes a second takes 333,333,334 ns.`,
   go: 'm1-native-path#detour-arith'
+});
+T('pointer-copy', {
+  title: 'Pointers and copies',
+  why: `A record that changes, such as a pending call, must change in one place and be seen everywhere. Code outside must not be able to change it at all.`,
+  body: `Assigning a struct copies it; assigning a pointer shares the struct it points at. The table of calls keeps one <code>*Call</code> per call, reachable through a map by ID and through a slice in start order, so ending a call through one is seen through the other. It hands out copies, <code>*c</code>: a caller can read one, but changing it changes nothing in the table. A copy is a snapshot, so it does not follow later changes either.`,
+  go: 'm1-native-path#detour-pointers'
+});
+T('func-type', {
+  title: 'Function type',
+  why: `Some behaviour is chosen by name when the program runs, such as a service's handler. Go functions are values, so a map can hold them.`,
+  body: `<code>type Handler func(s *Service, req calls.Message) error</code> names a signature. Every function with that signature is a Handler: it can be stored in a map or a field and called like any function. Its <a data-term="zero-value">zero value</a> is nil, and calling nil panics. A one-method <a data-term="interface">interface</a> does the same job and suits behaviour that keeps state in fields. A method on the function type, like <code>net/http</code>'s <code>HandlerFunc</code>, makes every such function satisfy the interface.`,
+  go: 'm1-native-path#detour-handlers'
 });
 })();

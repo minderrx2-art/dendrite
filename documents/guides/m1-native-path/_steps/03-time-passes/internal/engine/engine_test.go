@@ -40,7 +40,7 @@ func TestTheClockJumpsToEachEvent(t *testing.T) {
 	}
 }
 
-// TestEventsScheduleEvents runs E1 by hand: each event schedules the next,
+// TestEventsScheduleEvents runs the first message by hand: each event schedules the next,
 // and the call settles at 4 ms although nothing ever waits.
 func TestEventsScheduleEvents(t *testing.T) {
 	e := New(Limits{})

@@ -1,7 +1,7 @@
-/* M1 guide · figures. Drawings and labs use Book.kit from ../assets/guide.js. */
+/* The native path · figures. Drawings and labs use Book.kit from ../assets/guide.js. */
 'use strict';
 (function () {
-const { tx, rect, line, svg, box, chip, arrow, lanes, frame, fmt, table, C } = Book.kit;
+const { tx, rect, line, svg, box, chip, arrow, seq, lanes, frame, fmt, table, C } = Book.kit;
 
 // ---------------------------------------------------------------- where: the modules so far
 // data-upto="NN" draws the repository after step NN: finished modules solid,
@@ -73,8 +73,28 @@ Book.draw('e1', () => lanes(['A', 'link A→B', 'B', 'link B→A'],
   [[0, 0, .08, '', C.orange], [1, 0, 1, 'm1 travels', C.ice], [2, 1, 2, 'B works', C.mint], [3, 2, 3, 'm2 travels', C.ice], [0, 3, 4, 'A works', C.mint]],
   4, 4, 'A sends m1 at 0 ms and settles it at 4 ms: two link trips and two 1 ms operations'));
 
+// ---------------------------------------------------------------- wiring: the first message through the modules (step 07)
+// Each row is one hand-off between finished modules, in the order
+// entity.World makes them. Times match TestFirstMessage.
+const WIRING = [
+  ['0 ms', 'A', 'calls', 'Start: m1, call pending', 'calls', 'the workload starts a root call; no CPU'],
+  ['0 ms', 'calls', 'network', 'Send m1, A→B', 'network', 'the call opens only if the send is accepted'],
+  ['1 ms', 'network', 'B', 'deliver m1: a request', 'entity', 'a request asks for B’s cores'],
+  ['1–2 ms', 'B', 'B', 'Request, 1 ms, then echo', 'resources', 'B’s core works, then the handler runs'],
+  ['2 ms', 'B', 'network', 'Reply m2, B→A', 'calls, network', 'the answer names m1 and goes back'],
+  ['3 ms', 'network', 'A', 'deliver m2: an answer', 'entity', 'answers never reach a handler'],
+  ['3 ms', 'A', 'calls', 'Check m2: settles', 'calls', 'checked before any work is spent'],
+  ['3–4 ms', 'A', 'A', 'Continue, 1 ms', 'resources', 'answers go first and are never turned away'],
+  ['4 ms', 'A', 'calls', 'Settle: m1 succeeded', 'calls', 'the call ends once, after 4 ms']
+];
+Book.draw('wiring', () => ({
+  svg: seq({ actors: ['B', 'network', 'A', 'calls'], rowH: 40, // B first, so its loop's label has room
+    steps: WIRING.map(([t, from, to, what], i) => ({ from, to, label: t + ' · ' + what, reply: i >= 4 && i !== 7 && from !== 'A' })) }),
+  table: table(['Time', 'Hand-off', 'Module', 'Why'], WIRING.map(([t, from, to, what, mod, why]) => [t, from === to ? from + ': ' + what : from + ' → ' + to + ': ' + what, mod, why]))
+}));
+
 // ---------------------------------------------------------------- clock: the clock jumps (step 02)
-// The E1 exchange as a hand-run event list. Each frame takes the earliest
+// The first message as a hand-run event list. Each frame takes the earliest
 // event, moves the clock to its time and runs it.
 Book.figure('clock', {
   title: 'The clock jumps',
@@ -308,6 +328,57 @@ Book.figure('link', {
       let note = (t ? 'At ' + fmt(t) + ' ms, ' : '') + bits.join('. ') + '.';
       if (t === end) note += ' Arrivals: ' + hops.map(h => h.id + ' at ' + fmt(h.arrive) + ' ms').join(', ') + '.';
       return frame(t, note, lanes(names, spans, t, end, caption), state(t));
+    });
+  }
+});
+
+// ---------------------------------------------------------------- deadline: who ends the call? (step 06)
+// A calls B over 1 ms links, and spends 1 ms processing an answer. At one
+// instant the phases run in order: the deadline (2), then completions (3),
+// then arrivals (4). The calls package's rules decide every frame.
+Book.figure('deadline', {
+  title: 'Who ends the call?',
+  fields: [['Timeout', ['10 ms', '5 ms', '4 ms', '3 ms', '2 ms']], ["B's work", ['1 ms', '2 ms', '3 ms']], ['B answers', ['once', 'never', 'twice']]],
+  build([timeoutS, workS, answers]) {
+    const D = parseInt(timeoutS, 10), w = parseInt(workS, 10);
+    const sent = 1 + w, R = sent + 1, S = R + 1;
+    const replies = answers === 'never' ? [] : answers === 'once' ? [['m2', sent, R]] : [['m2', sent, R], ['m3', sent + 1, R + 1]];
+    // Run the rules: deadline first at an instant, then completions, then arrivals.
+    let status = 'pending', ended = null, processing = null;
+    const events = {};
+    const say = (t, text) => (events[t] = events[t] || []).push(text);
+    const times = [...new Set([0, 1, sent, D, ...replies.flatMap(r => [r[1], r[2], r[2] + 1])])].sort((a, b) => a - b);
+    for (const t of times) {
+      if (t === 0) say(t, 'A sends m1 to B and starts the call, with its deadline at ' + D + ' ms');
+      if (t === 1) say(t, 'm1 arrives at B, which works on it for ' + w + ' ms');
+      if (t === D && status === 'pending') { status = 'timed out'; ended = D; say(t, 'the deadline comes first at this instant: the call is still pending, so it times out and A gives up') }
+      if (processing && processing.until === t) {
+        if (status === 'pending') { status = 'succeeded'; ended = t; say(t, 'A finishes processing ' + processing.id + ', which ends the call: succeeded after ' + t + ' ms') }
+        else say(t, 'A finishes processing ' + processing.id + ', but the call already ' + (ended === t ? 'timed out at this very instant' : status === 'timed out' ? 'timed out at ' + ended + ' ms' : 'succeeded') + ': that work was wasted');
+        processing = null;
+      }
+      for (const [id, at, arr] of replies) {
+        if (at === t) say(t, 'B sends ' + id + (id === 'm3' ? ', a second answer to m1' : ', its answer to m1'));
+        if (arr === t) {
+          if (status === 'pending') { processing = { id, until: t + 1 }; say(t, id + ' arrives at A and answers a pending call, so A starts processing it') }
+          else say(t, id + ' arrives, ' + (status === 'timed out' ? 'late' : 'a duplicate') + ': A drops it at once, and spends nothing on it');
+        }
+      }
+      if (answers === 'never' && t === sent) say(t, 'B finishes, and sends no answer');
+    }
+    const shown = times.filter(t => events[t]), end = shown[shown.length - 1];
+    const spans = [[1, 0, 1, 'm1', C.ice], [2, 1, sent, 'B works', C.mint]];
+    for (const [id, at, arr] of replies) spans.push([3, at, arr, id, id === 'm2' ? C.ice : C.gray]);
+    const first = replies[0];
+    if (first && first[2] < D) spans.push([0, first[2], first[2] + 1, first[2] + 1 < D ? 'A works' : 'wasted', first[2] + 1 < D ? C.mint : C.red]);
+    spans.push([4, 0, ended, 'pending', C.orange]);
+    const caption = 'links 1 ms each way · A spends 1 ms on an answer · deadline at ' + D + ' ms';
+    let st = 'pending';
+    return shown.map(t => {
+      if (ended != null && t >= ended) st = status + ' at ' + ended + ' ms';
+      let note = (t ? 'At ' + fmt(t) + ' ms, ' : '') + events[t].join('. ') + '.';
+      if (t === end && t !== ended) note += ' The call ' + status + ' at ' + ended + ' ms.';
+      return frame(t, note, lanes(['A', 'link A→B', 'B', 'link B→A', 'the call'], spans, t, end, caption), { 'The call': st, Deadline: D + ' ms' });
     });
   }
 });

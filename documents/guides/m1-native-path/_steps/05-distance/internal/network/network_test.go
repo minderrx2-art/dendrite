@@ -74,13 +74,13 @@ func hop(h network.Hop) string {
 
 func TestUnlimitedBandwidthCostsOnlyPropagation(t *testing.T) {
 	w := newWorld(t)
-	w.connect("A", "B", network.Config{Latency: ms}) // E1's link
+	w.connect("A", "B", network.Config{Latency: ms}) // the first message's link
 	w.send(0, "A", "B", "m1", 200)
 	w.send(2*ms, "B", "A", "m2", 200)
 	w.run()
 	want := []string{"1 ms m1 arrives at B", "3 ms m2 arrives at A"}
 	if !slices.Equal(w.log, want) {
-		t.Errorf("E1's link, 1 ms each way and unlimited bandwidth:\n got %q\nwant %q", w.log, want)
+		t.Errorf("The first message's link, 1 ms each way and unlimited bandwidth:\n got %q\nwant %q", w.log, want)
 	}
 }
 

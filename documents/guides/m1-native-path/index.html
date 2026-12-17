@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dendrite M1 · The native path</title>
+<title>Dendrite · The native path</title>
 <link rel="stylesheet" href="../assets/guide.css">
 <script>try{if(localStorage.getItem('dendrite-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
 </head>
-<body data-page="guide" data-guide="m1-native-path" data-guide-title="M1 · The native path" data-guide-short="M1 · The native path">
+<body data-page="guide" data-guide="m1-native-path" data-guide-title="Guide 1 · The native path" data-guide-short="The native path">
 <a class="skip" href="#start">Skip to the guide</a>
 <main>
 <article>
@@ -21,16 +21,16 @@
 
 <section id="start" class="chapter" data-title="Start here">
 <h2 id="what-m1-is">What you will have at the end</h2>
-<p>Milestone 1 is the smallest Dendrite that does something real. The <a href="../../design/12-roadmap/README.md">roadmap</a> lists its parts: a project loader, an entity registry, a clock, a first-in, first-out queue, links, an echo and a command line. It also lists the evidence that it works. The first message must match experiment <a href="../../spec/dendrite.html#experiments-e1-first-message">E1</a>, a send to a service that is not a neighbour must fail, and a burst of 5,000 requests must report how many were in flight at once.</p>
+<p>This guide builds Dendrite's first milestone: the smallest Dendrite that does something real. The <a href="../../design/12-roadmap/README.md">roadmap</a> lists its parts: a project loader, an entity registry, a clock, a first-in, first-out queue, links, an echo and a command line. It also lists the evidence that it works. The first message must match the specification's <a href="../../spec/dendrite.html#experiments-e1-first-message">first-message experiment</a>, a send to a service that is not a neighbour must fail, and a burst of 5,000 requests must report how many were in flight at once.</p>
 <p>Concretely, you will type this, and get a result you can explain to the nanosecond:</p>
 <pre class="commands">dendrite test examples/pair --json</pre>
-<p>The project in <code>examples/pair</code> holds two services, A and B, joined by a 1 ms <a data-term="link">link</a>. A sends B an echo request at 0 ms. This is what happens next:</p>
+<p>The project in <code>examples/pair</code> holds two services, A and B, joined by a 1 ms <a data-term="link">link</a>. A sends B an echo request at 0 ms, and B replies. The two messages are called m1 and m2: m for message, and a number for the order they were sent. The guide names everything that way, so r3 is the third request and c1 the first <a data-term="continuation">continuation</a>. This is what happens next:</p>
 <figure class="chartbox" data-draw="e1" data-alt="Timeline of the first message: m1 crosses the link from 0 to 1 ms, B works from 1 to 2 ms, m2 crosses back from 2 to 3 ms and A works from 3 to 4 ms.">
-<figcaption><b>The first message, E1.</b> Read each row as something that is busy. The link carries m1 for 1 ms, B spends 1 ms producing the reply m2, the link carries m2 back, and A spends 1 ms handling it. The <a data-term="call">call</a> settles at 4 ms, not 2 ms, because both services do work.</figcaption>
+<figcaption><b>The first message.</b> Read each row as something that is busy. The link carries m1 for 1 ms, B spends 1 ms producing the reply m2, the link carries m2 back, and A spends 1 ms handling it. The <a data-term="call">call</a> settles at 4 ms, not 2 ms, because both services do work.</figcaption>
 </figure>
 
 <h3 id="why-built-this-way">Why Dendrite is built this way</h3>
-<p>Dendrite exists to answer questions such as "why did this request take 52 ms?" with a chain of causes: it waited 30 ms in a mailbox because two other requests arrived first, then crossed a 3 ms link twice. Everything in M1 follows from that goal. Read the figure from the top: each box is a need, and the boxes below it are how Dendrite meets it.</p>
+<p>Dendrite exists to answer questions such as "why did this request take 52 ms?" with a chain of causes: it waited 30 ms in a mailbox because two other requests arrived first, then crossed a 3 ms link twice. Everything in this guide follows from that goal. Read the figure from the top: each box is a need, and the boxes below it are how Dendrite meets it.</p>
 <figure class="chartbox" data-draw="why" data-alt="The goal, explain every result from the events that caused it, splits into two needs. Same project, same answer leads to virtual time, a heap in time, phase and sequence order, and one loop that owns every change. The causes are in the model leads to cores and a bounded mailbox, link delays, and messages and calls with IDs. Both feed the services, projects, runs and command built in steps 07 to 11.">
 <figcaption><b>Every module answers a need.</b> The left branch makes a run <a data-term="repeatable">repeatable</a>; the right branch makes sure every delay in a result has a source in the model.</figcaption>
 </figure>
@@ -58,8 +58,8 @@
 <tr><td>9</td><td><code>cmd/dendrite</code></td><td>10–11</td><td>The command line, exit codes and Ctrl-C</td><td>Knows terminals and nothing else</td></tr>
 <tr><td>10</td><td>none</td><td>12–13</td><td>A 5,000-request burst and the acceptance tests</td><td>Evidence only: examples and tests, no module changes</td></tr>
 </tbody></table></div>
-<figure class="chartbox where" data-draw="where" data-upto="13" data-alt="The nine modules of M1. cmd/dendrite imports run; run imports project and entity; entity imports resources, network and calls; those three import engine; engine and project import model.">
-<figcaption><b>The modules of M1.</b> Arrows point from a module to one it imports, and nothing points back up: <code>engine</code> never learns about services, and <code>model</code> imports only the standard library. Every step starts with this map, with the module it builds in orange.</figcaption>
+<figure class="chartbox where" data-draw="where" data-upto="13" data-alt="The nine modules this guide builds. cmd/dendrite imports run; run imports project and entity; entity imports resources, network and calls; those three import engine; engine and project import model.">
+<figcaption><b>The modules this guide builds.</b> Arrows point from a module to one it imports, and nothing points back up: <code>engine</code> never learns about services, and <code>model</code> imports only the standard library. Every step starts with this map, with the module it builds in orange.</figcaption>
 </figure>
 <div class="callout"><small>In the specification · a different cut</small>
 <p>The specification <a href="../../spec/dendrite.html#kernel-verification-3">proposes package boundaries</a> in which the engine also owns admission and dispatch, and the leaf packages return plans for the engine to schedule. This guide gives each concept its own module instead, so that each part can finish one, and the modules schedule their own events through the engine. The rule that matters is unchanged: one loop runs every event, so one owner makes every change.</p>
@@ -75,8 +75,8 @@
 <li><strong>Each step ends with a check.</strong> Run the commands and compare your output with the captured output on the page. Then tick the box at the end of the step; the sidebar remembers it in this browser.</li>
 </ul>
 <p>Your repository is the folder that holds <code>documents/</code>, the root of this project. You will add a Go module there. <code>documents/</code> has a module of its own, so the two never mix: <code>go test ./...</code> at the root skips it.</p>
-<p>If you get stuck, compare with the reference. From <code>documents/</code>, this writes the reference repository as it stands after any step, here step 05:</p>
-<pre class="commands">go run ./guides/tools/guidegen assemble m1 -through 05 -out /tmp/m1-after-05</pre>
+<p>If you get stuck, compare with the reference. From <code>documents/</code>, this writes the reference repository as it stands after any step, here step 07:</p>
+<pre class="commands">go run ./guides/tools/guidegen assemble m1 -through 07 -out /tmp/m1-after-07</pre>
 <p>You need Go 1.26 or later (<code>go version</code> tells you), a terminal and an editor. You should be able to read basic Go: functions, structs, slices, maps and methods. Everything else is explained where it is first used.</p>
 <p>Go detours, in the order you meet them. Their programs are in <code>documents/guides/m1-native-path/_detours</code>, a module of their own, so you can run and change them without touching your repository: change to that folder and run, say, <code>go run ./slices</code>.</p>
 <ul class="detourlist" data-detour-list></ul>
@@ -88,9 +88,9 @@
 <ul>
 <li><strong>Go 1.21</strong> added the built-in <code>min</code> and <code>max</code>, and the <code>slices</code> and <code>maps</code> packages. Step 01's benchmark uses <code>max</code>; step 02's tests use <code>slices.Clone</code> and <code>slices.SortFunc</code>.</li>
 <li><strong>Go 1.22</strong> made <code>for i := range n</code> count from 0 to n − 1, gave each loop iteration its own copy of the loop variable, and added <code>math/rand/v2</code>. The loop-variable rule applies only in a module whose <code>go.mod</code> says <code>go 1.22</code> or later: one reason that line matters.</li>
-<li><strong>Go 1.23</strong> added range over functions, the iterators that <code>maps.Keys</code> returns. M1 never writes one, but the standard library returns them more and more.</li>
+<li><strong>Go 1.23</strong> added range over functions, the iterators that <code>maps.Keys</code> returns. This guide never writes one, but the standard library returns them more and more.</li>
 <li><strong>Go 1.24</strong> added <code>b.Loop()</code> for benchmarks, used in step 01. Older code loops <code>for i := 0; i &lt; b.N; i++</code>.</li>
-<li><strong>Go 1.25</strong> added <code>sync.WaitGroup.Go</code> and <code>testing/synctest</code>, which tests concurrent code against a fake clock. M1 needs neither: its engine runs on one goroutine and keeps a clock of its own.</li>
+<li><strong>Go 1.25</strong> added <code>sync.WaitGroup.Go</code> and <code>testing/synctest</code>, which tests concurrent code against a fake clock. This guide needs neither: its engine runs on one goroutine and keeps a clock of its own.</li>
 </ul>
 <p>A random generator made with a fixed seed, <code>rand.New(rand.NewPCG(42, 0))</code>, gives the same numbers on every run and every machine. That is how step 02's test shuffles 1,000 events and still fails the same way each time.</p>
 </div>
@@ -130,7 +130,7 @@
 <div><p>At 8 ms. Each link trip now takes 3 ms and each service still works for 1 ms: 3 + 1 + 3 + 1 = 8. Switch the lab's propagation to 3 ms to watch the clock jump 0, 3, 4, 7, 8. The specification predicts exactly this in <a href="../../spec/dendrite.html#kernel-time-0">baseline echo timing</a>.</p></div>
 </details>
 <div class="side"><small>On the side · three clocks</small>
-<p>The specification separates three kinds of time. <strong>Virtual time</strong> is the simulated clock above, the only one that appears in results: "the call took 4 ms" means 4 ms of virtual time. <strong>Host time</strong> is what your computer spends running the simulation. <strong>Playback time</strong> is how fast a person watches a run, which matters only for the future browser workspace. M1 needs only the first, and must never let the second leak into it.</p>
+<p>The specification separates three kinds of time. <strong>Virtual time</strong> is the simulated clock above, the only one that appears in results: "the call took 4 ms" means 4 ms of virtual time. <strong>Host time</strong> is what your computer spends running the simulation. <strong>Playback time</strong> is how fast a person watches a run, which matters only for the future browser workspace. This guide needs only the first, and must never let the second leak into it.</p>
 </div>
 
 <h3 id="step-01-module">Start the module</h3>
@@ -362,7 +362,7 @@ mkdir -p internal/model</pre>
 <pre class="run" data-cmd="go test ./..."></pre>
 <div class="callout"><small>In the specification</small>
 <p><a href="../../spec/dendrite.html#kernel-scheduler-0">The event key</a> uses this order and the same <code>container/heap</code> methods. <a href="../../spec/dendrite.html#kernel-scheduler-1">One instant, six phases</a> lists what each phase owns, and <a href="../../spec/dendrite.html#kernel-scale-0">data structures</a> chooses the heap.</p>
-<p><em>Simplified for now:</em> the specification's events also keep their position in the heap, so a cancelled event can be removed early. M1 never cancels an event. A call that settles before its deadline leaves its timeout in the queue, and when that runs it finds nothing left to do. Step 06 relies on this.</p>
+<p><em>Simplified for now:</em> the specification's events also keep their position in the heap, so a cancelled event can be removed early. Nothing in this guide cancels an event. A call that settles before its deadline leaves its timeout in the queue, and when that runs it finds nothing left to do. Step 06 relies on this.</p>
 </div>
 </section>
 
@@ -382,7 +382,7 @@ mkdir -p internal/model</pre>
 <tr><td>Goroutines and one global lock</td><td>Whichever goroutine takes the lock first</td><td>One, held for every change</td><td>No</td></tr>
 <tr class="chosen"><td><a data-term="one-owner">One loop owns every change</a> ✓</td><td>The event order: time, phase, sequence</td><td>None in the engine</td><td>Yes</td></tr>
 </tbody></table></div>
-<p>The single loop is also simpler. Anything inspecting the world between two events sees a consistent state, and no module built on the engine needs a lock, because only the loop's goroutine ever runs their code. The price is that one run uses one core of your machine. The design register records this as decision D04, a proposal to revisit if profiling ever shows the loop is the limit.</p>
+<p>The single loop is also simpler. Anything inspecting the world between two events sees a consistent state, and no module built on the engine needs a lock, because only the loop's goroutine ever runs their code. The price is that one run uses one core of your machine. The design's decision register records it as a proposal, to revisit if profiling ever shows the loop is the limit.</p>
 
 <h3 id="step-03-why-past">Why refuse to schedule in the past?</h3>
 <p>An event scheduled for an instant that has already passed would run after events it should have preceded: an effect before its cause. The same holds for an earlier phase of the current instant: a deadline scheduled during the arrival phase of 20 ms would run after replies that it should have beaten. The engine refuses both with an error, the <a data-term="causality">causality rule</a>. The specification counts such a request as a bug to report, never something to fix by quietly adding a nanosecond.</p>
@@ -431,7 +431,7 @@ mkdir -p internal/model</pre>
 </div>
 </details>
 <details class="checkpoint"><summary>Predict: in TestEventsScheduleEvents below, each event schedules the next one. What is the most events ever pending at once?</summary>
-<div><p>One. Each event is popped before it runs, so the queue is empty while it runs, and it schedules exactly one successor. The trace shows the clock at 0, 1, 2, 3 and 4 ms, the E1 timeline, without anything waiting. The test checks <code>PeakPending</code> is 1.</p></div>
+<div><p>One. Each event is popped before it runs, so the queue is empty while it runs, and it schedules exactly one successor. The trace shows the clock at 0, 1, 2, 3 and 4 ms, the first message's timeline, without anything waiting. The test checks <code>PeakPending</code> is 1.</p></div>
 </details>
 
 <h3 id="step-03-check">Check it</h3>
@@ -461,8 +461,8 @@ mkdir -p internal/model</pre>
 <p>From here on no step changes the engine. Resources, links and calls each take an <code>*engine.Engine</code> and schedule their own events through it, so each can be built and tested on its own.</p>
 </div>
 <div class="callout"><small>In the specification</small>
-<p><a href="../../spec/dendrite.html#kernel-scheduler-2">Loop and cancellation</a> describes this loop, including checking the horizon before popping. <a href="../../spec/dendrite.html#kernel-scheduler-1">One instant, six phases</a> gives the causality rule, <a href="../../spec/dendrite.html#kernel-scale-2">budget and cleanup rules</a> the limits, and the <a href="../../design/decisions/README.md">decision register</a> records the single loop as D04.</p>
-<p><em>Simplified for now:</em> the specification's loop also paces a run to the wall clock for people watching it, and parks an idle continuous run until something arrives. Both belong to the browser workspace, M5. Every M1 run is a headless run to a horizon, which skips pacing.</p>
+<p><a href="../../spec/dendrite.html#kernel-scheduler-2">Loop and cancellation</a> describes this loop, including checking the horizon before popping. <a href="../../spec/dendrite.html#kernel-scheduler-1">One instant, six phases</a> gives the causality rule, <a href="../../spec/dendrite.html#kernel-scale-2">budget and cleanup rules</a> the limits, and the <a href="../../design/decisions/README.md">decision register</a> records the single loop as a proposed decision.</p>
+<p><em>Simplified for now:</em> the specification's loop also paces a run to the wall clock for people watching it, and parks an idle continuous run until something arrives. Both belong to the browser workspace, a later milestone these guides do not cover. Every run in this guide is a headless run to a horizon, which skips pacing.</p>
 </div>
 <p class="runnote">Part 2 is finished: the engine is done. Part 3 builds the first module on top of it, a service's cores and mailbox.</p>
 </section>
@@ -472,7 +472,7 @@ mkdir -p internal/model</pre>
 <span class="stepno">Part 3 · resources · Step 04</span>
 <h2 id="step-04-q">Where does work wait?</h2>
 <figure class="chartbox where" data-draw="where" data-upto="04" data-alt="Module map: resources is built in this step; engine and model are finished."></figure>
-<p>In E1, B spends 1 ms on m1. Nothing else wants B at that moment, so m1 starts the instant it arrives. Send B six requests at once and that stops being true. This step builds the module that decides what happens then: a service's <a data-term="cpu-core">cores</a> and its <a data-term="mailbox">mailbox</a>.</p>
+<p>In the first message, B spends 1 ms on m1. Nothing else wants B at that moment, so m1 starts the instant it arrives. Send B six requests at once and that stops being true. This step builds the module that decides what happens then: a service's <a data-term="cpu-core">cores</a> and its <a data-term="mailbox">mailbox</a>.</p>
 
 <h3 id="step-04-why-limit">Why give a service a limit at all?</h3>
 <p>A service with no limit starts every request the instant it arrives. Its latency is then the same at one request a second as at a million: the cost of the work, and nothing more. Real latency does not behave like that. Much of it, and many outages, come from a service that has more work than it can do at once, so that work has to wait. A model without a limit cannot show either.</p>
@@ -508,7 +508,7 @@ mkdir -p internal/model</pre>
 <li><strong>This instant's arrivals</strong>, in <a data-term="sequence-number">sequence</a> order. Those that find no free core wait in the mailbox if it has room, and are turned away if it has none. When too many arrive at once, the last to arrive are the ones turned away.</li>
 </ol>
 <p>The order of the phases does real work here. Completions run in phase 3, so the core B frees at 20 ms is already free when the arrivals of 20 ms are considered. In the lab below, two cores fed two requests every millisecond never queue: each pair of cores frees at the very instant the next pair arrives.</p>
-<details class="checkpoint"><summary>Predict: a service with 2 cores and 2 mailbox places receives 6 requests at 0 ms, each costing 1 ms. When does each finish, and which are turned away?</summary>
+<details class="checkpoint"><summary>Predict: a service with 2 cores and 2 mailbox places receives 6 requests, r1 to r6, at 0 ms, each costing 1 ms. When does each finish, and which are turned away?</summary>
 <div><p>r1 and r2 take the cores at 0 ms and finish at 1 ms. r3 and r4 wait in the mailbox, start at 1 ms and finish at 2 ms, after 1 ms of queueing delay each. r5 and r6 arrive last, find no core and no place, and are turned away at 0 ms. <code>TestBurstIntoTwoCores</code> below checks exactly this.</p></div>
 </details>
 <p>The lab runs this module's rule by hand. Each request costs 1 ms. Start with the burst, then try three requests every millisecond, more than two cores can finish, and watch the mailbox fill and the refusals begin. Two every millisecond is exactly what two cores can do: thanks to the phase order, nothing ever waits.</p>
@@ -585,7 +585,7 @@ mkdir -p internal/model</pre>
 </div>
 <div class="callout"><small>In the specification</small>
 <p><a href="../../spec/dendrite.html#kernel-cpu-1">The exact admission algorithm</a> is the rule this step implements: continuations before new requests, the mailbox before new arrivals, arrivals in sequence order, the excess rejected. <a href="../../spec/dendrite.html#kernel-cpu-0">A worked admission decision</a> walks through one instant, and <a href="../../spec/dendrite.html#engine-processing-and-capacity">processing and capacity</a> gives the 200-a-second example. The specification places admission inside the engine; this guide gives it a module of its own, as explained in <a href="#one-module-at-a-time">One module at a time</a>.</p>
-<p><em>Simplified for now:</em> the specification gives a service three separate limits: cores, request slots and the mailbox. A request holds a slot from admission until it is answered, and while it waits for another service it keeps the slot but gives up its core. M1's services answer without calling anyone else, so a request's slot and its core are held for the same time, and this step merges the two. The merge changes results once requests wait on others. In the specification's worked decision, two cores, four slots and two places take a burst of eight: R3 and R4 hold slots while waiting for a core, R5 and R6 wait in the mailbox, and only R7 and R8 are rejected. Merged, the same burst would lose R5 to R8. M3 separates the two limits, when the cache-aside handler first waits on a database. The specification also sends a best-effort overload reply to a turned-away request, charges timer and timeout notifications for CPU time, and limits memory; from step 07 the service decides what <code>Reject</code> sends, and the other two are not part of M1.</p>
+<p><em>Simplified for now:</em> the specification gives a service three separate limits: cores, request slots and the mailbox. A request holds a slot from admission until it is answered, and while it waits for another service it keeps the slot but gives up its core. This guide's services answer without calling anyone else, so a request's slot and its core are held for the same time, and this step merges the two. The merge changes results once requests wait on others. In the specification's worked decision, two cores, four slots and two places take a burst of eight: r3 and r4 hold slots while waiting for a core, r5 and r6 wait in the mailbox, and only r7 and r8 are rejected. Merged, the same burst would lose r5 to r8. The third guide, <em>The application path</em>, separates the two limits, when its cache-aside handler first waits on a database. The specification also sends a best-effort overload reply to a turned-away request, charges timer and timeout notifications for CPU time, and limits memory; from step 07 the service decides what <code>Reject</code> sends, and the other two are not part of this guide.</p>
 </div>
 <p class="runnote">Part 3 is finished: a service can now be busy, and work waits in its mailbox. Part 4 adds distance: the links between services.</p>
 </section>
@@ -595,7 +595,7 @@ mkdir -p internal/model</pre>
 <span class="stepno">Part 4 · network · Step 05</span>
 <h2 id="step-05-q">When does a message arrive?</h2>
 <figure class="chartbox where" data-draw="where" data-upto="05" data-alt="Module map: network is built in this step; resources, engine and model are finished."></figure>
-<p>In E1, m1 takes 1 ms to get from A to B, and the reply takes 1 ms to come back. Those two milliseconds are half of E1's answer, and they come from the <a data-term="link">link</a> between A and B. This step builds the module that decides how long a message takes to cross, and who may send to whom.</p>
+<p>In the first message, m1 takes 1 ms to get from A to B, and the reply takes 1 ms to come back. Those two milliseconds are half of its 4 ms answer, and they come from the <a data-term="link">link</a> between A and B. This step builds the module that decides how long a message takes to cross, and who may send to whom.</p>
 
 <h3 id="step-05-why-model">Why model the link at all?</h3>
 <p>A call to another machine is slow mostly because of the network in between. A simulator can treat that network at very different levels of detail:</p>
@@ -613,9 +613,9 @@ mkdir -p internal/model</pre>
 <p>Think of a convoy of ten cars at a toll booth that lets one car through every 12 seconds. The convoy needs two minutes just to get through the booth, however near the next town is. Then each car still has to drive there, however fast the booth was. A message crossing a link pays both kinds of cost, and they depend on different things:</p>
 <ul>
 <li><strong><a data-term="transmission">Transmission</a></strong> is the time to put every byte on the wire: the size divided by the link's <a data-term="bandwidth">bandwidth</a>. 1,000 B at 1,000,000 B/s take 1 ms. It grows with the size of the message and does not depend on distance.</li>
-<li><strong><a data-term="propagation">Propagation</a></strong> is the time the last byte takes to travel to the far end. It depends on distance only: E1's 1 ms is propagation, and no amount of bandwidth shortens it.</li>
+<li><strong><a data-term="propagation">Propagation</a></strong> is the time the last byte takes to travel to the far end. It depends on distance only: the first message's 1 ms is propagation, and no amount of bandwidth shortens it.</li>
 </ul>
-<p>So a message sent at <em>now</em> arrives at <em>start</em> + transmission + propagation, where <em>start</em> is when the wire can take it. Transmission is rounded up to a whole nanosecond: a message never takes less time than its size needs, so 1 byte at 3 bytes a second takes 333,333,334 ns. E1's links have unlimited bandwidth, the specification's default, so transmission costs nothing there and only propagation shows.</p>
+<p>So a message sent at <em>now</em> arrives at <em>start</em> + transmission + propagation, where <em>start</em> is when the wire can take it. Transmission is rounded up to a whole nanosecond: a message never takes less time than its size needs, so 1 byte at 3 bytes a second takes 333,333,334 ns. The first message's links have unlimited bandwidth, the specification's default, so transmission costs nothing there and only propagation shows.</p>
 
 <h3 id="step-05-why-transmitter">Why one transmitter per direction?</h3>
 <p>Each end of a link puts bytes on the wire one after another, like the toll booth letting through one car at a time. Two messages leaving A for B at the same moment cannot both be on the wire: the second waits until the first one's last byte is out. That is the part that queues. Once a message's last byte is on the wire, the transmitter is free, and the message travels on its own. Several messages can be travelling at once, one behind the other, so propagation never holds anyone up.</p>
@@ -697,9 +697,225 @@ mkdir -p internal/model</pre>
 </div>
 <div class="callout"><small>In the specification</small>
 <p><a href="../../spec/dendrite.html#kernel-network-0">Scheduling one packet</a> gives the same three-line plan as <code>reserve</code>, and <a href="../../spec/dendrite.html#kernel-network-1">direction and timing</a> the worked example. <a href="../../spec/dendrite.html#network-delivery-rules">Delivery rules</a> require a link between sender and receiver, and <a href="../../spec/dendrite.html#kernel-network-2">topology changes</a> say what a disconnect does to messages already planned.</p>
-<p><em>Simplified for now:</em> the specification also checks the caller's capability, the payload's encoding and the envelope's size before accepting a send; this module checks only that the two services are neighbours. Its links can drop messages and add jitter, from a seeded random stream per direction; M1 has neither. A link can be disabled, disconnected or cut off by a partition, which cancels the reservations already planned; M4 adds those, with generation numbers so that a message caught by a disconnect is dropped when it would have arrived. The specification also schedules a message's start and finish on the wire as events of their own, unless both happen the moment it is sent; this guide plans the whole crossing at once, and with no disconnects the two give the same times. It also counts queued bytes, and charges bytes when they finish transmitting; <code>Stats</code> here counts bytes when a send is accepted. Defaults, such as the specification's 1 ms latency, belong to the project file that step 08 reads.</p>
+<p><em>Simplified for now:</em> the specification also checks the caller's capability, the payload's encoding and the envelope's size before accepting a send; this module checks only that the two services are neighbours. Its links can drop messages and add jitter, from a seeded random stream per direction; this guide has neither. A link can be disabled, disconnected or cut off by a partition, which cancels the reservations already planned; the fourth guide, <em>The failure laboratory</em>, adds those, with generation numbers so that a message caught by a disconnect is dropped when it would have arrived. The specification also schedules a message's start and finish on the wire as events of their own, unless both happen the moment it is sent; this guide plans the whole crossing at once, and with no disconnects the two give the same times. It also counts queued bytes, and charges bytes when they finish transmitting; <code>Stats</code> here counts bytes when a send is accepted. Defaults, such as the specification's 1 ms latency, belong to the project file that step 08 reads.</p>
 </div>
 <p class="runnote">Part 4 is finished: messages now take time to cross, and only between neighbours. Part 5 builds calls: messages with IDs, replies that find their requests, and deadlines.</p>
+</section>
+
+<!-- ================================================================ step 06 · part 5 · calls -->
+<section id="step-06" class="chapter step" data-step="06-who-answers" data-part="Part 5 · calls" data-title="Calls">
+<span class="stepno">Part 5 · calls · Step 06</span>
+<h2 id="step-06-q">How does a reply find its request?</h2>
+<figure class="chartbox where" data-draw="where" data-upto="06" data-alt="Module map: calls is built in this step; network, resources, engine and model are finished."></figure>
+<p>In the first message, A sends m1 and gets m2 back. So far a <a data-term="message">message</a> is something that crosses a link and takes up a core. But A must also know that m2 answers m1, that m2 ends its wait, and what to do if no answer ever comes. This step builds the module that numbers messages and keeps <a data-term="call">calls</a>: every request that waits for an answer, until a reply, a failure or a deadline ends it.</p>
+
+<h3 id="step-06-why-name">Why must a reply name its request?</h3>
+<p>A caller can have many requests out at once, and their answers come back in any order: each depends on the distance to the service that answers and on how busy it is. Something has to say which answer belongs to which request. Three rules suggest themselves:</p>
+<div class="scroll table" tabindex="0"><table class="versus">
+<thead><tr><th>Rule</th><th>Works while</th><th>Goes wrong when</th></tr></thead>
+<tbody>
+<tr><td>The next answer ends the oldest call</td><td>One call is out at a time</td><td>A calls B, then C, and C answers first: C's answer ends the call to B</td></tr>
+<tr><td>An answer from B ends the call to B</td><td>One call per service is out</td><td>A has two calls to B pending: the answer could be for either</td></tr>
+<tr class="chosen"><td>The answer names the request it answers ✓</td><td>Always, once the name is checked</td><td>Never on its own: a name can be stale or wrong, so it is checked, below</td></tr>
+</tbody></table></div>
+<p>So every request gets an ID, and every answer carries the ID of the request it answers, its <a data-term="correlation-id">correlation ID</a>. A call's ID is its request's ID: when m2 says it answers m1, it names A's call m1.</p>
+
+<h3 id="step-06-why-ids">Why number messages in one place?</h3>
+<p>The table hands out message IDs from one counter, in the order messages are made: m1, m2, m3. The same run makes the same messages in the same order, so it gives them the same IDs, and two runs' logs can be compared line by line. Random IDs, such as UUIDs, are unique without a shared counter, which is why real distributed systems use them, but they would differ on every run, and the run would no longer be <a data-term="repeatable">repeatable</a>. Dendrite has one loop, so one counter costs nothing.</p>
+<p>Each message also carries a <a data-term="trace">trace</a> and a parent. A call that no other call caused, such as one a user makes, is a <a data-term="root-call">root call</a>, and starts a new trace: t1, t2. Its answer, and every call a service makes while serving it, inherit that trace, and each names its parent, the message that caused it. A trace is how a result is explained later: collect everything in t1, and follow the parents.</p>
+
+<h3 id="step-06-why-check">Why not trust the name?</h3>
+<p>A correlation ID says which call an answer claims to be for. Three kinds of answer make claims that must not be honoured:</p>
+<ul>
+<li><strong>Late:</strong> A gave up on m1 at its deadline, and B's answer arrives afterwards. The call already has its result: timed out.</li>
+<li><strong>Duplicate:</strong> B answers m1 twice, through a bug or a retry. The first answer ended the call; the second must not end it again.</li>
+<li><strong>Orphan:</strong> the answer names a call that does not exist, or comes from a service other than the one asked, or goes to a service other than the caller. Without that check, any service could end any call by naming it.</li>
+</ul>
+<p>So an answer ends a call only if it comes from the call's target, goes to its caller, and the call is still pending. Anything else is a <a data-term="stray-answer">stray</a>: counted by kind and dropped. Every call leaves pending exactly once, and each way out runs the caller's <code>Done</code> exactly once.</p>
+
+<h3 id="step-06-why-deadline">Why a deadline?</h3>
+<p>Silence is the hardest answer. B may be overloaded, crashed, or never have received m1, and A cannot tell which. Without a deadline A would wait for ever, and every silent call would stay pending until the run ended. A <a data-term="timeout">timeout</a> turns silence into a result. When a call starts, the table schedules its deadline as an <a data-term="event">event</a> in the expire <a data-term="phase">phase</a>. Whichever comes first, the answer or the deadline, ends the call, and the other finds nothing left to do.</p>
+<p>A timeout does not stop B. B may finish the work and answer anyway, and A records that answer as late. If m1 asked B to write something, the write may well have happened; A only knows it stopped waiting. A retry is a new call, with a new ID.</p>
+
+<h3 id="step-06-why-processed">Why does a call end when its answer is processed?</h3>
+<p>An answer that has arrived is not yet a result: A still has to work on it, and that work takes a core for 1 ms. The call ends when that work finishes, which is why the first message settles at 4 ms, not 3 ms. So the table looks at an answer twice:</p>
+<ul>
+<li><strong>When it arrives</strong>, <code>Check</code> drops a stray before any core time is spent on it.</li>
+<li><strong>When A has processed it</strong>, <code>Settle</code> ends the call, if the call is still pending. While A was working, the deadline may have come. Then the answer is a stray after all, and the work spent on it is counted as wasted.</li>
+</ul>
+<p>At one instant the deadline runs before completions, because expire is phase 2 and complete phase 3. A deadline is a promise to the caller: at that instant it has already given up. So an answer whose processing finishes exactly at the deadline loses.</p>
+<details class="checkpoint"><summary>Predict: A calls B over the first message's links with a 4 ms timeout. How does the call end, and what becomes of m2? What changes with a 3 ms timeout?</summary>
+<div><p>With 4 ms, m2 arrives at 3 ms while the call is pending, so A starts on it. The work finishes at 4 ms, the deadline itself, and the deadline runs first: the call times out, and A's 1 ms on m2 was wasted. With 3 ms, m2 arrives at the deadline. The deadline runs first again, so m2 is late on arrival and is dropped without costing anything. <code>TestDeadlineWinsATie</code> and <code>TestLateAnswerIsDropped</code> check both outcomes with a 10 ms deadline.</p></div>
+</details>
+<p>The lab runs this race by the same rules as the module, on the first message's links. Start with the 10 ms timeout, then shorten it to 4 ms and 3 ms. Make B slower, and have B answer twice: the second answer is a duplicate if the first succeeded, and late if the call timed out.</p>
+<figure class="lab" data-figure="deadline"></figure>
+
+<h3 id="step-06-messages">Messages</h3>
+<p>Create the package. A message is a value: once made, nobody changes it, and every copy says the same thing. Its kind is a small integer type with a <code>String</code> method, made the same way as step 02's phases with <a data-term="iota">iota</a>.</p>
+<pre class="commands">mkdir -p internal/calls</pre>
+<pre class="listing" data-src="06-who-answers/internal/calls/message.go"></pre>
+
+<h3 id="step-06-table">The table of calls</h3>
+<p>Below is <code>table.go</code> as you should type it, with the body of <code>match</code> left for you. Everything else in the file is complete.</p>
+<pre class="listing" data-src="06-who-answers/_gaps/internal/calls/table.go"></pre>
+<p>What each part is for:</p>
+<ul>
+<li><strong><code>Start</code></strong> checks the timeout and the parent, picks the trace and works out the deadline with <code>model.Add</code>. It makes the request and hands it to <code>send</code>. Only if <code>send</code> accepts it does the call open and its deadline go on the engine. A request that cannot be sent, such as one to a service that is not a <a data-term="neighbour">neighbour</a>, changes nothing: no call opens, and no number is taken, so the next message is still m1.</li>
+<li><strong><code>Reply</code> and <code>Fail</code></strong> make an answer: from the request's receiver back to its sender, in the same trace, with the request as both parent and correlation. They refuse to answer anything but a request, so an answer can never be answered.</li>
+<li><strong><code>Check</code> and <code>Settle</code></strong> both ask <code>match</code> what an answer can do. <code>Check</code> only records strays. <code>Settle</code> ends the call, and counts a stray it finds as wasted work.</li>
+<li><strong><code>expire</code></strong> runs at the deadline and does nothing if the call has already ended: the timer is stale. The engine has no way to take an event back, and needs none, because a stale timer that looks and does nothing costs one event.</li>
+<li><strong><code>Interrupt</code></strong> ends every call still pending, in the order they started, for a run that stops early.</li>
+<li><strong><code>end</code></strong> is the only place a call's status changes. It updates the counts, then runs <code>Done</code> once with a copy of the ended call.</li>
+<li><strong><code>Lookup</code>, <code>Calls</code>, <code>Pending</code> and <code>Stats</code></strong> report. The peaks count calls pending at once, and root calls separately: step 12's burst reports the peak of roots.</li>
+</ul>
+<p>The table keeps one <code>*Call</code> per call, in a map by ID and in a slice in start order, and hands out only copies. Callers can read a call but never change one: only an answer or a deadline can end it, and only through <code>end</code>.</p>
+<details class="detour" id="detour-pointers"><summary><small>Go detour</small><b>Pointers and copies</b><span>*T · &amp;T{} · *p copies · one record, two indexes · snapshots</span></summary>
+<div class="detour-body">
+<p>The table keeps each call once, as a <code>*Call</code>, and reaches it two ways: by ID through a map, and in start order through a slice. It hands out copies. Whether a Go assignment shares a struct or copies it decides whether that works:</p>
+<pre class="listing" data-src="detours/pointers/main.go"></pre>
+<pre class="run" data-detour data-cmd="go run ./pointers"></pre>
+<ul>
+<li><strong>Two pointers, one record.</strong> The map and the slice hold the same pointer, so ending m3 through the map shows in the walk in start order. <code>Interrupt</code> walks <code>t.order</code> and sees every call that <code>Settle</code> ended through <code>t.calls</code>.</li>
+<li><strong><code>*p</code> copies the struct.</strong> Changing the copy leaves the record pending. <code>Lookup</code> and <code>Calls</code> return copies, and <code>Done</code> receives one, so no caller can end a call by assigning to its <code>Status</code>.</li>
+<li><strong>A copy is a snapshot.</strong> It still says "changed" after the record has timed out. To see the current state, ask the table again.</li>
+<li><strong>A leaked pointer lets anyone write.</strong> Had <code>Start</code> returned the <code>*Call</code> itself, a caller could mark a call succeeded with no answer at all. One caution: a copy still shares whatever a slice or map field points at. <code>Call</code> has no such field, so its copies are independent. See <a data-term="pointer-copy">pointers and copies</a>.</li>
+</ul>
+</div>
+</details>
+
+<div class="exercise" id="step-06-turn"><small>★ Your turn</small>
+<h3 id="step-06-match">Write <code>match</code></h3>
+<p>Fill in the body of <code>match</code>: given an answer, find the call it is for and decide what the answer can do. About a dozen lines. First add the tests beside it, run them and watch them fail:</p>
+<pre class="listing" data-src="06-who-answers/internal/calls/table_test.go" data-full data-summary="Show internal/calls/table_test.go · the tests for match"></pre>
+<pre class="run" data-cmd="go test ./internal/calls" data-gaps></pre>
+<p>With the empty body every answer is an orphan, so every call waits for its deadline. The tests deliver answers by hand, the way a service will in the next step: checked when they arrive, then 1 ms of processing, then settled.</p>
+<details><summary>Hint 1 · the shape</summary><p>Look the call up by the answer's <code>Correlation</code>, with the comma-ok form. Then one <code>switch</code> with no condition and four cases, one per verdict: orphan, settles, duplicate, late. Return the call with every verdict but <code>Orphan</code>.</p></details>
+<details><summary>Hint 2 · common mistakes</summary><p>Trusting the correlation alone lets a stranger end a call: <code>TestOnlyTheTargetMayAnswer</code> sends four answers that must not end m1, three of them naming it. Letting any status settle ends a call twice, so a late answer turns a timeout into a success. Mixing up late and duplicate still drops the right answers, but counts them under the wrong name, and <code>TestLateAnswerIsDropped</code> checks the counts.</p></details>
+<details><summary>Hint 3 · the first case</summary><p><code>case !ok || m.Kind == Request || m.From != c.Target || m.To != c.Caller:</code> returns <code>nil, Orphan</code>. When the lookup fails, <code>c</code> is nil, and reading <code>c.Target</code> would panic. <code>||</code> stops at the first true operand, so <code>!ok</code> must come first.</p></details>
+<details><summary>Solution, and why it works</summary>
+<pre class="listing" data-src="06-who-answers/internal/calls/table.go" data-decl="(*Table).match"></pre>
+<p>The cases run in order, and the first one that holds wins. The orphan case comes first because every other case reads the call, and it is also the security check: the name must belong to a real call, and the answer must travel the reverse of the request's path. After that, only the call's status matters. Pending means this answer ends it. Succeeded or failed means some answer already did, so this one is a duplicate. Timed out or interrupted means the call ended without an answer, so this one is late. Late and duplicate answers are treated the same way, dropped, and kept apart only so the counts can say what happened.</p>
+<p>When would you do it differently? A service that crashes and restarts must not receive answers meant for its previous life, so the fourth guide, <em>The failure laboratory</em>, gives each service a generation number and checks it here too. Systems that face untrusted callers use IDs that cannot be guessed, so that a stranger cannot forge one. And a retry is a new call with a new ID, so a service that must not do the same work twice, such as taking a payment, needs a key of its own: the specification puts that idempotency key in the payload, for the application to check.</p>
+</details>
+</div>
+
+<h3 id="step-06-check">Check it</h3>
+<pre class="run" data-cmd="go test ./..."></pre>
+<div class="recap"><small>The calls module is finished</small>
+<ul>
+<li><code>calls.New(engine)</code> makes an empty table. <code>Start(Ask{From, To, Op, Payload, Parent, Timeout, Done}, send)</code> numbers the request, hands it to <code>send</code> and, if it is accepted, opens the call and schedules its deadline. It returns a copy of the call.</li>
+<li><code>Reply(req, payload)</code> and <code>Fail(req, reason)</code> make an answer that names its request. <code>Check(answer)</code> runs when an answer arrives, and <code>Settle(answer)</code> when its caller has processed it. Only a pending call, answered by its target to its caller, can end.</li>
+<li>Every call leaves pending exactly once, by answer, failure, deadline or <code>Interrupt</code>, and runs its <code>Done</code> once. Late, duplicate and orphan answers are counted and dropped, and processing that turned out to be in vain is counted as wasted.</li>
+</ul>
+</div>
+<div class="callout"><small>In the specification</small>
+<p><a href="../../spec/dendrite.html#kernel-calls-0">Identities and routing</a> gives the message fields, how traces and parents are inherited, and the rule that a correlation ID never authorises a reply on its own. <a href="../../spec/dendrite.html#kernel-calls-2">Settlement and deadlines</a> says a call is settled when its answer finishes processing, that only one way out of pending wins, and that a late answer is recorded with no second callback. The deadline wins a tie because of the phase order in <a href="../../spec/dendrite.html#kernel-scheduler-1">one instant, six phases</a>. <a href="../../spec/dendrite.html#kernel-calls-1">The commit protocol</a> says what happens to a handler's effects, and that a send refused at once adds nothing and takes no ID.</p>
+<p><em>Simplified for now:</em> a call's ID here is its request message's ID; the specification numbers messages and calls separately. A child request's parent here is the call it serves; in the specification it is the message that immediately caused it, which can be an earlier answer: in its cache example, the database read's parent is the cache's miss. It also checks each service's generation, so that an answer from a crashed service's previous life cannot end a call; the fourth guide, <em>The failure laboratory</em>, adds generations. When a deadline passes while an answer is still waiting for a core, the specification removes the answer from the queue, and lets one that is already running finish without committing anything. Here an answer that has passed <code>Check</code> always runs, and the work is counted as wasted when it finishes. Handlers have no effects to commit yet: the second guide, <em>The isolation trial</em>, stages them and commits them at completion. Payloads are strings and failures carry a reason; the specification uses JSON objects and error codes.</p>
+</div>
+<p class="runnote">Part 5 is finished: every message has an ID and a trace, and every call ends exactly once. Part 6 puts the finished modules together into services, and runs the first message for real.</p>
+</section>
+
+<!-- ================================================================ step 07 · part 6 · entity -->
+<section id="step-07" class="chapter step" data-step="07-services" data-part="Part 6 · entity" data-title="Services">
+<span class="stepno">Part 6 · entity · Step 07</span>
+<h2 id="step-07-q">How do the pieces become a service?</h2>
+<figure class="chartbox where" data-draw="where" data-upto="07" data-alt="Module map: entity is built in this step and imports resources, network and calls; those, engine and model are finished."></figure>
+<p>Four finished modules now model four things: the order of events, cores and their mailbox, links, and calls. None of them knows the others exist. This step builds the module that puts them together into <a data-term="service">services</a>, and then runs the first message from end to end. It settles at 4 ms, as the start of this guide predicted.</p>
+
+<h3 id="step-07-why-module">Why a module just to wire the others together?</h3>
+<p>When a message arrives, something must decide what happens next. A request asks the receiver's cores for time. An answer is checked before any time is spent on it. A request that finds the mailbox full is answered with a failure. These are rules about services, not about cores, links or calls, and they need a home:</p>
+<div class="scroll table" tabindex="0"><table class="versus">
+<thead><tr><th>Where the wiring lives</th><th>What it costs</th></tr></thead>
+<tbody>
+<tr><td>Each module calls the next: the network hands arrivals to the cores, the cores hand finished work to the calls</td><td>Every module imports the others, so none can be built or tested alone, and the rules about services are spread across all of them</td></tr>
+<tr><td>Inside the engine, as the specification's proposed layout has it</td><td>The engine, so far a small loop over events, grows to know about messages, calls and cores</td></tr>
+<tr class="chosen"><td>A module of its own, on top of the others ✓</td><td>One more module. The modules below never change, and every rule about a service is in one file</td></tr>
+</tbody></table></div>
+<p>The specification proposes putting dispatch inside the engine, as <a href="#one-module-at-a-time">the opening of this guide</a> noted. This guide keeps the engine to its loop and puts the wiring here. The decision to run one loop still holds: every change happens inside an event that the loop runs.</p>
+
+<h3 id="step-07-why-split">Why do requests and answers take different paths?</h3>
+<p>A service's <a data-term="handler">handler</a> decides what to do with a request. A compute service's handler is echo: it sends the request's payload back. If answers reached the handler too, an echo service would echo every echo, and two of them would pass one message back and forth for ever. So the path splits the moment a message arrives:</p>
+<ul>
+<li><strong>A request</strong> asks for a core with <code>Request</code>, and may wait in the mailbox. When its work is done, the handler runs. If the mailbox is full, the service is <a data-term="overload">overloaded</a>: it answers at once with a failure, so the caller learns now instead of at its deadline.</li>
+<li><strong>An answer</strong> is checked on arrival, and a <a data-term="stray-answer">stray</a> is dropped before it costs anything. A live answer asks for a core with <code>Continue</code>: it is a <a data-term="continuation">continuation</a>, so it goes before every waiting request and is never turned away. Turning it away would leave its call to time out with the answer already there. When its work is done, it settles the call.</li>
+</ul>
+
+<h3 id="step-07-why-workload">Who starts it all?</h3>
+<p>Services only answer, so a run with no one asking sends nothing at all. A <a data-term="workload">workload</a> makes <a data-term="root-call">root calls</a> at scheduled instants: in the first message, A calls B at 0 ms with the operation echo and the payload <code>{"text":"hello"}</code>. Making a scheduled request costs the caller no CPU time; handling its answer costs one operation, as any answer does. That is why the call settles at 4 ms: 1 ms on the link, 1 ms of B's work, 1 ms back, and 1 ms of A's work on the answer.</p>
+<p>By default a service has one core, a mailbox of 100 and 1 ms of work per operation, answers included: the specification's defaults. The project file in step 08 will let a project change them.</p>
+
+<h3 id="step-07-why-registry">Why a registry of types?</h3>
+<p>A project names each service's type as text, such as <code>compute</code>. The <a data-term="registry">registry</a> turns that name into a handler, and refuses a type it does not know before the run starts, listing the types that exist. The list is sorted rather than left in <a data-term="map-order">map order</a>, so the same mistake gives the same message every time. This guide registers only compute. The third guide, <em>The application path</em>, adds clients, load balancers, caches and databases, each a new entry, and the wiring here does not change.</p>
+<details class="checkpoint"><summary>Predict: B has one core and no mailbox. At 0 ms A sends B two requests, m1 and m2, over the first message's links. When does each of A's calls end, and how?</summary>
+<div><p>Both arrive at 1 ms. m1 takes B's only core, and m2 finds no core and no place to wait, so B turns it away at once and sends the failure m3. That arrives at 2 ms, and A finishes processing it at 3 ms: m2 failed after 3 ms. m1's echo, m4, leaves at 2 ms, arrives at 3 ms and is processed by 4 ms: m1 succeeded after 4 ms. Without the failure, m2 would have waited for its whole deadline. <code>TestFullServiceTurnsRequestsAway</code> checks every line.</p></div>
+</details>
+<p>Here is the first message again, now as hand-offs between the finished modules. Every row is one function call from one module into another, at the time it happens:</p>
+<figure class="chartbox" data-draw="wiring" data-alt="The first message as hand-offs between modules. At 0 ms A starts call m1 in calls, which sends m1 through the network. At 1 ms the network delivers m1 to B, whose core works on it until 2 ms and then runs echo. At 2 ms B's reply m2 goes back through the network, which delivers it to A at 3 ms. A checks m2 with calls, works on it until 4 ms through Continue, and at 4 ms settles m1 as succeeded."></figure>
+
+<h3 id="step-07-services">The services</h3>
+<p>Create the package. Below is <code>entity.go</code> as you should type it, with the body of <code>deliver</code> left for you. Everything else in the file is complete.</p>
+<pre class="commands">mkdir -p internal/entity</pre>
+<pre class="listing" data-src="07-services/_gaps/internal/entity/entity.go"></pre>
+<p>What each part is for:</p>
+<ul>
+<li><strong><code>Config</code> and <code>Defaults</code></strong> give a service its cores, its mailbox and the time each operation takes.</li>
+<li><strong><code>Handler</code>, <code>Echo</code> and <code>types</code></strong> are the registry: a map from a type's name to the function that handles its requests. <code>Types</code> lists the names, sorted.</li>
+<li><strong><code>World</code></strong> holds one engine, one network, one table of calls and every service, in the order they were added. Its <code>Log</code>, if set, hears about every message, with the trace it belongs to.</li>
+<li><strong><code>Add</code></strong> looks the type up, refuses an empty or taken name or a cost that is not positive, and gives the service its own CPU. <strong><code>Connect</code></strong> links two services that exist.</li>
+<li><strong><code>Call</code></strong> is what a workload uses: it starts a root call from a service, with no CPU cost, and logs how the call ends. A call to a service that is not a neighbour is refused, and opens nothing.</li>
+<li><strong><code>Reply</code> and <code>Fail</code></strong> are how a handler answers. <strong><code>send</code></strong> puts any message on its link, counting the payload's bytes as its size, and arranges for <code>deliver</code> to run when it arrives.</li>
+<li><strong><code>serve</code>, <code>refuse</code>, <code>drop</code> and <code>settle</code></strong> are the four things that can happen to a message once its fate is known: a request's work is done, a request is turned away, an answer is a stray, an answer's work is done. Each logs what it does.</li>
+</ul>
+<details class="detour" id="detour-handlers"><summary><small>Go detour</small><b>Function types and one-method interfaces</b><span>type Handler func(…) · functions in a map · methods on function types · nil functions</span></summary>
+<div class="detour-body">
+<p>A service's type picks its handler from the registry, a map from names to functions. The specification describes the same job as a one-method interface. Go supports both, and one short method joins them:</p>
+<pre class="listing" data-src="detours/handlers/main.go"></pre>
+<pre class="run" data-detour data-cmd="go run ./handlers"></pre>
+<ul>
+<li><strong>A function type names a signature.</strong> <code>Echo</code> and <code>Shout</code> are Handlers because their signatures match; nothing else declares it. The registry stores them in a map like any other value, and <code>h(m)</code> calls whichever one was found.</li>
+<li><strong>A missing name gives nil.</strong> The comma-ok form says <code>cache</code> is not registered, which is how <code>Add</code> refuses an unknown type before anything can call a nil handler: calling a nil function panics.</li>
+<li><strong>The names come out sorted</strong>, through <code>slices.Sorted(maps.Keys(types))</code>, as <code>Types</code> does for its error message.</li>
+<li><strong>A one-method <a data-term="interface">interface</a> suits behaviour with state.</strong> <code>counter</code> keeps its count in its fields between messages; a plain function would need a <a data-term="closure">closure</a> to do the same.</li>
+<li><strong>A method on the function type joins the two.</strong> <code>Handler.Handle</code> just calls the function, so every Handler is a Behaviour too, the way <code>net/http</code>'s <code>HandlerFunc</code> works. <code>%T</code> shows the two concrete types behind one interface. See <a data-term="func-type">function types</a>.</li>
+</ul>
+</div>
+</details>
+
+<div class="exercise" id="step-07-turn"><small>★ Your turn</small>
+<h3 id="step-07-deliver">Write <code>deliver</code></h3>
+<p>Fill in the body of <code>deliver</code>: when a message arrives at a service, send it down the right path. About fifteen lines, and every piece it needs already exists. First add the tests beside it, run them and watch them fail:</p>
+<pre class="listing" data-src="07-services/internal/entity/entity_test.go" data-full data-summary="Show internal/entity/entity_test.go · the tests for deliver"></pre>
+<pre class="run" data-cmd="go test ./internal/entity" data-gaps></pre>
+<p>With the empty body, messages arrive and vanish, so every call waits for its deadline and nothing is ever answered. <code>TestFirstMessage</code> checks the specification's first-message experiment.</p>
+<details><summary>Hint 1 · the shape</summary><p>Two paths, chosen by <code>m.Kind</code>. A request becomes one <code>resources.Job</code> for <code>s.cpu.Request</code>, with a <code>Done</code> and a <code>Reject</code>. Anything else is an answer: check it with <code>w.Calls.Check</code>, then give it to <code>s.cpu.Continue</code> as a job with only a <code>Done</code>. Every job costs <code>s.cfg.Cost</code> and is labelled with the message's ID.</p></details>
+<details><summary>Hint 2 · common mistakes</summary><p>Sending answers through <code>Request</code> puts them behind waiting requests and lets a full mailbox turn them away: <code>TestAnswersGoFirst</code> fills A's mailbox just before B's answer arrives. Skipping the check on arrival spends a core on answers that can end nothing: <code>TestLateAnswersCostNothing</code> counts A's jobs. Leaving out <code>Reject</code> makes a full service silent, so its caller waits for the deadline. Settling an answer the moment it arrives skips A's 1 ms of work, and the first message settles at 3 ms instead of 4.</p></details>
+<details><summary>Hint 3 · the request path</summary><p><code>if m.Kind == calls.Request { return s.cpu.Request(resources.Job{Label: m.ID, Cost: s.cfg.Cost, Done: func() error { return s.serve(m) }, Reject: func() error { return s.refuse(m) }}) }</code>. The <a data-term="closure">closures</a> capture <code>m</code>, so each job runs for its own message when its time comes.</p></details>
+<details><summary>Solution, and why it works</summary>
+<pre class="listing" data-src="07-services/internal/entity/entity.go" data-decl="(*World).deliver"></pre>
+<p>Each branch hands the message to the module that owns the next decision, and does nothing else. The cores decide when the work runs and whether a request is turned away. The table of calls decides whether an answer can end anything, once on arrival and again when its work is done. The handler decides what a request's answer says. <code>deliver</code> only chooses which of those to ask, so it stays short, and every rule it relies on has its own tests in its own module.</p>
+<p>When would you do it differently? The full engine checks first that the receiving service is running and that the message is meant for its current life: in the fourth guide, <em>The failure laboratory</em>, a crashed service drops what arrives. In the third guide, <em>The application path</em>, a handler can make calls of its own while serving a request, such as asking a cache and then a database, and finish the request when their answers return. And a service whose handler runs as WebAssembly, in the second guide, <em>The isolation trial</em>, stages what the handler does and commits it only when its work is done.</p>
+</details>
+</div>
+
+<h3 id="step-07-first">The first message</h3>
+<p>The test file ends with the first message as a <a data-term="example-test">testable example</a>. Its output is the timeline from the start of this guide, produced this time by the code you have written, with each line's trace:</p>
+<pre class="listing" data-src="07-services/internal/entity/entity_test.go" data-decl="ExampleWorld"></pre>
+<p>Change the link's latency to 3 ms and the call settles at 8 ms, as <code>TestLongerLinksTakeLonger</code> checks. Remove the workload and nothing is sent at all. Call a service with no link to A, and the call is refused before anything is sent.</p>
+
+<h3 id="step-07-check">Check it</h3>
+<pre class="run" data-cmd="go test ./..."></pre>
+<div class="recap"><small>The entity module is finished</small>
+<ul>
+<li><code>entity.NewWorld(engine)</code> makes a world with a network and a table of calls. <code>Add(name, "compute", Defaults())</code> adds a service, <code>Connect(a, b, network.Config{…})</code> links two, and <code>Types()</code> lists the registered types.</li>
+<li><code>Call(calls.Ask{…})</code> starts a root call at no CPU cost, as a workload does. A handler answers with <code>Reply</code> or <code>Fail</code>.</li>
+<li>Requests ask for cores and reach the handler, or are turned away with a failure. Answers are checked on arrival, go first and are never turned away, and never reach a handler. The first message settles at 4 ms.</li>
+</ul>
+</div>
+<div class="callout"><small>In the specification</small>
+<p><a href="../../spec/dendrite.html#entities">Entity contracts</a> give every service's defaults: one core, a mailbox of 100 and 1 ms per operation, answers included, with no CPU cost to emit a scheduled request. <a href="../../spec/dendrite.html#entities-compute">Compute</a> echoes the original payload once, and its answers never reach the handler. <a href="../../spec/dendrite.html#kernel-entities">Entities</a> describes the registry, and the <a href="../../spec/dendrite.html#experiments-e1-first-message">first-message experiment</a> is the timeline <code>TestFirstMessage</code> checks: one success after 4 ms, no third message, 8 ms with 3 ms links, nothing without the workload, and a refused send to an unconnected service.</p>
+<p><em>Simplified for now:</em> a service here has no status, generation or stores of its own; later guides add stores, and the fourth adds crashes, restarts and generations. A handler is a Go function, not the specification's <code>Behaviour</code> interface with its context and staged effects. Names are checked only for being empty or taken; the full naming rule comes with the project file in step 08. A message's size on the wire is its payload's length, and the envelope's fields are free. The specification gives each service separate limits for cores and for requests in progress; as in step 04, this guide has only cores. The registry holds only handlers; the specification's also holds each type's configuration schema, which the project file will need. The first message's workload belongs to A, a compute service, as in the specification's own example; the client type, which counts offered, rejected and timed-out calls, comes in the third guide.</p>
+</div>
+<p class="runnote">Part 6 is finished: services built from the finished modules answer the first message in 4 ms, as the specification predicts. Part 7 reads a project from a folder, so that a run is described in a file instead of in Go.</p>
 </section>
 
 <section id="glossary" class="chapter" data-title="Words used in this guide">

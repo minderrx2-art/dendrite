@@ -217,9 +217,11 @@ func findGuides(root string, names []string) ([]guide, error) {
 // ---------------------------------------------------------------- assembling a step
 
 // assemble copies steps 0..n of g into dst, each over the ones before it.
-// Gap files are skipped, or written in place of the reference when gaps is set.
+// Gap files are skipped. When gaps is set, step n's gap files are written in
+// place of the reference: the reader filled in every earlier step's gaps
+// before reaching step n.
 func assemble(g guide, n int, dst string, gaps bool) error {
-	for _, step := range g.Steps[:n+1] {
+	for i, step := range g.Steps[:n+1] {
 		base := filepath.Join(g.Dir, "_steps", step)
 		var later [][2]string // gap files, copied after the step's reference files
 		err := filepath.WalkDir(base, func(p string, d fs.DirEntry, err error) error {
@@ -228,7 +230,7 @@ func assemble(g guide, n int, dst string, gaps bool) error {
 			}
 			rel, _ := filepath.Rel(base, p)
 			if gapRel, ok := strings.CutPrefix(filepath.ToSlash(rel), "_gaps/"); ok {
-				if gaps {
+				if gaps && i == n {
 					later = append(later, [2]string{p, filepath.FromSlash(gapRel)})
 				}
 				return nil
