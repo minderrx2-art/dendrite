@@ -167,12 +167,13 @@ svg [data-tip]:focus .hit{stroke:#ffb476;stroke-width:2;stroke-dasharray:3 3}
 .contents span{font-size:14px;color:var(--fade);line-height:1.5}
 /* the library page */
 .shelf{display:grid;gap:14px;margin:24px 0}
-.shelf .volume{display:grid;grid-template-columns:62px 1fr auto;gap:4px 18px;align-items:start;padding:18px 20px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);text-decoration:none}
+.shelf .volume{display:grid;grid-template-columns:1fr auto;gap:4px 18px;align-items:start;padding:18px 20px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);text-decoration:none}
 .shelf a.volume:hover{border-color:var(--accent);box-shadow:0 4px 14px #142c4b10}
-.shelf .volume em{grid-row:span 2;font:600 26px/1.2 var(--mono);color:var(--accent);font-style:normal}
-.shelf .volume b{font:500 22px/1.3 var(--reading)}
-.shelf .volume span{font-size:14px;color:var(--fade);grid-column:2}
-.shelf .volume i{grid-row:1;grid-column:3;font:700 11px/1.5 var(--mono);letter-spacing:1.2px;text-transform:uppercase;color:var(--fade);font-style:normal;padding:3px 8px;border:1px solid var(--line);border-radius:20px;white-space:nowrap}
+/* "Guide 1" is an eyebrow above the title, like a step's "Part 5 · calls · Step 06" */
+.shelf .volume em{grid-row:1;grid-column:1;font:700 12px/1.6 var(--mono);letter-spacing:1.2px;text-transform:uppercase;color:var(--accent);font-style:normal}
+.shelf .volume b{grid-column:1;font:500 22px/1.3 var(--reading)}
+.shelf .volume span{font-size:14px;color:var(--fade);grid-column:1}
+.shelf .volume i{grid-row:1;grid-column:2;font:700 11px/1.5 var(--mono);letter-spacing:1.2px;text-transform:uppercase;color:var(--fade);font-style:normal;padding:3px 8px;border:1px solid var(--line);border-radius:20px;white-space:nowrap}
 .shelf .volume.planned{opacity:.72}
 .library main{margin-left:0}
 /* recap list */
@@ -180,7 +181,7 @@ svg [data-tip]:focus .hit{stroke:#ffb476;stroke-width:2;stroke-dasharray:3 3}
 .recap>small{display:block;margin-bottom:6px}
 .recap ul{margin:0;padding-left:22px}.recap li{margin-bottom:7px;max-width:74ch}
 .chapter>.turn{margin-top:40px}
-@media(max-width:740px){.chartbox svg{min-width:520px}.contents a{grid-template-columns:38px 1fr;padding:13px}.contents b{font-size:18px}.shelf .volume{grid-template-columns:44px 1fr}.shelf .volume i{grid-column:2;grid-row:auto;justify-self:start}.exercise{padding:16px}.run{font-size:13px;padding:12px}}
+@media(max-width:740px){.chartbox svg{min-width:520px}.contents a{grid-template-columns:38px 1fr;padding:13px}.contents b{font-size:18px}.shelf .volume{grid-template-columns:1fr}.shelf .volume i{grid-column:1;grid-row:auto;justify-self:start}.exercise{padding:16px}.run{font-size:13px;padding:12px}}
 @media print{.run{max-height:none;white-space:pre-wrap;font-size:9pt}.chartbox,.callout,.exercise,.recap{break-inside:avoid}.chartbox,.chartbox .scroller{overflow:visible}.chartbox{print-color-adjust:exact;-webkit-print-color-adjust:exact}.chartbox svg{min-width:0}.tableview{display:none}#tip{display:none}}
 /* keep the controls still while one- and two-line notes change */
 .lab .summary{min-height:72px}.story .summary{min-height:76px}
@@ -240,7 +241,7 @@ a.term:hover,a.term[aria-expanded]{background:color-mix(in srgb,var(--accent) 12
 .gloss .tt-more{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px}
 .gloss h3:target{color:var(--accent)}
 /* why before how: the comparison tables */
-.versus td:first-child{font-weight:600;white-space:nowrap}.versus tr.chosen td{background:color-mix(in srgb,#73e3cb 14%,transparent)}
+.versus td:first-child{font-weight:600;min-width:9em}.versus tr.chosen td{background:color-mix(in srgb,#73e3cb 14%,transparent)}
 @media print{.tt{display:none!important}a.term{text-decoration:none}.glossary{columns:2}}
 /* Go detours: optional refreshers on a Go feature. As written, and without
    JavaScript, a collapsed box in the step; guide.js turns each into a card that
