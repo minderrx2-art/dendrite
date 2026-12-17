@@ -68,15 +68,33 @@
 <h3 id="how-to-use">How to use this guide</h3>
 <ul>
 <li><strong>Dotted words are concepts.</strong> Hover one, such as <a data-term="virtual-time">virtual time</a>, to read why it exists. Keep still and the bar along the bottom fills: the panel locks, and you can move into it and hover the concepts inside, as deep as you like. Click to lock at once; Escape closes the top panel. Every concept is also listed under <a href="#glossary">Words used in this guide</a>.</li>
+<li><strong>Rusty on Go? Take a detour.</strong> Cards marked <em>Go detour</em> sit where the guide first leans on a Go feature. Each opens a refresher on that feature in a tab of its own, with a small program and its real output, and "Back to the guide" returns you to the line you left. Skip any you already know.</li>
 <li><strong>Each step starts with why.</strong> First the problem the step solves and the alternatives it rejects, then the code.</li>
 <li><strong>Type the code into your own repository.</strong> Every listing is a real file from a reference copy that was built and tested step by step. Typing it, rather than pasting, is slower and is how you notice the decisions in it.</li>
 <li><strong>★ marks your part.</strong> A few central functions are left for you. You get the file with that function's body empty, tests that fail, hints you can open one at a time, and a separate solution with an explanation.</li>
 <li><strong>Each step ends with a check.</strong> Run the commands and compare your output with the captured output on the page. Then tick the box at the end of the step; the sidebar remembers it in this browser.</li>
 </ul>
 <p>Your repository is the folder that holds <code>documents/</code>, the root of this project. You will add a Go module there. <code>documents/</code> has a module of its own, so the two never mix: <code>go test ./...</code> at the root skips it.</p>
-<p>If you get stuck, compare with the reference. From <code>documents/</code>, this writes the reference repository as it stands after any step, here step 03:</p>
-<pre class="commands">go run ./guides/tools/guidegen assemble m1 -through 03 -out /tmp/m1-after-03</pre>
+<p>If you get stuck, compare with the reference. From <code>documents/</code>, this writes the reference repository as it stands after any step, here step 05:</p>
+<pre class="commands">go run ./guides/tools/guidegen assemble m1 -through 05 -out /tmp/m1-after-05</pre>
 <p>You need Go 1.26 or later (<code>go version</code> tells you), a terminal and an editor. You should be able to read basic Go: functions, structs, slices, maps and methods. Everything else is explained where it is first used.</p>
+<p>Go detours, in the order you meet them. Their programs are in <code>documents/guides/m1-native-path/_detours</code>, a module of their own, so you can run and change them without touching your repository: change to that folder and run, say, <code>go run ./slices</code>.</p>
+<ul class="detourlist" data-detour-list></ul>
+<details class="detour" id="detour-newgo"><summary><small>Go detour</small><b>What changed in Go recently</b><span>min and max · range over an int · loop variables · math/rand/v2 · iterators · b.Loop</span></summary>
+<div class="detour-body">
+<p>The code in this guide uses a few features from the last several Go releases. If your Go is from before them, here they are in one program:</p>
+<pre class="listing" data-src="detours/newgo/main.go"></pre>
+<pre class="run" data-detour data-cmd="go run ./newgo"></pre>
+<ul>
+<li><strong>Go 1.21</strong> added the built-in <code>min</code> and <code>max</code>, and the <code>slices</code> and <code>maps</code> packages. Step 01's benchmark uses <code>max</code>; step 02's tests use <code>slices.Clone</code> and <code>slices.SortFunc</code>.</li>
+<li><strong>Go 1.22</strong> made <code>for i := range n</code> count from 0 to n − 1, gave each loop iteration its own copy of the loop variable, and added <code>math/rand/v2</code>. The loop-variable rule applies only in a module whose <code>go.mod</code> says <code>go 1.22</code> or later: one reason that line matters.</li>
+<li><strong>Go 1.23</strong> added range over functions, the iterators that <code>maps.Keys</code> returns. M1 never writes one, but the standard library returns them more and more.</li>
+<li><strong>Go 1.24</strong> added <code>b.Loop()</code> for benchmarks, used in step 01. Older code loops <code>for i := 0; i &lt; b.N; i++</code>.</li>
+<li><strong>Go 1.25</strong> added <code>sync.WaitGroup.Go</code> and <code>testing/synctest</code>, which tests concurrent code against a fake clock. M1 needs neither: its engine runs on one goroutine and keeps a clock of its own.</li>
+</ul>
+<p>A random generator made with a fixed seed, <code>rand.New(rand.NewPCG(42, 0))</code>, gives the same numbers on every run and every machine. That is how step 02's test shuffles 1,000 events and still fails the same way each time.</p>
+</div>
+</details>
 <div class="callout"><small>What this guide is, and is not</small>
 <p>Dendrite has a detailed <a href="../../spec/dendrite.html">specification</a> but no implementation yet. This guide builds one. Where it simplifies a rule to keep a step small, it says so and names what the full engine must add. Timings such as 4 ms are predictions the specification makes; the tests check that your code agrees with them.</p>
 </div>
@@ -121,6 +139,21 @@
 mkdir -p internal/model</pre>
 <pre class="listing" data-src="01-virtual-time/go.mod"></pre>
 <p><code>go mod init</code> writes the exact version of the Go you have, such as <code>go 1.26.4</code>. That works just as well as <code>go 1.26</code>. The module path, <code>dendrite</code>, is the prefix of every import: this part's package will be <code>dendrite/internal/model</code>. Everything but the command goes under <a data-term="internal-package"><code>internal/</code></a>, so only Dendrite itself can import it and every module stays free to change.</p>
+<details class="detour" id="detour-packages"><summary><small>Go detour</small><b>Modules, packages and exported names</b><span>go.mod · import paths · capital letters · internal/</span></summary>
+<div class="detour-body">
+<p>Go organises code at three levels, and Dendrite's layout follows from them.</p>
+<ul>
+<li><strong>A module</strong> is a tree of folders with a <code>go.mod</code> at the top. Its <code>module</code> line begins every import path inside it, and its <code>go</code> line is the language version the code is written for.</li>
+<li><strong>A package</strong> is one folder of <code>.go</code> files that all begin with the same <code>package</code> line. Files of one package see each other's names freely: privacy is between packages, never between files.</li>
+<li><strong>A name is exported</strong>, visible to other packages, when it begins with a capital letter. <code>model.Add</code> is exported; a function called <code>add</code> would not be. That is the whole of Go's access control: there is no <code>public</code> or <code>private</code>.</li>
+</ul>
+<p>A package's import path is the module path followed by its folder, and code names the package by the last element. The detours module is called <code>detours</code>, so the folder <code>packages/shapes</code> is imported as <code>detours/packages/shapes</code> and used as <code>shapes</code>:</p>
+<pre class="listing" data-src="detours/packages/shapes/shapes.go"></pre>
+<pre class="listing" data-src="detours/packages/main.go"></pre>
+<pre class="run" data-detour data-cmd="go run ./packages"></pre>
+<p>Uncomment the last line of <code>main</code> and the build fails with <code>undefined: shapes.perimeter</code>: outside its package, an unexported name does not exist at all. A folder named <code>internal</code> adds one more rule. Packages under it can be imported only by code inside the folder that holds <code>internal/</code>, which for Dendrite is the root of your repository, so Dendrite's packages are open to Dendrite and closed to everyone else. Finally, a package called <code>main</code> with a <code>func main()</code> builds a program; every other package is a library.</p>
+</div>
+</details>
 
 <h3 id="step-01-why-int">Why integer nanoseconds?</h3>
 <p>Go already has a type for "an amount of time": <code>time.Duration</code>, a count of nanoseconds in an <code>int64</code>. A virtual instant is the amount of time since the run started, so Dendrite uses the same type and calls it <code>model.Time</code>. 4 ms is the integer 4,000,000.</p>
@@ -134,10 +167,51 @@ mkdir -p internal/model</pre>
 <li><strong><code>ParseDuration</code> demands a unit.</strong> Go's own parser reads <code>"5"</code> as 5 nanoseconds, an easy way to make a database a million times too fast. Project files will go through this function in step 08.</li>
 <li><strong><code>Format</code> shows milliseconds without rounding.</strong> The specification stores nanoseconds and displays milliseconds. Integer division and remainder print 1.5 ms as exactly that, never as 1.4999999.</li>
 </ul>
-<p><code>model.Time</code> is an <strong>alias</strong> (<code>=</code>), so it is the same type as <code>time.Duration</code> and they mix freely. A distinct type, <code>type Time time.Duration</code>, would stop you adding two instants together by mistake, at the cost of a conversion at every boundary. For a simulator this small the alias reads better; a larger engine might choose the other way.</p>
+<details class="detour" id="detour-errors"><summary><small>Go detour</small><b>Errors are values</b><span>error · nil · sentinel errors · %w · errors.Is</span></summary>
+<div class="detour-body">
+<p><code>Add</code> can fail, so it returns two results: the sum and an <code>error</code>. That is how Go reports an expected failure. There are no exceptions, just a last result that the caller checks at once with <code>if err != nil</code>. <code>error</code> is an <a data-term="interface">interface</a> with one method, <code>Error() string</code>, and <code>nil</code> means nothing went wrong.</p>
+<pre class="listing" data-src="detours/errorvalues/main.go"></pre>
+<pre class="run" data-detour data-cmd="go run ./errorvalues"></pre>
+<ul>
+<li><strong>A sentinel</strong> is a package-level variable made once with <code>errors.New</code>, so callers can ask "was it this failure?". <code>model</code> has two, <code>ErrNegative</code> and <code>ErrOverflow</code>.</li>
+<li><strong><code>%w</code> wraps.</strong> <code>fmt.Errorf("loading …: %w", err)</code> makes a new error that adds context and keeps <code>err</code> inside. Each layer that passes an error up says what it was doing, so the message reads from the outside in.</li>
+<li><strong><code>errors.Is</code> looks through every layer</strong>, where <code>==</code> compares only the outermost one. That is why the run prints <code>false</code> and then <code>true</code>. <code>%v</code> copies the text and drops the link, so on the last line the cause is lost: wrap with <code>%w</code> whenever a caller might need it.</li>
+<li><strong>Messages</strong> start in lower case and end without a full stop, because they end up in the middle of longer ones.</li>
+</ul>
+<p>Dendrite leans on all of this. <code>TestAdd</code> checks for <code>ErrNegative</code> with <code>errors.Is</code>, step 03's engine wraps <code>ErrCausality</code> and <code>ErrLimit</code> with the details of what went wrong, and Part 9 turns failures into exit codes.</p>
+</div>
+</details>
+<p><code>model.Time</code> is an <strong><a data-term="type-alias">alias</a></strong> (<code>=</code>), so it is the same type as <code>time.Duration</code> and they mix freely. A distinct type, <code>type Time time.Duration</code>, would stop you adding two instants together by mistake, at the cost of a conversion at every boundary. For a simulator this small the alias reads better; a larger engine might choose the other way.</p>
+<details class="detour" id="detour-types"><summary><small>Go detour</small><b>Aliases, defined types and constants</b><span>type X = Y · type X Y · untyped constants · conversions</span></summary>
+<div class="detour-body">
+<p><code>time.Duration</code> is itself declared as <code>type Duration int64</code>, a <em>defined type</em>: a new type built on <code>int64</code>, with methods of its own, such as the <code>String</code> that prints <code>4ms</code>. There are two ways to give it a second name, and they behave differently:</p>
+<pre class="listing" data-src="detours/types/main.go"></pre>
+<pre class="run" data-detour data-cmd="go run ./types"></pre>
+<ul>
+<li><strong>The alias</strong>, <code>type Alias = time.Duration</code>, is the same type under another name. It needs no conversion and keeps every method, so it prints as <code>4ms</code>.</li>
+<li><strong>The defined type</strong>, <code>type Defined time.Duration</code>, shares only the representation. It needs a conversion, <code>Defined(d)</code>, and starts with no methods at all, so it prints as the bare number <code>4000000</code>.</li>
+<li><strong>A constant such as <code>3</code> is untyped</strong>: it takes whatever type the expression needs, so <code>3 * time.Millisecond</code> is a duration. A variable already has a type, and Go never converts between types for you. With <code>k := 3</code>, <code>k * time.Millisecond</code> fails to compile with <code>mismatched types int and time.Duration</code>; write <code>time.Duration(k) * time.Millisecond</code>.</li>
+</ul>
+<p>The tests write their durations the same way: <code>1500 * time.Microsecond</code> is exactly 1.5 ms, and prints as <code>1.5ms</code>.</p>
+</div>
+</details>
 
 <h3 id="step-01-check">Check it</h3>
-<p>The tests check the three decisions. The last function is a benchmark, which <code>go test ./...</code> compiles but never runs: it measures the problem this step avoids.</p>
+<details class="detour" id="detour-tests"><summary><small>Go detour</small><b>Tests, tables and benchmarks</b><span>_test.go · t.Errorf · t.Run · -run · b.Loop</span></summary>
+<div class="detour-body">
+<p><code>go test</code> compiles each package together with its <code>_test.go</code> files, which usually share its package line, so tests can call unexported functions. It then runs every <code>func TestXxx(t *testing.T)</code> and prints <code>ok</code> or the failures.</p>
+<ul>
+<li><strong><code>t.Errorf</code></strong> records a failure and carries on, so one run reports every broken case. <strong><code>t.Fatalf</code></strong> records it and stops the test, for when the checks after it would make no sense.</li>
+<li><strong>A <a data-term="table-test">table-driven test</a></strong> lists its cases as data and checks them in one loop. Step 01 keeps its tables in maps from input to expected result. Go deliberately visits a map in a different order on each run, which does no harm when the cases are independent.</li>
+<li><strong><code>t.Run(name, func(t *testing.T) {…})</code></strong> makes each case a subtest with its own name. <code>-v</code> lists them, and <code>-run</code> takes a regular expression that picks tests, such as <code>-run 'TestClamp/below'</code>. <code>-run '^$'</code> matches no test at all, which is how step 01 runs only its benchmark.</li>
+</ul>
+<pre class="listing" data-src="detours/tables/clamp.go"></pre>
+<pre class="listing" data-src="detours/tables/clamp_test.go"></pre>
+<pre class="run" data-detour data-cmd="go test -v ./tables"></pre>
+<p>A benchmark, <code>func BenchmarkXxx(b *testing.B)</code>, runs only when <code>-bench</code> picks it. Its body loops <code>for b.Loop()</code>, and the testing package decides how many times. <code>b.ReportMetric</code> adds a column of your own, as <code>µs-late/op</code> does in step 01. Try <code>go test -run '^$' -bench Clamp ./tables</code> and compare its time per operation with the sleep below.</p>
+</div>
+</details>
+<p>The tests check the three decisions, two of them as small tables of cases. The last function is a benchmark, which <code>go test ./...</code> compiles but never runs: it measures the problem this step avoids.</p>
 <pre class="listing" data-src="01-virtual-time/internal/model/time_test.go" data-full data-summary="Show internal/model/time_test.go"></pre>
 <pre class="run" data-cmd="go test ./..."></pre>
 <p>Now measure what sleeping would have cost. The benchmark sleeps for 1 ms two hundred times and reports how late it woke up, on average and at worst:</p>
@@ -171,8 +245,23 @@ mkdir -p internal/model</pre>
 <p>The heap wins because it promises less. A sorted list keeps every event in order, which is more than the loop needs; a heap keeps only the earliest in its place, and that is <a data-term="big-o">O(log n)</a> work instead of O(n). One structure does better still when thousands of events share an instant, the <a data-term="calendar-queue">calendar queue</a>, but it needs tuning that a heap never does.</p>
 <div class="side"><small>On the side · a binary heap</small>
 <p>A heap is a tree with one rule: every parent comes before its children. The smallest event is therefore always at the top, and nothing else about the order is promised. It is stored in a plain slice: the children of position <em>i</em> sit at 2<em>i</em> + 1 and 2<em>i</em> + 2. Adding an event appends it at the end and swaps it upwards while it beats its parent. Removing the top moves the last element to the top and swaps it downwards past any child that beats it. Each swap climbs or descends one level, and a heap of 500,000 events has 19 levels.</p>
-<p>Go's <a data-term="container-heap"><code>container/heap</code></a> package does the swapping. You supply a slice type with five methods: <code>Len</code>, <code>Less</code> and <code>Swap</code> to compare and move elements, and <code>Push</code> and <code>Pop</code> to grow and shrink the slice.</p>
+<p>Go's <a data-term="container-heap"><code>container/heap</code></a> package does the swapping. You supply a slice type that satisfies its <a data-term="interface">interface</a>, five methods: <code>Len</code>, <code>Less</code> and <code>Swap</code> to compare and move elements, and <code>Push</code> and <code>Pop</code> to grow and shrink the slice.</p>
 </div>
+
+<details class="detour" id="detour-interfaces"><summary><small>Go detour</small><b>Interfaces, any and type assertions</b><span>implicit interfaces · heap.Interface · any · x.(T)</span></summary>
+<div class="detour-body">
+<p>An <a data-term="interface">interface</a> type is a list of methods. A type that has those methods satisfies it without saying so: Go has no <code>implements</code>. That is how <code>container/heap</code> can arrange your events without knowing what an event is. This slice of ints has the five methods <code>heap.Interface</code> asks for:</p>
+<pre class="listing" data-src="detours/interfaces/main.go"></pre>
+<pre class="run" data-detour data-cmd="go run ./interfaces"></pre>
+<ul>
+<li><strong>A heap keeps only its top in order.</strong> The slice as stored is <code>[1 2 8 5 3]</code>: every parent beats its children, and nothing more is promised. Popping still yields 1, 2, 3, 5, 8.</li>
+<li><strong>Call <code>heap.Push</code> and <code>heap.Pop</code>, never your own methods.</strong> The package functions call your <code>Push</code> or <code>Pop</code> and then repair the heap with your <code>Less</code> and <code>Swap</code>.</li>
+<li><strong><code>any</code></strong> is another name for <code>interface{}</code>, the interface with no methods, which every type satisfies. <code>Push</code> and <code>Pop</code> use it because <code>container/heap</code> is older than Go's generics and has to accept any element.</li>
+<li><strong>A type assertion</strong> takes the concrete value back out. <code>v.(int)</code> panics if <code>v</code> holds something else; <code>s, ok := v.(string)</code> reports through <code>ok</code> instead. The queue uses the first form, <code>x.(*Event)</code>, because only events ever go in: a panic there would be a bug in the engine, not a case to handle.</li>
+<li><strong><code>var _ heap.Interface = (*ints)(nil)</code></strong> costs nothing at run time and fails the build if a method goes missing. It names the pointer type because <code>Push</code> and <code>Pop</code> have pointer receivers: <code>*ints</code> satisfies the interface and <code>ints</code> does not. That is why you always pass <code>&amp;q</code>.</li>
+</ul>
+</div>
+</details>
 
 <h3 id="step-02-why-total">Why must the order be total?</h3>
 <p>Costs in Dendrite are whole milliseconds, so events tie all the time. Suppose A sends a request with a 20 ms deadline, and the reply finishes processing at exactly 20 ms. Did the call succeed or time out? A heap holding two events with equal keys returns whichever its internal layout puts on top, and that layout depends on every other event in it. A harmless change elsewhere could flip the result, and nobody could explain why.</p>
@@ -203,13 +292,55 @@ mkdir -p internal/model</pre>
 <p>Create the engine package. Below is <code>queue.go</code> as you should type it, with the body of <code>less</code> left for you. Everything else in the file is complete.</p>
 <pre class="commands">mkdir -p internal/engine</pre>
 <pre class="listing" data-src="02-same-instant/_gaps/internal/engine/queue.go"></pre>
+<details class="detour" id="detour-enums"><summary><small>Go detour</small><b>Named constants with iota, and String methods</b><span>type Phase uint8 · iota · fmt.Stringer · %v and %d</span></summary>
+<div class="detour-body">
+<p>Go has no enum keyword. The phases are a defined integer type, <code>type Phase uint8</code>, and a block of constants numbered with <a data-term="iota"><code>iota</code></a>. Here is the same pattern with three phases:</p>
+<pre class="listing" data-src="detours/enums/main.go"></pre>
+<pre class="run" data-detour data-cmd="go run ./enums"></pre>
+<ul>
+<li><strong><code>iota</code></strong> is 0 on the first line of a <code>const</code> block and one more on each line after it. A line holding only a name repeats the expression above it with the new <code>iota</code>, so <code>PhaseExpire</code> is 2.</li>
+<li><strong>Starting at 1</strong> keeps 0, the <a data-term="zero-value">zero value</a>, free. An event whose phase was never set prints as <code>?</code> and stands out, instead of passing for a scenario event.</li>
+<li><strong><code>String()</code></strong> makes <code>Phase</code> a <code>fmt.Stringer</code>, so <code>%v</code> and <code>%s</code> print its name while <code>%d</code> still prints the number. The queue's tests print phases with <code>%s</code> when they fail.</li>
+<li><strong>Because phases are numbers</strong>, <code>a.Phase &lt; b.Phase</code> compares them in the order the constants were declared. Your <code>less</code> relies on exactly that.</li>
+</ul>
+<p>One trap if you write a <code>String</code> method of your own: never format the receiver with <code>%v</code> or <code>%s</code> inside it. That calls <code>String</code> again, for ever. Convert it first, as in <code>fmt.Sprintf("Phase(%d)", uint8(p))</code>.</p>
+</div>
+</details>
 <p>Four details are worth reading slowly.</p>
 <ul>
-<li><strong><code>Push</code> and <code>Pop</code> have <a data-term="pointer-receiver">pointer receivers</a></strong>, <code>*queue</code>, while the other three take <code>queue</code>. Appending or shortening a slice produces a new slice header, and only a pointer lets the method store it back in the caller's variable.</li>
+<li><strong><code>Push</code> and <code>Pop</code> have <a data-term="pointer-receiver">pointer receivers</a></strong>, <code>*queue</code>, while the other three take <code>queue</code>. Appending or shortening a slice produces a new <a data-term="slice-header">slice header</a>, and only a pointer lets the method store it back in the caller's variable.</li>
 <li><strong><code>Pop</code> removes the last element, not the first.</strong> By the time <code>container/heap</code> calls it, the library has already swapped the smallest event to the end and repaired the heap. Calling <code>q.Pop()</code> yourself would skip that work. Always call <code>heap.Pop(&amp;q)</code>.</li>
 <li><strong><code>old[n] = nil</code></strong> clears the slot the event leaves. The slice's backing array would otherwise keep pointing at it, and the garbage collector could never free it or the message it carries.</li>
-<li><strong><code>Do</code> returns an error.</strong> An event whose work fails, such as a handler with a bug, must stop the run rather than leave the world half-changed. Step 03's loop returns that error.</li>
+<li><strong><code>Do</code> returns an <a data-term="error-value">error</a>.</strong> An event whose work fails, such as a handler with a bug, must stop the run rather than leave the world half-changed. Step 03's loop returns that error.</li>
 </ul>
+
+<details class="detour" id="detour-slices"><summary><small>Go detour</small><b>Slices are views of arrays</b><span>header · len and cap · append · shortening · the slices package</span></summary>
+<div class="detour-body">
+<p>A slice is not an array. It is a <a data-term="slice-header">header</a> of three words: a pointer into an underlying array, a length and a capacity. Copying a slice copies the header, and the copies share the array. Follow the run line by line:</p>
+<pre class="listing" data-src="detours/slices/main.go"></pre>
+<pre class="run" data-detour data-cmd="go run ./slices"></pre>
+<ul>
+<li><strong><code>b := append(a, 1)</code></strong> found room, so it wrote into <code>a</code>'s array and returned a longer header. Setting <code>b[0]</code> changed <code>a[0]</code> too.</li>
+<li><strong><code>c := append(b, 2)</code></strong> found none. It allocated a larger array, copied the elements and returned a header pointing there, so <code>c[0] = 7</code> left <code>b</code> alone. How much larger is the runtime's choice; here the capacity went from 4 to 8. You cannot tell in advance which case you will get, so always keep the result: <code>s = append(s, x)</code>.</li>
+<li><strong>Shortening erases nothing.</strong> <code>events[:len(events)-1]</code> changes only the length. The last element still sits in the array, still pointing at its value, so the garbage collector cannot free that value. That is the reason for <code>old[n] = nil</code> in <code>Pop</code>.</li>
+</ul>
+<p>The standard <code>slices</code> package holds the everyday operations. The queue's tests use two. <code>slices.Clone</code> copies the elements into a new array, so sorting the copy cannot disturb the original. <code>slices.SortFunc</code> sorts with a function that returns a negative number, zero or a positive number as <code>a</code> comes before, ties with or comes after <code>b</code>.</p>
+</div>
+</details>
+<details class="detour" id="detour-receivers"><summary><small>Go detour</small><b>Value and pointer receivers</b><span>func (s T) · func (s *T) · the automatic &amp;</span></summary>
+<div class="detour-body">
+<p>A method's receiver is an ordinary parameter, and Go passes parameters by copying them. For a slice type, a value receiver gets a copy of the header, and a pointer receiver gets the address of the caller's variable:</p>
+<pre class="listing" data-src="detours/receivers/main.go"></pre>
+<pre class="run" data-detour data-cmd="go run ./receivers"></pre>
+<ul>
+<li><strong><code>Len</code></strong> only reads, so a copy is enough.</li>
+<li><strong><code>swap</code></strong> writes elements through the copied header into the shared array, so a value receiver works, as it does for the queue's <code>Swap</code>.</li>
+<li><strong><code>pushCopy</code></strong> appends to its own copy of the header. The new header is lost when the method returns, and the caller's stack is still empty.</li>
+<li><strong><code>push</code></strong> stores the new header back through the pointer, <code>*s = append(*s, x)</code>, exactly as the queue's <code>Push</code> does.</li>
+</ul>
+<p>You write <code>s.push(1)</code>, not <code>(&amp;s).push(1)</code>, because Go takes a variable's address for you when a method needs a pointer. It cannot do that for a value with no address, such as a map element or a function's result. Go's usual advice is one kind of receiver per type; slice types used with <code>container/heap</code> are the well-known exception, and the package's own example mixes them in the same way. A struct with state, such as step 03's <code>Engine</code>, takes a pointer in every method, so no method ever works on a stale copy.</p>
+</div>
+</details>
 
 <div class="exercise" id="step-02-turn"><small>★ Your turn</small>
 <h3 id="step-02-less">Write <code>less</code></h3>
@@ -257,7 +388,20 @@ mkdir -p internal/model</pre>
 <p>An event scheduled for an instant that has already passed would run after events it should have preceded: an effect before its cause. The same holds for an earlier phase of the current instant: a deadline scheduled during the arrival phase of 20 ms would run after replies that it should have beaten. The engine refuses both with an error, the <a data-term="causality">causality rule</a>. The specification counts such a request as a bug to report, never something to fix by quietly adding a nanosecond.</p>
 
 <h3 id="step-03-why-between">Why stop only between events?</h3>
-<p>A run must be stoppable: Ctrl-C, or a test's deadline. But an event can change several things, such as freeing a core and committing a write, and stopping halfway would leave the world inconsistent. So the loop checks for <a data-term="cancellation">cancellation</a> only between events, through a <code>context.Context</code>. A run also stops by itself at its <a data-term="horizon">horizon</a>, the instant it was asked to run until, including events due exactly then.</p>
+<p>A run must be stoppable: Ctrl-C, or a test's deadline. But an event can change several things, such as freeing a core and committing a write, and stopping halfway would leave the world inconsistent. So the loop checks for <a data-term="cancellation">cancellation</a> only between events, through a <a data-term="context"><code>context.Context</code></a>. A run also stops by itself at its <a data-term="horizon">horizon</a>, the instant it was asked to run until, including events due exactly then.</p>
+<details class="detour" id="detour-contexts"><summary><small>Go detour</small><b>context, cancellation and defer</b><span>context.Context · WithCancel · ctx.Err() · defer</span></summary>
+<div class="detour-body">
+<p>A <a data-term="context"><code>context.Context</code></a> is how Go code asks other code to stop. Whoever starts the work creates the context and keeps its cancel function; the work itself only watches. This worker checks between steps, exactly as <code>Run</code> checks between events:</p>
+<pre class="listing" data-src="detours/contexts/main.go"></pre>
+<pre class="run" data-detour data-cmd="go run ./contexts"></pre>
+<ul>
+<li><strong><code>context.Background()</code></strong> is the root, never cancelled. <code>WithCancel</code> derives a child and a function that cancels it; <code>WithTimeout</code> derives one that also cancels itself when its time is up. Cancelling a parent cancels all its children.</li>
+<li><strong><code>ctx.Err()</code></strong> returns nil while the context is live, then <code>context.Canceled</code> or <code>context.DeadlineExceeded</code>. Wrapped with <code>%w</code>, it can still be tested with <code>errors.Is</code>, as the run shows. Code that blocks, such as waiting on a channel, watches <code>ctx.Done()</code> in a <code>select</code> instead; the engine never blocks, so <code>Err</code> is all it needs.</li>
+<li><strong><a data-term="defer"><code>defer cancel()</code></a></strong> releases the context however the function returns. <code>go vet</code> reports a cancel function that some path never calls, and it would report <code>TestCancellingStopsBetweenEvents</code> without its <code>defer</code>. Deferred calls run last first, after the function's final line, as the end of the run shows.</li>
+<li><strong>By convention</strong> a context is the first parameter, named <code>ctx</code>, and is passed along rather than kept in a struct. <code>Run(ctx, until)</code> follows that.</li>
+</ul>
+</div>
+</details>
 
 <h3 id="step-03-why-limits">Why limits?</h3>
 <p>A model with a mistake can create events for ever. A service that answers itself with no delay schedules a new event at the same instant every time it runs, so the clock never moves and the loop never ends. A burst can also leave more events pending than memory holds. The engine enforces the specification's proposed <a data-term="host-limit">host limits</a>, 500,000 pending events and 250,000 at one instant, and turns either into an error instead of a hang.</p>
@@ -272,12 +416,40 @@ mkdir -p internal/model</pre>
 <li><strong><code>Trace</code></strong> is called for every event, in order. It is how a test, and later a report, shows the chain of causes behind a result.</li>
 <li><strong><code>Stats</code></strong> counts events run and the most ever pending. Step 12 uses them to report the cost of a 5,000-request burst, so the engine records them from the start and is never edited again.</li>
 </ul>
+<details class="detour" id="detour-structs"><summary><small>Go detour</small><b>Structs, zero values and constructors</b><span>zero values · Limits{} · New · *Engine · %+v</span></summary>
+<div class="detour-body">
+<p>Every Go type has a <a data-term="zero-value">zero value</a>, and good Go makes it useful: <code>var q queue</code> is an empty heap, ready to use. <code>Limits</code> goes one step further, because a zero field means "use the default". Callers write only what they want to change. Here is the same shape, cut down:</p>
+<pre class="listing" data-src="detours/structs/main.go"></pre>
+<pre class="run" data-detour data-cmd="go run ./structs"></pre>
+<ul>
+<li><strong><code>Limits{Pending: 2}</code></strong> names the fields it sets, and the rest stay zero. Prefer named fields to positional ones, <code>Limits{2, 0}</code>, which quietly change meaning when a field is added.</li>
+<li><strong>A constructor is an ordinary function</strong>, by convention <code>New</code> or <code>NewThing</code>. <code>engine.New</code> exists because an engine needs its defaults filled in before it is used.</li>
+<li><strong>It returns a pointer</strong>, <code>*Engine</code>, because an engine has identity: one clock, one queue. Copying the pointer shares the engine, as the last line shows. Copying an <code>Engine</code> value would make a second clock that drifts away from the first.</li>
+<li><strong>Exported fields</strong>, such as <code>Limits.Pending</code> and <code>Engine.Trace</code>, are part of the API. <strong>Unexported fields</strong>, such as <code>now</code> and <code>events</code>, can be changed only by the engine's own methods. That is how <code>Schedule</code> can promise the causality rule: no other package can push onto the queue.</li>
+<li><strong><code>%+v</code></strong> prints a struct with its field names, which is why step 03's tests print <code>stats = %+v</code> when they fail.</li>
+</ul>
+</div>
+</details>
 <details class="checkpoint"><summary>Predict: in TestEventsScheduleEvents below, each event schedules the next one. What is the most events ever pending at once?</summary>
 <div><p>One. Each event is popped before it runs, so the queue is empty while it runs, and it schedules exactly one successor. The trace shows the clock at 0, 1, 2, 3 and 4 ms, the E1 timeline, without anything waiting. The test checks <code>PeakPending</code> is 1.</p></div>
 </details>
 
 <h3 id="step-03-check">Check it</h3>
-<p>Each test is named after the rule it checks: the clock jumps, events schedule events, the horizon is inclusive, nothing runs before the current event, cancelling stops between events, an event's error stops the run, and limits stop runaway runs.</p>
+<p>Each test is named after the rule it checks: the clock jumps, events schedule events, the horizon is inclusive, nothing runs before the current event, cancelling stops between events, an event's error stops the run, and limits stop runaway runs. Most of them build their events from <a data-term="closure">closures</a>.</p>
+<details class="detour" id="detour-closures"><summary><small>Go detour</small><b>Functions as values, and closures</b><span>func types · closures · building a chain · recursion</span></summary>
+<div class="detour-body">
+<p>In Go a function is a value with a type, such as <code>func() error</code>. <code>Event.Do</code> holds one, so scheduling an event stores a piece of work for later. Most of those functions are <a data-term="closure">closures</a>: function literals that use variables from the code around them.</p>
+<pre class="listing" data-src="detours/closures/main.go"></pre>
+<pre class="run" data-detour data-cmd="go run ./closures"></pre>
+<ul>
+<li><strong>A closure captures variables, not values.</strong> <code>tick</code> changes <code>count</code> itself, so <code>main</code> sees 2. Each closure made in the loop captured that iteration's own <code>name</code>, which Go 1.22 and later guarantee.</li>
+<li><strong>Running stored functions in order, stopping at the first error,</strong> is the engine's loop in miniature.</li>
+<li><strong>A function that returns a function</strong> builds a chain. <code>then("send", then("arrive", …))</code> has the shape of <code>TestEventsScheduleEvents</code>, where each <code>step</code> returns an event body that schedules the next event.</li>
+<li><strong>A closure that calls itself</strong> must be declared first, <code>var countdown func(n int)</code>, so its body can name it.</li>
+</ul>
+<p>One more detail in the tests below: <code>trace</code> returns <code>*[]string</code>, not <code>[]string</code>. Its closure appends to <code>got</code>, which replaces that variable's <a data-term="slice-header">slice header</a> again and again. A header returned at the start would stay empty; a pointer to the variable sees every append.</p>
+</div>
+</details>
 <pre class="listing" data-src="03-time-passes/internal/engine/engine_test.go" data-full data-summary="Show internal/engine/engine_test.go"></pre>
 <pre class="run" data-cmd="go test ./..."></pre>
 <div class="recap"><small>The engine is finished</small>
@@ -293,6 +465,241 @@ mkdir -p internal/model</pre>
 <p><em>Simplified for now:</em> the specification's loop also paces a run to the wall clock for people watching it, and parks an idle continuous run until something arrives. Both belong to the browser workspace, M5. Every M1 run is a headless run to a horizon, which skips pacing.</p>
 </div>
 <p class="runnote">Part 2 is finished: the engine is done. Part 3 builds the first module on top of it, a service's cores and mailbox.</p>
+</section>
+
+<!-- ================================================================ step 04 · part 3 · resources -->
+<section id="step-04" class="chapter step" data-step="04-work-waits" data-part="Part 3 · resources" data-title="Cores and the mailbox">
+<span class="stepno">Part 3 · resources · Step 04</span>
+<h2 id="step-04-q">Where does work wait?</h2>
+<figure class="chartbox where" data-draw="where" data-upto="04" data-alt="Module map: resources is built in this step; engine and model are finished."></figure>
+<p>In E1, B spends 1 ms on m1. Nothing else wants B at that moment, so m1 starts the instant it arrives. Send B six requests at once and that stops being true. This step builds the module that decides what happens then: a service's <a data-term="cpu-core">cores</a> and its <a data-term="mailbox">mailbox</a>.</p>
+
+<h3 id="step-04-why-limit">Why give a service a limit at all?</h3>
+<p>A service with no limit starts every request the instant it arrives. Its latency is then the same at one request a second as at a million: the cost of the work, and nothing more. Real latency does not behave like that. Much of it, and many outages, come from a service that has more work than it can do at once, so that work has to wait. A model without a limit cannot show either.</p>
+<p>So each Dendrite service has a fixed number of cores. One operation holds one core for its cost, in <a data-term="virtual-time">virtual time</a>, and while every core is busy, new work must go somewhere else.</p>
+
+<h3 id="step-04-why-mailbox">Why does a service need a mailbox?</h3>
+<p>A request that arrives while every core is busy has four possible fates:</p>
+<div class="scroll table" tabindex="0"><table class="versus">
+<thead><tr><th>Policy</th><th>The sender sees</th><th>Under too much load, for a long time</th></tr></thead>
+<tbody>
+<tr><td>Turn it away at once</td><td>A fast refusal, even after a one-off burst a moment's wait would have absorbed</td><td>Stable, but bursts are wasted</td></tr>
+<tr><td>Make the sender wait: <a data-term="backpressure">backpressure</a></td><td>Nothing, until a core frees; the sender is stuck meanwhile</td><td>The wait spreads to everyone who calls the sender</td></tr>
+<tr><td>Hold it in a queue with no limit</td><td>A slow answer</td><td>The queue, and every request's wait, grow without end</td></tr>
+<tr class="chosen"><td>Hold it in a bounded queue, the mailbox ✓</td><td>A slow answer while there is room, a refusal after that</td><td>The wait has a ceiling, and the excess is counted as <a data-term="overload">overload</a></td></tr>
+</tbody></table></div>
+<p>The bounded queue absorbs bursts like an unbounded one and stays stable under sustained overload like an immediate refusal. It also keeps the problem where it is. An overloaded service shows up in its own counts, rather than as mysterious slowness in the services that call it.</p>
+
+<h3 id="step-04-why-fifo">Why first in, first out?</h3>
+<p>When a core frees, which waiting request gets it? Dendrite takes the oldest: the mailbox is <a data-term="fifo">first in, first out</a>. Nobody is overtaken, every request's wait depends only on what arrived before it, and the order is the same on every run. Other policies exist and have their uses. Last in, first out serves the newest request, whose caller is most likely still waiting; priorities serve important work first. Each changes <em>who</em> waits. None changes how much waiting there is, and FIFO is the one whose result a reader can predict by hand.</p>
+
+<h3 id="step-04-why-bound">Why a bound?</h3>
+<p>The specification's example has four slots at 20 ms per operation, so it can complete 200 operations a second. At 300 arrivals a second, 100 more arrive every second than finish, and 100 waiting places fill in roughly one second. Without the bound the queue would keep growing by 100 a second. After ten seconds 1,000 requests would wait, and the newest would wait 5 s, since 1,000 requests at 200 a second take 5 s to drain. Nobody wants an answer that late, and the work done for it would be wasted. With the bound, the <a data-term="queueing-delay">queueing delay</a> has a ceiling, here half a second, and everything beyond it is rejected and counted.</p>
+<div class="side"><small>On the side · utilisation</small>
+<p>A service's <a data-term="utilisation">utilisation</a> is the fraction of time its cores are busy: offered work divided by capacity. The example above runs at 150%, so its queue must grow. Below 100% a queue forms only when arrivals bunch together, and it drains in the gaps between bunches. The busier the cores, the fewer and shorter those gaps, so queueing delay climbs steeply well before the cores are full. That is how a busy service can be slow while doing nothing wrong.</p>
+</div>
+
+<h3 id="step-04-why-phase">Why admit in a phase of its own?</h3>
+<p>Suppose B has one core, and at 20 ms three things happen: B's current operation finishes, the reply to a call B made earlier arrives, and a new request arrives. Who gets the core? If each arrival grabbed a free core the moment its event ran, the reply and the request would race for it, and the winner would be whichever event had been scheduled first: a detail of the rest of the model, not a rule. The reply could lose to a newcomer, and work B had already accepted would wait behind work it had not.</p>
+<p>So arrivals never start work themselves. They are held until <a data-term="phase">phase</a> 5, admission, when every completion and every arrival of the instant is in. One <a data-term="admission">admission</a> then hands out the free cores in a fixed order:</p>
+<ol>
+<li><strong><a data-term="continuation">Continuations</a></strong>, such as the reply to a call B made. They belong to requests B has already accepted, so they never wait in the mailbox and are never refused.</li>
+<li><strong>The mailbox</strong>, oldest first. These requests were here before anything new.</li>
+<li><strong>This instant's arrivals</strong>, in <a data-term="sequence-number">sequence</a> order. Those that find no free core wait in the mailbox if it has room, and are turned away if it has none. When too many arrive at once, the last to arrive are the ones turned away.</li>
+</ol>
+<p>The order of the phases does real work here. Completions run in phase 3, so the core B frees at 20 ms is already free when the arrivals of 20 ms are considered. In the lab below, two cores fed two requests every millisecond never queue: each pair of cores frees at the very instant the next pair arrives.</p>
+<details class="checkpoint"><summary>Predict: a service with 2 cores and 2 mailbox places receives 6 requests at 0 ms, each costing 1 ms. When does each finish, and which are turned away?</summary>
+<div><p>r1 and r2 take the cores at 0 ms and finish at 1 ms. r3 and r4 wait in the mailbox, start at 1 ms and finish at 2 ms, after 1 ms of queueing delay each. r5 and r6 arrive last, find no core and no place, and are turned away at 0 ms. <code>TestBurstIntoTwoCores</code> below checks exactly this.</p></div>
+</details>
+<p>The lab runs this module's rule by hand. Each request costs 1 ms. Start with the burst, then try three requests every millisecond, more than two cores can finish, and watch the mailbox fill and the refusals begin. Two every millisecond is exactly what two cores can do: thanks to the phase order, nothing ever waits.</p>
+<figure class="lab" data-figure="mailbox"></figure>
+
+<h3 id="step-04-cpu">The CPU</h3>
+<p>Create the package. Below is <code>cpu.go</code> as you should type it, with the body of <code>admit</code> left for you. Everything else in the file is complete.</p>
+<pre class="commands">mkdir -p internal/resources</pre>
+<pre class="listing" data-src="04-work-waits/_gaps/internal/resources/cpu.go"></pre>
+<p>What each part is for:</p>
+<ul>
+<li><strong><code>Request</code> and <code>Continue</code></strong> start nothing. They put the job on the right list and call <code>wake</code>. The CPU knows nothing about messages: the service that owns it, built in step 07, decides what a job is, and what <code>Done</code> and <code>Reject</code> do.</li>
+<li><strong><code>wake</code></strong> schedules one admission in the admit phase of the current instant, and the <code>admitting</code> flag makes every later call at that instant share it. Six arrivals at 0 ms make one admission, not six.</li>
+<li><strong><code>start</code></strong> takes a core and schedules the job's completion <code>Cost</code> later, in the complete phase. That is all a core is: a count, and an event that gives it back.</li>
+<li><strong><code>finish</code></strong> gives the core back, runs <code>Done</code> and, if anything is waiting, asks for an admission at this instant. A core is never idle while work waits for it.</li>
+<li><strong><code>pop</code></strong> takes the oldest job off a queue kept in a slice, and clears the slot it leaves.</li>
+<li><strong><code>Stats</code></strong> counts jobs started, completed and turned away, and the longest the mailbox has been. Later steps report them.</li>
+</ul>
+<details class="detour" id="detour-queues"><summary><small>Go detour</small><b>A queue from a slice</b><span>append at the back · reslice at the front · clearing the slot · capacity</span></summary>
+<div class="detour-body">
+<p>The mailbox is a plain slice used as a <a data-term="slice-queue">queue</a>: <code>append</code> adds at the back, and taking <code>q[1:]</code> removes from the front. Both are cheap, and there are two details worth seeing. This program pushes three jobs, pops one and pushes two more, printing the length and capacity each time:</p>
+<pre class="listing" data-src="detours/queues/main.go"></pre>
+<pre class="run" data-detour data-cmd="go run ./queues"></pre>
+<ul>
+<li><strong>Popping moves the start of the slice, not the elements.</strong> <code>q[1:]</code> is a new <a data-term="slice-header">header</a> pointing one element further into the same array. Nothing is copied, which is why it is cheap.</li>
+<li><strong>The array still holds what was popped.</strong> The slice no longer reaches the first slot, but the array behind it does, and a pointer left there keeps its job alive for the garbage collector. <code>pop</code> clears the slot first, and the run shows it is empty. <code>cpu.go</code>'s <code>pop</code> does the same with <code>Job{}</code>, which also drops the job's <code>Done</code> and <code>Reject</code> functions and everything they captured.</li>
+<li><strong>The room in front is lost.</strong> Capacity fell from 4 to 3 when r1 was popped, because a slice can only grow at its end. When r5 found no room, <code>append</code> copied the queue to a new, larger array, here with capacity 6, and the old array, empty front slot and all, became garbage.</li>
+</ul>
+<p>So a slice queue copies itself now and then, and its total work is still proportional to the number of jobs. A mailbox holds a few hundred jobs at most, so the copies are cheap. <code>container/list</code>, or a ring buffer that wraps round inside a fixed array, would avoid them, at the cost of more code to get right.</p>
+</div>
+</details>
+
+<p>The tests for <code>admit</code> end with an example: a test that runs the burst above and compares what it printed with the comment at its end.</p>
+<details class="detour" id="detour-examples"><summary><small>Go detour</small><b>Examples that are tests</b><span>func ExampleX · // Output: · package x_test · got and want</span></summary>
+<div class="detour-body">
+<p>A <a data-term="example-test">testable example</a> is a function in a <code>_test.go</code> file whose name starts with <code>Example</code> and whose body ends with an <code>// Output:</code> comment. <code>go test</code> runs it and compares what it printed with the comment. Here is a small function, the guide's millisecond format, and three examples for it:</p>
+<pre class="listing" data-src="detours/examples/millis.go"></pre>
+<pre class="listing" data-src="detours/examples/millis_test.go"></pre>
+<pre class="run" data-detour data-cmd="go test -v ./examples"></pre>
+<ul>
+<li><strong>The name says what it documents.</strong> <code>ExampleMillis</code> is the example for <code>Millis</code>, and documentation sites such as pkg.go.dev show it beside <code>Millis</code>. A suffix after an underscore, starting with a lower-case letter, adds another: <code>ExampleMillis_nanosecond</code>. The examples in this step are <code>ExampleCPU</code>, and in the next <code>ExampleNetwork</code>.</li>
+<li><strong>The comparison is exact</strong>, except for spaces at the very start and end. Change the comment's <code>1.5 ms</code> to <code>1.50 ms</code> and the example fails, printing <code>got:</code> with what it printed and <code>want:</code> with what the comment says.</li>
+<li><strong><code>// Unordered output:</code></strong> accepts the lines in any order, for output that comes from ranging over a map. The guide's examples never need it.</li>
+<li><strong>No comment, no run.</strong> An example without an output comment is compiled but never run.</li>
+<li><strong><code>package examples_test</code></strong> is an external test package: it imports <code>examples</code> as any other code would, and sees only what is exported. <code>cpu_test.go</code> does the same with <code>package resources_test</code>, so its tests use the CPU exactly as step 07's services will.</li>
+</ul>
+</div>
+</details>
+
+<div class="exercise" id="step-04-turn"><small>★ Your turn</small>
+<h3 id="step-04-admit">Write <code>admit</code></h3>
+<p>Fill in the body of <code>admit</code> so that free cores go to continuations, then the mailbox, then this instant's arrivals, and arrivals that find no core wait or are turned away. About twenty lines. First add the tests beside it, run them and watch them fail:</p>
+<pre class="listing" data-src="04-work-waits/internal/resources/cpu_test.go" data-full data-summary="Show internal/resources/cpu_test.go · the tests for admit"></pre>
+<pre class="run" data-cmd="go test ./internal/resources" data-gaps></pre>
+<p>Each failure says which rule it checks and shows what happened beside what should have. The tests make requests arrive the way messages will, as events in the arrive phase, and log when each finishes or is turned away. <code>TestRepliesGoBeforeRequests</code> and <code>TestRepliesAreNeverTurnedAway</code> send a continuation and a request at the same instant.</p>
+<details><summary>Hint 1 · the shape</summary><p>Three loops, one per source, in the order of the rule. The first two take jobs only while a core is free and their queue is not empty. The third visits every arrival, because each one has to end up somewhere: running, waiting or turned away.</p></details>
+<details><summary>Hint 2 · two common mistakes</summary><p>Starting this instant's arrivals before the mailbox lets a newcomer overtake a request that has been waiting: <code>TestMailboxIsFirstInFirstOut</code> catches it. Checking the mailbox's room before looking for a free core turns requests away from idle cores whenever the mailbox is small. With no places at all, every request is refused: <code>TestFreeCoresComeBeforeTheMailbox</code> catches it.</p></details>
+<details><summary>Hint 3 · the first loop</summary><p><code>for c.busy &lt; c.cfg.Cores &amp;&amp; len(c.ready) &gt; 0 { if err := c.start(pop(&amp;c.ready)); err != nil { return err } }</code>. The mailbox loop has the same form. For the arrivals, a <code>switch</code> with three cases: a free core, room in the mailbox, neither.</p></details>
+<details><summary>Solution, and why it works</summary>
+<pre class="listing" data-src="04-work-waits/internal/resources/cpu.go" data-decl="(*CPU).admit"></pre>
+<p>The three loops are the rule written down: whatever has a stronger claim on a core is served first, and within each source the oldest goes first. Arrivals are handled one at a time, in order, so earlier arrivals take the free cores and the mailbox places before later ones, and the ones turned away are always the last to arrive. Nothing depends on the order in which the arrival events happened to run, because all of them were in before this ran.</p>
+<p>When would you do it differently? Some real servers switch to last in, first out once their queue is long, because by then the oldest callers have probably given up. Others drop requests that have already waited longer than any caller would. Both trade predictability for useful work under overload. Dendrite's FIFO is the baseline that such policies are measured against, and an experiment could add one later.</p>
+</details>
+</div>
+
+<h3 id="step-04-check">Check it</h3>
+<pre class="run" data-cmd="go test ./..."></pre>
+<div class="recap"><small>The resources module is finished</small>
+<ul>
+<li><code>resources.New(engine, name, Config{Cores, Mailbox})</code> makes an idle CPU for one service.</li>
+<li><code>Request(job)</code> hands it new work, which runs, waits or is turned away at the next admission; <code>Continue(job)</code> hands it work for something already accepted, which is never turned away.</li>
+<li>A job holds a core for its <code>Cost</code>, then its <code>Done</code> runs; a turned-away job's <code>Reject</code> runs instead. <code>Busy</code>, <code>Waiting</code> and <code>Stats</code> report on it.</li>
+</ul>
+</div>
+<div class="callout"><small>In the specification</small>
+<p><a href="../../spec/dendrite.html#kernel-cpu-1">The exact admission algorithm</a> is the rule this step implements: continuations before new requests, the mailbox before new arrivals, arrivals in sequence order, the excess rejected. <a href="../../spec/dendrite.html#kernel-cpu-0">A worked admission decision</a> walks through one instant, and <a href="../../spec/dendrite.html#engine-processing-and-capacity">processing and capacity</a> gives the 200-a-second example. The specification places admission inside the engine; this guide gives it a module of its own, as explained in <a href="#one-module-at-a-time">One module at a time</a>.</p>
+<p><em>Simplified for now:</em> the specification gives a service three separate limits: cores, request slots and the mailbox. A request holds a slot from admission until it is answered, and while it waits for another service it keeps the slot but gives up its core. M1's services answer without calling anyone else, so a request's slot and its core are held for the same time, and this step merges the two. The merge changes results once requests wait on others. In the specification's worked decision, two cores, four slots and two places take a burst of eight: R3 and R4 hold slots while waiting for a core, R5 and R6 wait in the mailbox, and only R7 and R8 are rejected. Merged, the same burst would lose R5 to R8. M3 separates the two limits, when the cache-aside handler first waits on a database. The specification also sends a best-effort overload reply to a turned-away request, charges timer and timeout notifications for CPU time, and limits memory; from step 07 the service decides what <code>Reject</code> sends, and the other two are not part of M1.</p>
+</div>
+<p class="runnote">Part 3 is finished: a service can now be busy, and work waits in its mailbox. Part 4 adds distance: the links between services.</p>
+</section>
+
+<!-- ================================================================ step 05 · part 4 · network -->
+<section id="step-05" class="chapter step" data-step="05-distance" data-part="Part 4 · network" data-title="Links">
+<span class="stepno">Part 4 · network · Step 05</span>
+<h2 id="step-05-q">When does a message arrive?</h2>
+<figure class="chartbox where" data-draw="where" data-upto="05" data-alt="Module map: network is built in this step; resources, engine and model are finished."></figure>
+<p>In E1, m1 takes 1 ms to get from A to B, and the reply takes 1 ms to come back. Those two milliseconds are half of E1's answer, and they come from the <a data-term="link">link</a> between A and B. This step builds the module that decides how long a message takes to cross, and who may send to whom.</p>
+
+<h3 id="step-05-why-model">Why model the link at all?</h3>
+<p>A call to another machine is slow mostly because of the network in between. A simulator can treat that network at very different levels of detail:</p>
+<div class="scroll table" tabindex="0"><table class="versus">
+<thead><tr><th>Model</th><th>What it captures</th><th>What it misses</th></tr></thead>
+<tbody>
+<tr><td>Instant delivery</td><td>Nothing: a remote call costs only its processing</td><td>Distance, so a call across the world is as cheap as a local one</td></tr>
+<tr><td>One fixed delay per message</td><td>Distance</td><td>Size and contention: a large message costs the same as a tiny one, and a thousand sent at once cost no more than one</td></tr>
+<tr><td>Every packet, with routers and TCP</td><td>Nearly everything</td><td>Simplicity: many events per message, and parameters nobody knows for a design that exists only on paper</td></tr>
+<tr class="chosen"><td>Two delays per direction: transmission, then propagation ✓</td><td>Distance, size, and messages queueing behind each other</td><td>Routing, packets and retransmission</td></tr>
+</tbody></table></div>
+<p>The chosen model is the smallest that still answers the questions a designer asks: what does distance cost, what does a large payload cost, and what happens when many messages leave at once? Each answer is a number you can work out by hand.</p>
+
+<h3 id="step-05-why-two">Why two delays?</h3>
+<p>Think of a convoy of ten cars at a toll booth that lets one car through every 12 seconds. The convoy needs two minutes just to get through the booth, however near the next town is. Then each car still has to drive there, however fast the booth was. A message crossing a link pays both kinds of cost, and they depend on different things:</p>
+<ul>
+<li><strong><a data-term="transmission">Transmission</a></strong> is the time to put every byte on the wire: the size divided by the link's <a data-term="bandwidth">bandwidth</a>. 1,000 B at 1,000,000 B/s take 1 ms. It grows with the size of the message and does not depend on distance.</li>
+<li><strong><a data-term="propagation">Propagation</a></strong> is the time the last byte takes to travel to the far end. It depends on distance only: E1's 1 ms is propagation, and no amount of bandwidth shortens it.</li>
+</ul>
+<p>So a message sent at <em>now</em> arrives at <em>start</em> + transmission + propagation, where <em>start</em> is when the wire can take it. Transmission is rounded up to a whole nanosecond: a message never takes less time than its size needs, so 1 byte at 3 bytes a second takes 333,333,334 ns. E1's links have unlimited bandwidth, the specification's default, so transmission costs nothing there and only propagation shows.</p>
+
+<h3 id="step-05-why-transmitter">Why one transmitter per direction?</h3>
+<p>Each end of a link puts bytes on the wire one after another, like the toll booth letting through one car at a time. Two messages leaving A for B at the same moment cannot both be on the wire: the second waits until the first one's last byte is out. That is the part that queues. Once a message's last byte is on the wire, the transmitter is free, and the message travels on its own. Several messages can be travelling at once, one behind the other, so propagation never holds anyone up.</p>
+<p>The other direction has a transmitter of its own. A link is <a data-term="duplex">full duplex</a>: a reply going from B to A never waits behind requests going from A to B, which might be the very requests waiting for it.</p>
+<details class="checkpoint"><summary>Predict: the link carries 1,000,000 B/s each way and propagation is 2 ms. At 0 ms, A sends m1 and then m2 to B, and B sends m3 to A, each 1,000 B. When does each arrive?</summary>
+<div><p>m1 is on the wire from 0 to 1 ms and arrives at 3 ms. m2 waits for A's transmitter, is on the wire from 1 to 2 ms and arrives at 4 ms, while m1 is still travelling. m3 has B's transmitter to itself, so it too is on the wire from 0 to 1 ms and arrives at 3 ms. This is the specification's own example, and <code>ExampleNetwork</code> below prints it.</p></div>
+</details>
+<p>The lab plans the three messages exactly as this module does. Step through it, then halve the bandwidth: transmission doubles to 2 ms, and so does the gap between m1 and m2. Send m3 from A to B as well, and it queues behind both. With unlimited bandwidth nothing queues and everything arrives at once.</p>
+<figure class="lab" data-figure="link"></figure>
+
+<h3 id="step-05-why-neighbours">Why only neighbours?</h3>
+<p>Only services joined by a link may send to each other, the <a data-term="neighbour">neighbours</a>. If A → B → C are linked, A cannot send to C: it must ask B to pass the message on. That keeps the topology part of the experiment. A design that quietly relies on everyone reaching everyone shows up as an error, not as an optimistic number.</p>
+<p>A send to a service that is not a neighbour is rejected at once, as an error returned to the sender. Nothing is reserved and nothing is scheduled, so a mistyped name cannot turn into a message that silently vanishes. Each link also needs a positive latency. A zero-delay link would let a message arrive at the instant it was sent, and two services answering each other over one could exchange messages for ever without the clock moving. Step 03's limit would stop that run, but a positive delay prevents it: every hop moves the clock forward.</p>
+
+<h3 id="step-05-network">The network</h3>
+<p>Create the package. Below is <code>network.go</code> as you should type it, with the body of <code>reserve</code> left for you. Everything else in the file is complete.</p>
+<pre class="commands">mkdir -p internal/network</pre>
+<pre class="listing" data-src="05-distance/_gaps/internal/network/network.go"></pre>
+<p>What each part is for:</p>
+<ul>
+<li><strong><code>Connect</code></strong> adds a link between two named services and refuses anything it cannot model: an empty name, a link to itself, a second link between the same pair, a latency that is not positive or a negative bandwidth. The network knows services only by name; it never learns what they are.</li>
+<li><strong><code>key</code></strong> puts a pair's names in a fixed order, so A–B and B–A find the same link in the map.</li>
+<li><strong><code>Send</code></strong> checks for a link first, and a send without one only counts the rejection. Then it works out the transmission time, picks the transmitter for the sender's direction, asks it for a plan and schedules <code>deliver</code> at the arrival, in the arrive phase. It returns the plan, a <code>Hop</code>, so a caller or a test can see when each stage happens.</li>
+<li><strong><code>transmission</code></strong> divides the size by the bandwidth in whole nanoseconds, rounding up, and refuses a size whose arithmetic would overflow.</li>
+<li><strong><code>Neighbours</code></strong> lists a service's neighbours, sorted, so the answer is the same on every run.</li>
+</ul>
+<p>The network schedules one event per message, its arrival, and none for the transmitters. A transmitter serves messages in order, and each one's transmission time is known the moment it is sent, so a transmitter's whole future fits in one number: the instant it is next free. <code>Send</code> plans a message's entire crossing the moment it is sent.</p>
+<details class="detour" id="detour-maps"><summary><small>Go detour</small><b>Maps: keys, comma-ok and random order</b><span>struct keys · v, ok := m[k] · range order · slices.Sorted(maps.Keys(m))</span></summary>
+<div class="detour-body">
+<p>The network keeps its links in a map from a pair of names to a link. Three things about Go maps matter in this step: what can be a key, what a missing key gives you, and the order a loop visits them in.</p>
+<pre class="listing" data-src="detours/maps/main.go"></pre>
+<pre class="run" data-detour data-cmd="go run ./maps"></pre>
+<ul>
+<li><strong>Any comparable type can be a key</strong>, a struct of two strings included. Two structs are equal when all their fields are, so <code>key("B", "A")</code> finds the link stored under <code>key("A", "B")</code>.</li>
+<li><strong>A missing key gives the <a data-term="zero-value">zero value</a></strong>, here 0, without complaint. <code>ms, ok := m[k]</code> also reports whether the key was there. <code>Connect</code> uses that form to refuse a second link between the same pair, and <code>Send</code> to refuse a send between services that are not neighbours.</li>
+<li><strong>The order of a <code>range</code> over a map is random</strong>, on purpose: Go varies it so that no program comes to depend on it. 100 loops over the same four keys saw more than one order. A simulator that acted in map order would no longer be <a data-term="repeatable">repeatable</a>; see <a data-term="map-order">map iteration order</a>.</li>
+<li><strong>Sort when order matters.</strong> <code>slices.Sorted(maps.Keys(m))</code> collects the keys and sorts them. <code>Neighbours</code> ranges over the links map, so it sorts its result before returning it.</li>
+</ul>
+</div>
+</details>
+<details class="detour" id="detour-arith"><summary><small>Go detour</small><b>Integer division and overflow</b><span>/ and % · rounding up · (a+b-1)/b · wrapping · checking before multiplying</span></summary>
+<div class="detour-body">
+<p><code>transmission</code> computes bytes × 1 s ÷ bandwidth in whole nanoseconds. Both operations hide a trap in Go's integer arithmetic:</p>
+<pre class="listing" data-src="detours/arith/main.go"></pre>
+<pre class="run" data-detour data-cmd="go run ./arith"></pre>
+<ul>
+<li><strong><a data-term="integer-division">Integer division</a> drops the fraction</strong>, rounding towards zero for both signs: <code>7/2</code> is 3 and <code>-7/2</code> is -3. <code>%</code> gives what was dropped.</li>
+<li><strong>To round up, add one when there is a remainder.</strong> A third of a second is about 333,333,333.3 ns: plain division gives 333,333,333, and rounding up 333,333,334, the value <code>TestTransmissionRoundsUp</code> checks.</li>
+<li><strong>The familiar <code>(a+b-1)/b</code></strong> rounds up too, but adds before it divides. Near the top of int64 the sum <a data-term="overflow">overflows</a> and the answer comes out negative, where the remainder version is still right.</li>
+<li><strong>Multiplication wraps round as silently as addition.</strong> bytes × 1,000,000,000 fits in an int64 only up to 9,223,372,036 bytes. One byte more wraps to a large negative number, and a message would arrive before it was sent. So <code>transmission</code> checks against <code>math.MaxInt64 / int64(time.Second)</code> before multiplying.</li>
+</ul>
+</div>
+</details>
+
+<div class="exercise" id="step-05-turn"><small>★ Your turn</small>
+<h3 id="step-05-reserve">Write <code>reserve</code></h3>
+<p>Fill in the body of <code>reserve</code>: given when a message is handed over, how long it needs on the wire and how long it takes to cross, plan its start, finish and arrival, and record when the transmitter is free again. About a dozen lines. First add the tests beside it, run them and watch them fail:</p>
+<pre class="listing" data-src="05-distance/internal/network/network_test.go" data-full data-summary="Show internal/network/network_test.go · the tests for reserve"></pre>
+<pre class="run" data-cmd="go test ./internal/network" data-gaps></pre>
+<p>With the empty body every plan is the zero <code>Hop</code>, so every message is due at 0 ms. A message sent later is then refused by the engine's <a data-term="causality">causality rule</a>, and the tests say what that means here. <code>TestOneMessageAtATimeOnTheWire</code> and <code>TestEachDirectionHasItsOwnTransmitter</code> are the specification's example.</p>
+<details><summary>Hint 1 · the shape</summary><p>Three instants, each from the one before. The message starts when both it and the transmitter are ready. Its last byte is on the wire <code>tx</code> later. It arrives <code>prop</code> after that. Then the transmitter is free from the moment the last byte left.</p></details>
+<details><summary>Hint 2 · two common mistakes</summary><p>Setting <code>d.free</code> to the arrival holds the transmitter while the message travels, so m2 waits for m1 to arrive: <code>TestOneMessageAtATimeOnTheWire</code> says so. Starting at <code>d.free</code> alone, ignoring <code>now</code>, starts a message before it was sent whenever the transmitter has been idle. The engine then refuses to schedule its arrival in the past, and <code>TestAnIdleTransmitterStartsAtOnce</code> fails with the reason.</p></details>
+<details><summary>Hint 3 · the first line</summary><p><code>start := max(now, d.free)</code>. Then <code>finish, err := model.Add(start, tx)</code>, and the same form for the arrival. Plain <code>+</code> would compile, but <code>TestTimeCannotOverflow</code> sends 1 ms before the end of time.</p></details>
+<details><summary>Solution, and why it works</summary>
+<pre class="listing" data-src="05-distance/internal/network/network.go" data-decl="(*direction).reserve"></pre>
+<p>A transmitter is a queue with one server, like step 04's CPU with a single core and a mailbox with no limit. Because it serves in order and each message's service time is known when it joins, the queue needs no list and no events: <code>max(now, d.free)</code> is the whole of it. The message waits if the transmitter is still busy and starts at once if not. Advancing <code>d.free</code> to <code>finish</code>, not <code>arrive</code>, is what lets messages travel side by side. <code>model.Add</code> turns an instant past the end of time into an error instead of a negative arrival.</p>
+<p>When would you do it differently? Real networks split large messages into packets, and packets from different messages interleave, so a small message need not wait for the whole of a large one ahead of it. Lossy links and jitter mean a planned arrival may never happen, or may overtake an earlier one. The specification's full link model adds loss and jitter, drawn from a seeded random stream so that runs stay repeatable; like this guide, it does not split messages into packets.</p>
+</details>
+</div>
+
+<h3 id="step-05-check">Check it</h3>
+<pre class="run" data-cmd="go test ./..."></pre>
+<div class="recap"><small>The network module is finished</small>
+<ul>
+<li><code>network.New(engine)</code> makes a network with no links; <code>Connect(a, b, Config{Latency, Bandwidth})</code> adds one, and <code>Neighbours(name)</code> lists a service's neighbours, sorted.</li>
+<li><code>Send(from, to, bytes, label, deliver)</code> plans the crossing, returns it as a <code>Hop</code> and runs <code>deliver</code> at the arrival, in the arrive phase. A send between services that are not neighbours is rejected with <code>ErrNotNeighbour</code>, and nothing happens.</li>
+<li>Each direction is one transmitter: start at the later of now and when it is free, finish after the transmission, arrive after the propagation.</li>
+</ul>
+</div>
+<div class="callout"><small>In the specification</small>
+<p><a href="../../spec/dendrite.html#kernel-network-0">Scheduling one packet</a> gives the same three-line plan as <code>reserve</code>, and <a href="../../spec/dendrite.html#kernel-network-1">direction and timing</a> the worked example. <a href="../../spec/dendrite.html#network-delivery-rules">Delivery rules</a> require a link between sender and receiver, and <a href="../../spec/dendrite.html#kernel-network-2">topology changes</a> say what a disconnect does to messages already planned.</p>
+<p><em>Simplified for now:</em> the specification also checks the caller's capability, the payload's encoding and the envelope's size before accepting a send; this module checks only that the two services are neighbours. Its links can drop messages and add jitter, from a seeded random stream per direction; M1 has neither. A link can be disabled, disconnected or cut off by a partition, which cancels the reservations already planned; M4 adds those, with generation numbers so that a message caught by a disconnect is dropped when it would have arrived. The specification also schedules a message's start and finish on the wire as events of their own, unless both happen the moment it is sent; this guide plans the whole crossing at once, and with no disconnects the two give the same times. It also counts queued bytes, and charges bytes when they finish transmitting; <code>Stats</code> here counts bytes when a send is accepted. Defaults, such as the specification's 1 ms latency, belong to the project file that step 08 reads.</p>
+</div>
+<p class="runnote">Part 4 is finished: messages now take time to cross, and only between neighbours. Part 5 builds calls: messages with IDs, replies that find their requests, and deadlines.</p>
 </section>
 
 <section id="glossary" class="chapter" data-title="Words used in this guide">

@@ -300,6 +300,26 @@ func (t *trees) through(step string, gaps bool) (string, error) {
 	return d, nil
 }
 
+// detours copies the guide's _detours module, its standalone Go examples, once.
+func (t *trees) detours() (string, error) {
+	if d, ok := t.dir["detours"]; ok {
+		return d, nil
+	}
+	base, d := filepath.Join(t.g.Dir, "_detours"), filepath.Join(t.tmp, "detours")
+	err := filepath.WalkDir(base, func(p string, e fs.DirEntry, err error) error {
+		if err != nil || e.IsDir() || e.Name() == ".DS_Store" {
+			return err
+		}
+		rel, _ := filepath.Rel(base, p)
+		return copyFile(p, filepath.Join(d, rel))
+	})
+	if err != nil {
+		return "", fmt.Errorf("_detours: %w", err)
+	}
+	t.dir["detours"] = d
+	return d, nil
+}
+
 func (t *trees) close() { os.RemoveAll(t.tmp) }
 
 // ---------------------------------------------------------------- generated.js
@@ -325,6 +345,7 @@ type request struct {
 	Step     string // the enclosing <section data-step>
 	Value    string
 	Gaps     bool // run with the step's gap files in place
+	Detour   bool // run in the guide's _detours module instead of a step's tree
 	Volatile bool
 }
 
@@ -334,6 +355,9 @@ type request struct {
 func (r request) key() string {
 	if r.Kind == "record" {
 		return r.Value
+	}
+	if r.Detour {
+		return "cmd:detours:" + r.Value
 	}
 	if r.Gaps {
 		return "cmd:" + r.Step + ":gaps:" + r.Value
@@ -360,15 +384,15 @@ func requests(page string) ([]request, []string) {
 				step = m[1]
 			}
 		}
-		vol, gaps := strings.Contains(tag, "data-volatile"), strings.Contains(tag, "data-gaps")
+		vol, gaps, detour := strings.Contains(tag, "data-volatile"), strings.Contains(tag, "data-gaps"), strings.Contains(tag, "data-detour")
 		for _, m := range reqAttr.FindAllStringSubmatch(tag, -1) {
 			values := []string{html.UnescapeString(m[2])}
 			if m[1] == "record" { // one attribute may list several commands, separated by ;
 				values = strings.Split(values[0], ";")
 			}
 			for _, v := range values {
-				r := request{Kind: m[1], Step: step, Value: strings.TrimSpace(v), Gaps: gaps && m[1] == "cmd", Volatile: vol}
-				if step == "" {
+				r := request{Kind: m[1], Step: step, Value: strings.TrimSpace(v), Gaps: gaps && m[1] == "cmd", Detour: detour && m[1] == "cmd", Volatile: vol}
+				if step == "" && !r.Detour {
 					problems = append(problems, fmt.Sprintf("data-%s=%q is outside a <section data-step>", r.Kind, r.Value))
 					continue
 				}
@@ -399,26 +423,29 @@ func shown(name string) bool {
 	return filepath.Base(name) == "go.mod"
 }
 
-// sources reads every published file under _steps, keyed NN-slug/path.
+// sources reads every published file under _steps, keyed NN-slug/path, and
+// under _detours, keyed detours/path.
 func sources(g guide) (map[string]string, error) {
 	out := map[string]string{}
-	base := filepath.Join(g.Dir, "_steps")
-	err := filepath.WalkDir(base, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !shown(d.Name()) {
-			return err
+	for _, tree := range [][2]string{{"_steps", ""}, {"_detours", "detours/"}} {
+		base := filepath.Join(g.Dir, tree[0])
+		err := filepath.WalkDir(base, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !shown(d.Name()) {
+				return err
+			}
+			b, err := os.ReadFile(p)
+			if err != nil {
+				return err
+			}
+			rel, _ := filepath.Rel(base, p)
+			out[tree[1]+filepath.ToSlash(rel)] = string(b)
+			return nil
+		})
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return out, err
 		}
-		b, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		rel, _ := filepath.Rel(base, p)
-		out[filepath.ToSlash(rel)] = string(b)
-		return nil
-	})
-	if errors.Is(err, fs.ErrNotExist) {
-		return out, nil
 	}
-	return out, err
+	return out, nil
 }
 
 func hashSources(src map[string]string) string {
@@ -542,12 +569,18 @@ func build(root string, g guide) error {
 	}
 	defer t.close()
 	for _, r := range reqs {
-		dir, err := t.through(r.Step, r.Gaps)
+		where, dir := r.Step, ""
+		if r.Detour {
+			where = "detours"
+			dir, err = t.detours()
+		} else {
+			dir, err = t.through(r.Step, r.Gaps)
+		}
 		if err != nil {
 			return err
 		}
 		args := splitArgs(r.Value)
-		fmt.Printf("  %s $ %s%s\n", r.Step, r.Value, map[bool]string{true: "   (with the gaps)"}[r.Gaps])
+		fmt.Printf("  %s $ %s%s\n", where, r.Value, map[bool]string{true: "   (with the gaps)"}[r.Gaps])
 		out, code := runCapture(dir, args[0], args[1:])
 		out = sanitize(root, dir, out)
 		switch r.Kind {
@@ -704,6 +737,7 @@ var (
 	drawDef    = regexp.MustCompile(`Book\.draw\(\s*['"]([^'"]+)['"]`)
 	termAttr   = regexp.MustCompile(`\sdata-term="([^"]*)"`)
 	termDef    = regexp.MustCompile(`\bT\(\s*'([a-z0-9-]+)'`)
+	detourID   = regexp.MustCompile(`\sid="detour-[a-z0-9-]+"`)
 	genHash    = regexp.MustCompile(`"hash": "([0-9a-f]+)"`)
 	idAttr     = regexp.MustCompile(`\sid="([^"]+)"`)
 	declNorm   = regexp.MustCompile(`^\(\*?([A-Za-z0-9_]+)\)\.`)
@@ -828,6 +862,12 @@ func check(root string, g guide) []string {
 	if !strings.Contains(page, `<section id="glossary"`) || !strings.Contains(page, "data-glossary") {
 		add(`index.html needs <section id="glossary"> holding a [data-glossary] element`)
 	}
+	// Go detours: each needs an id, for the list of detours and for links.
+	for _, tag := range startTag.FindAllString(page, -1) {
+		if strings.HasPrefix(tag, "<details") && strings.Contains(tag, `class="detour"`) && !detourID.MatchString(tag) {
+			add(`a Go detour needs an id="detour-…": %s`, tag)
+		}
+	}
 	// Every step stands on its own.
 	t, err := newTrees(g)
 	if err != nil {
@@ -839,6 +879,32 @@ func check(root string, g guide) []string {
 		for _, p := range checkStep(t, step) {
 			add("step %s: %s", step, p)
 		}
+	}
+	if _, err := os.Stat(filepath.Join(g.Dir, "_detours", "go.mod")); err == nil {
+		fmt.Println("  detours")
+		for _, p := range checkDetours(t) {
+			add("_detours: %s", p)
+		}
+	}
+	return problems
+}
+
+// checkDetours checks the guide's standalone Go examples the way a step is
+// checked: formatted, vetted, and every test passing.
+func checkDetours(t *trees) []string {
+	dir, err := t.detours()
+	if err != nil {
+		return []string{err.Error()}
+	}
+	var problems []string
+	if out, err := command(dir, time.Minute, "gofmt", "-l", "."); err != nil || strings.TrimSpace(out) != "" {
+		problems = append(problems, "gofmt -l reports:\n"+out)
+	}
+	if out, err := command(dir, 3*time.Minute, "go", "vet", "./..."); err != nil {
+		return append(problems, "go vet ./... fails:\n"+out)
+	}
+	if out, err := command(dir, 5*time.Minute, "go", "test", "./..."); err != nil {
+		problems = append(problems, "go test ./... fails:\n"+out)
 	}
 	return problems
 }

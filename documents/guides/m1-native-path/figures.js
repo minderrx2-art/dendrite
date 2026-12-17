@@ -171,4 +171,144 @@ Book.figure('tie', {
     return frames;
   }
 });
+
+// ---------------------------------------------------------------- mailbox: where does work wait? (step 04)
+// The admission rule of internal/resources, run by hand. Every request costs
+// 1 ms. At each instant: completions free cores (phase 3), arrivals join
+// (phase 4), then one admission hands out cores (phase 5): the mailbox oldest
+// first, then this instant's arrivals in order, which wait or are turned away.
+const ARRIVALS = {
+  'a burst of 6 at 0 ms': [6],
+  '3 every ms, from 0 to 3 ms': [3, 3, 3, 3],
+  '2 every ms, from 0 to 3 ms': [2, 2, 2, 2]
+};
+Book.figure('mailbox', {
+  title: 'Where does work wait?',
+  fields: [['Cores', ['2', '1', '4']], ['Mailbox places', ['2', '0', '4']], ['Requests arrive', Object.keys(ARRIVALS)]],
+  build([coresS, placesS, pattern]) {
+    const cores = +coresS, places = +placesS, frames = [];
+    const plan = ARRIVALS[pattern];
+    const total = plan.reduce((a, b) => a + b, 0);
+    let n = 0, running = [], mailbox = [], fates = [], started = 0, done = 0, turned = 0;
+    const waited = [];
+    const draw = t => {
+      let g = tx(24, 26, t == null ? 'NOTHING HAS ARRIVED' : 'ARRIVED AT ' + fmt(t) + ' MS', C.gray, 13) +
+        tx(316, 26, 'MAILBOX · ' + places + (places === 1 ? ' PLACE' : ' PLACES'), C.gray, 13) + tx(560, 26, 'CORES', C.gray, 13);
+      fates.forEach(([id, fate], i) => {
+        const col = fate === 'runs' ? C.mint : fate === 'waits' ? C.ice : C.red;
+        g += chip(24 + (i % 3) * 88, 40 + Math.floor(i / 3) * 36, id, col, 52) + tx(80 + (i % 3) * 88, 58 + Math.floor(i / 3) * 36, fate === 'turned away' ? '✕' : '', C.red, 14);
+      });
+      if (!fates.length && t != null) g += tx(24, 58, 'nothing new', C.gray, 14);
+      for (let i = 0; i < Math.max(places, 1); i++) {
+        if (!places) { g += tx(316, 58, 'no places: nothing may wait', C.gray, 14); break }
+        const y = 40 + i * 36;
+        g += mailbox[i] ? chip(316, y, mailbox[i].id + ' · since ' + fmt(mailbox[i].at) + ' ms', C.ice, 200)
+          : '<rect x="316.5" y="' + (y + .5) + '" width="199" height="25" rx="12" fill="none" stroke="' + C.dim + '" stroke-dasharray="4 4"/>';
+      }
+      for (let i = 0; i < cores; i++) {
+        const y = 40 + i * 36, j = running[i];
+        g += j ? chip(560, y, j.id + ' · until ' + fmt(j.until) + ' ms', C.mint, 236) : box(560, y, 236, 26, 'idle', { fill: C.ink, stroke: C.dim, size: 14, rx: 13 });
+      }
+      g += tx(24, 212, 'started ' + started + ' · finished ' + done + ' · turned away ' + turned + ' · waiting ' + mailbox.length, C.white, 15);
+      g += chip(560, 194, 'runs', C.mint, 60) + chip(628, 194, 'waits', C.ice, 64) + chip(700, 194, 'away', C.red, 64);
+      return svg(g, 232);
+    };
+    const state = t => ({
+      Clock: t == null ? 'before the run' : fmt(t) + ' ms',
+      Cores: running.map(j => j.id + ' until ' + fmt(j.until) + ' ms').join(', ') + (running.length < cores ? (running.length ? ', ' : '') + (cores - running.length) + ' idle' : ''),
+      Mailbox: mailbox.map(j => j.id).join(', ') || 'empty',
+      'Turned away so far': turned
+    });
+    frames.push(frame(null, 'Before the run: ' + cores + (cores === 1 ? ' idle core' : ' idle cores') + ' and an empty mailbox with ' + places + (places === 1 ? ' place' : ' places') + '. ' + total + ' requests will arrive; each needs 1 ms of a core.', draw(null), state(null), { label: 'before' }));
+    for (let t = 0; ; t++) {
+      const finishing = running.filter(j => j.until === t);
+      running = running.filter(j => j.until !== t);
+      done += finishing.length;
+      const arrived = [];
+      for (let k = 0; k < (plan[t] || 0); k++) arrived.push({ id: 'r' + (++n), at: t });
+      if (!finishing.length && !arrived.length) {
+        if (!running.length && !mailbox.length && t >= plan.length) break;
+        continue;
+      }
+      const fromBox = [];
+      fates = [];
+      while (running.length < cores && mailbox.length) { const j = mailbox.shift(); j.until = t + 1; running.push(j); started++; fromBox.push(j); waited.push([j.id, t - j.at]) }
+      for (const j of arrived) {
+        if (running.length < cores) { j.until = t + 1; running.push(j); started++; fates.push([j.id, 'runs']) }
+        else if (mailbox.length < places) { mailbox.push(j); fates.push([j.id, 'waits']) }
+        else { turned++; fates.push([j.id, 'turned away']) }
+      }
+      const parts = [];
+      if (finishing.length) parts.push(finishing.map(j => j.id).join(' and ') + (finishing.length > 1 ? ' finish' : ' finishes') + ', freeing ' + (finishing.length > 1 ? 'their cores' : 'its core'));
+      if (fromBox.length) {
+        const same = fromBox.every(j => j.at === fromBox[0].at);
+        parts.push(same ? fromBox.map(j => j.id).join(' and ') + (fromBox.length > 1 ? ' leave' : ' leaves') + ' the mailbox first, after waiting ' + fmt(t - fromBox[0].at) + ' ms'
+          : fromBox.map(j => j.id + ' (waited ' + fmt(t - j.at) + ' ms)').join(' and ') + ' leave the mailbox first');
+      }
+      const ran = fates.filter(f => f[1] === 'runs').map(f => f[0]), wait = fates.filter(f => f[1] === 'waits').map(f => f[0]), away = fates.filter(f => f[1] === 'turned away').map(f => f[0]);
+      if (arrived.length) {
+        let s = arrived.length + ' arrive';
+        const bits = [];
+        if (ran.length) bits.push(ran.join(', ') + (ran.length > 1 ? ' run' : ' runs'));
+        if (wait.length) bits.push(wait.join(', ') + ' ' + (wait.length > 1 ? 'wait' : 'waits'));
+        if (away.length) bits.push(away.join(', ') + (away.length > 1 ? ' are' : ' is') + ' turned away: no core, no place');
+        parts.push(s + ': ' + bits.join('; '));
+      }
+      let note = 'At ' + fmt(t) + ' ms, ' + parts.join('. ') + '.';
+      if (!running.length && !mailbox.length) note += ' Everything that was admitted has finished.';
+      frames.push(frame(t, note.charAt(0).toUpperCase() + note.slice(1), draw(t), state(t)));
+      if (t > 20) break;
+    }
+    const last = frames[frames.length - 1];
+    const delays = waited.filter(w => w[1] > 0);
+    last.note += ' In all: ' + started + ' ran, ' + turned + ' turned away' + (delays.length ? ', and ' + delays.length + ' waited in the mailbox, the longest for ' + fmt(Math.max(...delays.map(w => w[1]))) + ' ms.' : ', and none waited.');
+    return frames;
+  }
+});
+
+// ---------------------------------------------------------------- link: when does a message arrive? (step 05)
+// internal/network's plan for three 1,000 B messages sent at 0 ms: each
+// direction is one transmitter, start = max(sent, free), free = finish,
+// arrive = finish + propagation.
+Book.figure('link', {
+  title: 'When does a message arrive?',
+  fields: [['Bandwidth', ['1,000,000 B/s', '500,000 B/s', 'unlimited']], ['Propagation', ['2 ms', '1 ms']], ['m3 goes', ['B to A', 'A to B']]],
+  build([bw, prop, way]) {
+    const tx1 = bw === 'unlimited' ? 0 : 1000 / parseInt(bw.replace(/,/g, ''), 10) * 1000, p = parseFloat(prop);
+    const msgs = [['m1', 'A', 'B'], ['m2', 'A', 'B'], way === 'B to A' ? ['m3', 'B', 'A'] : ['m3', 'A', 'B']];
+    const free = {};
+    const hops = msgs.map(([id, from, to]) => {
+      const dir = from + '→' + to, start = Math.max(0, free[dir] || 0), finish = start + tx1;
+      free[dir] = finish;
+      return { id, from, to, dir, start, finish, arrive: finish + p };
+    });
+    const end = Math.max(...hops.map(h => h.arrive));
+    const names = hops.map(h => h.id + ' ' + h.dir);
+    const spans = hops.flatMap((h, i) => [[i, 0, h.start, 'waits', C.gray], [i, h.start, h.finish, 'on the wire', C.orange], [i, h.finish, h.arrive, 'travels', C.ice]]);
+    const times = [...new Set([0, ...hops.flatMap(h => [h.start, h.finish, h.arrive])])].sort((a, b) => a - b);
+    const caption = 'each message is 1,000 B, and all three are sent at 0 ms';
+    const state = t => Object.fromEntries(hops.map(h => [h.id + ' ' + h.dir,
+      h.arrive <= t ? 'arrived at ' + fmt(h.arrive) + ' ms' : h.finish <= t ? 'travelling, arrives at ' + fmt(h.arrive) + ' ms' : h.start <= t ? 'on the wire until ' + fmt(h.finish) + ' ms' : 'waiting for the ' + h.dir + ' transmitter']));
+    return times.map(t => {
+      const bits = [];
+      if (t === 0) {
+        bits.push('All three are handed to the link at 0 ms');
+        if (!tx1) bits.push('With unlimited bandwidth nothing waits: every message goes straight to travelling');
+        else for (const h of hops) {
+          if (h.start > 0) bits.push(h.id + ' waits: the ' + h.dir + ' transmitter is busy until ' + fmt(h.start) + ' ms');
+          else bits.push(h.id + ' goes onto the ' + h.dir + ' wire at once' + (h.dir === 'B→A' ? ': that direction has a transmitter of its own' : ''));
+        }
+      } else {
+        for (const h of hops) {
+          if (h.finish === t && tx1) bits.push(h.id + "'s last byte is on the wire, so the " + h.dir + ' transmitter is free again');
+          if (h.start === t && t > 0) bits.push(h.id + ' starts at once, while the message ahead of it is still travelling');
+          if (h.arrive === t) bits.push(h.id + ' arrives at ' + h.to);
+        }
+      }
+      let note = (t ? 'At ' + fmt(t) + ' ms, ' : '') + bits.join('. ') + '.';
+      if (t === end) note += ' Arrivals: ' + hops.map(h => h.id + ' at ' + fmt(h.arrive) + ' ms').join(', ') + '.';
+      return frame(t, note, lanes(names, spans, t, end, caption), state(t));
+    });
+  }
+});
 })();

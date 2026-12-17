@@ -1,4 +1,4 @@
-*{box-sizing:border-box}html{--paper:#fcfcfa;--ink:#1c2e46;--fade:#50657b;--line:#dce2e9;--card:white;--accent:#a64820;--soft:#eff3f7;--rail:252px;--mono:'Source Code Pro',Consolas,monospace;scroll-padding-top:84px;color-scheme:light}
+*{box-sizing:border-box}html{--paper:#fcfcfa;--ink:#1c2e46;--fade:#50657b;--line:#dce2e9;--card:white;--accent:#a64820;--soft:#eff3f7;--rail:252px;--mono:'Source Code Pro',Consolas,monospace;--head:84px;color-scheme:light}
 html.dark{--paper:#0d1725;--ink:#e3edf9;--fade:#a3b6ca;--line:#304158;--card:#142135;--accent:#ffb17d;--soft:#192a41;color-scheme:dark}
 body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.72 system-ui,sans-serif}
 a{color:var(--accent);text-underline-offset:4px}button,input,select{font:inherit;color:inherit;border-radius:7px;background:var(--card);padding:6px 12px;border:1px solid var(--line);font-size:14px;line-height:1.5}
@@ -101,7 +101,7 @@ nav .shortcuts a{color:#b0c9df;font-size:13px}
 .chapter .programText .source{margin-top:0}
 .commands{background:var(--soft);color:var(--ink);border-radius:8px;margin:16px 0 23px;font:15px/1.85 var(--mono)}
 .part{padding:38px;margin:36px 0 4px;background:var(--soft);border-radius:12px}.part h1{font:normal 42px/1.1 var(--reading);margin:10px 0}.part p{margin-bottom:0}.part a{margin-right:13px}
-.lab .speed{padding:6px}.chapter .story{scroll-margin-top:4px}
+.lab .speed{padding:6px}.chapter .story{scroll-margin-top:calc(var(--head) + 4px)}
 :focus-visible{outline:3px solid #ef995e;outline-offset:3px}
 @media(max-width:1190px){.coverBook{padding:28px}.coverBook svg{width:36%}.coverBook p{max-width:62%}}
 @media(max-width:760px){.coverBook{padding:26px 22px;margin-top:18px}.coverBook p{max-width:none}.coverBook svg{display:none}.chapter>p,.chapter>ul,.chapter>blockquote{font-size:19px}.chapter>p:first-of-type{font-size:21px}.chapter{padding:28px 0}.story .snippet a{display:none}.story .snippet pre{font-size:13px}.part{padding:21px}.chapter .source pre{font-size:13px}}
@@ -190,7 +190,7 @@ svg [data-tip]:focus .hit{stroke:#ffb476;stroke-width:2;stroke-dasharray:3 3}
 nav a span{flex:1}nav a .tick{font-style:normal;color:#73e3cb;font-weight:700}
 nav a.done em{color:#73e3cb}
 /* a step: the number above its question */
-.step{scroll-margin-top:70px}
+.step{scroll-margin-top:calc(var(--head) + 70px)}
 .step>.stepno{display:block;margin:0 0 -4px;font:700 13px/1.5 var(--mono);letter-spacing:1.4px;text-transform:uppercase;color:var(--accent)}
 .step>h2{font:500 clamp(30px,3vw,40px)/1.14 var(--reading);letter-spacing:-.03em;margin:6px 0 18px}
 .step h3{margin:34px 0 10px;font-size:20px;letter-spacing:-.015em}
@@ -235,10 +235,74 @@ a.term:hover,a.term[aria-expanded]{background:color-mix(in srgb,var(--accent) 12
 /* "Words used in this guide": every concept on the page, for print and search */
 .glossary{columns:2 330px;column-gap:34px}
 .gloss{break-inside:avoid;margin:0 0 20px}
-.gloss h3{margin:0 0 4px;font-size:18px;scroll-margin-top:80px}
+.gloss h3{margin:0 0 4px;font-size:18px;scroll-margin-top:calc(var(--head) + 80px)}
 .gloss p{margin:4px 0;font-size:15px;line-height:1.6}.gloss .why{font-weight:600}
 .gloss .tt-more{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px}
 .gloss h3:target{color:var(--accent)}
 /* why before how: the comparison tables */
 .versus td:first-child{font-weight:600;white-space:nowrap}.versus tr.chosen td{background:color-mix(in srgb,#73e3cb 14%,transparent)}
 @media print{.tt{display:none!important}a.term{text-decoration:none}.glossary{columns:2}}
+/* Go detours: optional refreshers on a Go feature. As written, and without
+   JavaScript, a collapsed box in the step; guide.js turns each into a card that
+   opens the detour in a tab of its own (the rules after these). */
+details.detour{margin:22px 0;border:1px solid var(--line);border-left:4px solid #00a3cc;border-radius:10px;background:var(--card)}
+details.detour>summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:12px 18px;cursor:pointer;list-style:none}
+details.detour>summary::-webkit-details-marker{display:none}
+details.detour>summary::before{content:'▸';color:#00a3cc;font-weight:700}details.detour[open]>summary::before{content:'▾'}
+details.detour>summary small{color:#00799a}html.dark details.detour>summary small{color:#5fd3f0}
+details.detour>summary b{font-size:17px;letter-spacing:-.01em}
+details.detour>summary span{color:var(--fade);font-size:14px;margin-left:auto}
+details.detour[open]>summary{border-bottom:1px solid var(--line)}
+details.detour>.detour-body{padding:6px 22px 16px;font-size:16px}
+.detour-body p,.detour-body li{max-width:76ch}.detour-body h4{margin:20px 0 6px;font-size:16px}
+.detour-body .source,.detour-body .run{margin:12px 0}
+.detour-body .uses{font-size:15px;color:var(--fade)}
+.detourlist{columns:2 300px;padding-left:20px}.detourlist li{margin:3px 0}.detourlist span{color:var(--fade);font-size:14px}
+@media print{details.detour{break-inside:auto}}
+/* the card left in the step */
+a.detour-card{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin:22px 0;padding:12px 18px;border:1px solid var(--line);border-left:4px solid #00a3cc;border-radius:10px;background:var(--card);color:var(--ink);text-decoration:none}
+a.detour-card:hover,a.detour-card:focus-visible{border-color:#00a3cc;background:color-mix(in srgb,#00a3cc 7%,var(--card))}
+a.detour-card small,.detour-from small,#tabs small{color:#00799a}html.dark a.detour-card small,html.dark .detour-from small,html.dark #tabs small{color:#5fd3f0}
+a.detour-card b{font-size:17px;letter-spacing:-.01em}
+a.detour-card .kw{flex:1 1 220px;color:var(--fade);font-size:14px}
+a.detour-card .go{margin-left:auto;font-size:14px;font-weight:600;color:#00799a;white-space:nowrap}html.dark a.detour-card .go{color:#5fd3f0}
+a.detour-card:hover .go{text-decoration:underline}
+a.detour-card .at{display:none}
+/* the tabs under the header: Guide, then one per open detour */
+/* Links land below the sticky header. The offset sits on the targets, not on
+   the page as scroll-padding: there it also covers the header itself, and
+   Chrome then scrolls the page on every keystroke in the search box to keep
+   the caret "out from under" the header. */
+:where(article[id],article [id]){scroll-margin-top:var(--head)}
+html.tabbed{--head:122px}
+#tabs{display:flex;align-items:flex-end;gap:3px;width:min(92%,980px);margin:auto;overflow-x:auto;scrollbar-width:none}
+#tabs[hidden]{display:none}
+#tabs .tab{display:flex;align-items:center;flex:none;max-width:290px;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;background:var(--soft)}
+#tabs .tab.on{background:var(--card);box-shadow:inset 0 3px var(--accent)}#tabs .tab.go.on{box-shadow:inset 0 3px #00a3cc}
+#tabs button{min-width:0;border:0;border-radius:8px 8px 0 0;background:none;padding:7px 12px 6px;font-size:13.5px;color:var(--fade);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tabs .tab.on [role=tab]{color:var(--ink);font-weight:600}
+#tabs small{font-size:10.5px;margin-right:7px}
+#tabs .tab-x{flex:none;padding:4px 10px 4px 0;font-size:18px;line-height:1}#tabs .tab-x:hover{color:var(--accent)}
+#tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+/* a detour's own page; on screen only the open tab shows */
+@media screen{#detour-pages .appendix,.detour-page{display:none}html.in-detour main>article{display:none}html.in-detour .detour-page.on{display:block}}
+.detour-page{padding:34px 0 64px}
+.detour-from{margin:0;font-size:14px;color:var(--fade)}.detour-from small{margin-right:6px}
+.detour-page h1{font:500 clamp(30px,3.2vw,42px)/1.14 var(--reading);letter-spacing:-.03em;margin:8px 0;outline:none}
+.detour-kw{margin:0 0 24px;padding-bottom:18px;border-bottom:1px solid var(--line);color:var(--fade);font-size:15px}
+.detour-page .detour-body>p,.detour-page .detour-body>ul,.detour-page .detour-body>ol{font:19px/1.64 var(--reading);max-width:68ch}
+.detour-page .detour-body li{max-width:none;margin:4px 0}
+.detour-page .detour-body>p.uses{font:15px/1.6 system-ui,sans-serif}
+.detour-page .detour-body .source,.detour-page .detour-body .run{margin:18px 0}
+.detour-end{display:flex;flex-wrap:wrap;gap:10px;margin:44px 0 0;padding-top:20px;border-top:1px solid var(--line)}
+.detour-end [data-back]{border-color:#00a3cc;font-weight:600}
+@media print{
+  #tabs,.detour-end,a.detour-card .go{display:none!important}
+  a.detour-card{padding:6px 12px;break-inside:avoid}a.detour-card .at{display:inline;margin-left:auto;font-size:9pt;color:#333}
+  #detour-pages{break-before:page}#detour-pages h2.appendix{font-size:22pt;margin:0 0 6px}
+  .detour-page{width:100%;padding:14px 0 0}.detour-page+.detour-page{margin-top:18px;border-top:1px solid #bbb}
+  .detour-page h1{font-size:18pt;break-after:avoid}.detour-kw{margin-bottom:10px;padding-bottom:8px}
+  .detour-page .detour-body>p,.detour-page .detour-body>ul{font-size:11pt}
+}
+/* Narrow screens: the language tag and the Copy button keep their shape; the path wraps instead. */
+.srcbar{gap:0 8px}.srcbar b,.srcbar .copy{flex:none;white-space:nowrap}

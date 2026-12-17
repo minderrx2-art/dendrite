@@ -12,6 +12,7 @@
  *         terms with <a data-term="…">. Numbers must match a cited rule or a test.
  *   step  optional 'guide-slug#section-id': where a guide builds it.
  *   spec  optional [anchor, label]: the specification section that defines it.
+ *   go    optional 'guide-slug#detour-id': the Go detour that refreshes it.
  *
  * tools/check-figures.mjs checks every entry; guidegen check fails on a page
  * that marks a term with no entry here. Keep entries in the order a reader
@@ -44,13 +45,15 @@ T('go-module', {
   title: 'Go module',
   why: `Go needs to know where your code starts, what its import paths are called and which other code it depends on.`,
   body: `A module is a tree of packages with a <code>go.mod</code> file at its root. The module path, here <code>dendrite</code>, is the prefix of every import path inside it, as in <code>dendrite/internal/engine</code>. <code>go.mod</code> also records the Go version and, from step 08, the modules Dendrite depends on.`,
-  step: 'm1-native-path#step-01'
+  step: 'm1-native-path#step-01',
+  go: 'm1-native-path#detour-packages'
 });
 T('internal-package', {
   title: 'internal/ packages',
   why: `Code that other people import becomes a promise you cannot change freely. Almost all of Dendrite should stay free to change.`,
   body: `Go refuses to compile an import of a path containing <code>internal/</code> from code outside the tree rooted at that folder's parent. Everything under <code>dendrite/internal/</code> can therefore be renamed or rewritten at will, because only Dendrite can depend on it. The command in <code>cmd/dendrite</code> is the only package outside it.`,
-  step: 'm1-native-path#step-01'
+  step: 'm1-native-path#step-01',
+  go: 'm1-native-path#detour-packages'
 });
 
 // ---------------------------------------------------------------- time (step 01)
@@ -138,13 +141,15 @@ T('container-heap', {
   title: 'container/heap',
   why: `Heap code is short but easy to get subtly wrong. Go's standard library provides it, so you write only the comparison and the storage.`,
   body: `You give a slice type five methods: <code>Len</code>, <code>Less</code> and <code>Swap</code> to compare and move elements, and <code>Push</code> and <code>Pop</code> to grow and shrink the slice. Then you call <code>heap.Push(&amp;q, e)</code> and <code>heap.Pop(&amp;q)</code>, which move elements to keep the <a data-term="heap">heap</a> rule. Calling <code>q.Pop()</code> yourself skips that repair and returns the wrong element. <code>Push</code> and <code>Pop</code> need a <a data-term="pointer-receiver">pointer receiver</a>.`,
-  step: 'm1-native-path#step-02'
+  step: 'm1-native-path#step-02',
+  go: 'm1-native-path#detour-interfaces'
 });
 T('pointer-receiver', {
   title: 'Pointer receiver',
   why: `A method that grows or shrinks a slice produces a new slice header. With a value receiver it would change only its own copy, and the caller would never see it.`,
   body: `A slice value is a small header: a pointer to an array, a length and a capacity. <code>func (q queue) Len()</code> receives a copy of that header, which is fine for reading, and even for swapping elements, because the copy points at the same array. <code>func (q *queue) Push(x any)</code> receives a pointer to the caller's variable, so <code>*q = append(*q, e)</code> updates the caller's slice.`,
-  step: 'm1-native-path#step-02'
+  step: 'm1-native-path#step-02',
+  go: 'm1-native-path#detour-receivers'
 });
 T('phase', {
   title: 'Phase',
@@ -222,24 +227,63 @@ T('cpu-core', {
   title: 'CPU core',
   why: `A real machine does a fixed number of things at once. Without that limit a simulated service would never be busy, and nothing would ever queue.`,
   body: `A Dendrite service has a configured number of cores. One operation occupies one core for its configured service time; while every core is busy, new work waits in the <a data-term="mailbox">mailbox</a>. The cost is in <a data-term="virtual-time">virtual time</a>: two servers that each reserve a core at 2 ms for 5 ms both finish at 7 ms, however long the host took to compute them.`,
+  step: 'm1-native-path#step-04',
   spec: ['engine-processing-and-capacity', 'Processing and capacity']
 });
 T('mailbox', {
   title: 'Mailbox',
   why: `A service can only do so much at once. Work that arrives while it is busy must wait somewhere, be refused, or make the sender wait.`,
-  body: `Each service has a mailbox: a <a data-term="fifo">first-in, first-out</a> queue of requests waiting for a free <a data-term="cpu-core">core</a>. It is bounded: when it is full, the next arrival is rejected and counted as overload instead of piling up without limit. Work already running does not count towards the limit. The time a request spends here is its <a data-term="queueing-delay">queueing delay</a>.`,
+  body: `Each service has a mailbox: a <a data-term="fifo">first-in, first-out</a> queue of requests waiting for a free <a data-term="cpu-core">core</a>. It is bounded: when it is full, the next arrival is rejected and counted as <a data-term="overload">overload</a> instead of piling up without limit. Work already running does not count towards the limit. The time a request spends here is its <a data-term="queueing-delay">queueing delay</a>.`,
+  step: 'm1-native-path#step-04',
   spec: ['engine-processing-and-capacity', 'Processing and capacity']
 });
 T('fifo', {
   title: 'First in, first out',
   why: `When several requests wait, something must decide who goes next. Serving the oldest first is simple, fair and easy to predict.`,
   body: `A FIFO queue hands items out in the order they arrived, so no request waits behind one that came later. Dendrite admits the oldest waiting requests first, then new arrivals in <a data-term="sequence-number">sequence</a> order. Other policies exist. Last in, first out serves the freshest request, which helps when old ones have probably timed out already; priority queues serve important work first. Each changes who waits, not how much work there is.`,
+  step: 'm1-native-path#step-04',
   spec: ['engine-processing-and-capacity', 'Processing and capacity']
 });
 T('queueing-delay', {
   title: 'Queueing delay',
   why: `Under load, most of a request's latency is not doing the work but waiting to start it.`,
   body: `Queueing delay is the time between a request arriving in a <a data-term="mailbox">mailbox</a> and starting work. With spare capacity it is zero. The specification's example: four slots at 20 ms per operation complete 200 operations a second. At 300 arrivals a second, 100 waiting places fill in roughly one second. After that every admitted request waits behind a full queue, and the excess is rejected.`,
+  step: 'm1-native-path#step-04',
+  spec: ['engine-processing-and-capacity', 'Processing and capacity']
+});
+
+T('admission', {
+  title: 'Admission',
+  why: `Several pieces of work can want a free core at the same instant. Something must decide, in an order that is the same on every run, who starts, who waits and who is turned away.`,
+  body: `Dendrite admits once per instant, in <a data-term="phase">phase</a> 5, after every arrival of that instant is in. Work that arrives together therefore competes in a fixed order, not in whichever order its events happened to run: <a data-term="continuation">continuations</a> first, then the <a data-term="mailbox">mailbox</a>, oldest first, then the new arrivals in <a data-term="sequence-number">sequence</a> order. Arrivals that find no core wait if the mailbox has room, and are rejected if it has none.`,
+  step: 'm1-native-path#step-04',
+  spec: ['kernel-cpu-1', 'Exact admission algorithm']
+});
+T('continuation', {
+  title: 'Continuation',
+  why: `A service that has accepted a request must be able to finish it. Turning away its second half, such as handling the reply to a call it made, would strand work already begun.`,
+  body: `A continuation is the next piece of work for a request a service already holds. It never enters the <a data-term="mailbox">mailbox</a> and is never rejected; at a free <a data-term="cpu-core">core</a> it goes before every new request. In E1, A's 1 ms handling B's reply, from 3 ms to 4 ms, is a continuation of the call A started.`,
+  step: 'm1-native-path#step-04',
+  spec: ['kernel-cpu-1', 'Exact admission algorithm']
+});
+T('overload', {
+  title: 'Overload',
+  why: `A service sent more work than it can hold must refuse some of it. Refusing quickly, and counting it, beats letting it pile up until everything is late.`,
+  body: `A request that arrives to a full <a data-term="mailbox">mailbox</a> is rejected at once and counted. When several arrive together, the last of them in <a data-term="sequence-number">sequence</a> order are the ones rejected. The specification answers each with a best-effort overload response, so the caller learns quickly rather than waiting for its <a data-term="timeout">timeout</a>. The guide's CPU reports a rejection through the job's <code>Reject</code> function and leaves the response to the service that owns the request.`,
+  step: 'm1-native-path#step-04',
+  spec: ['kernel-cpu-1', 'Exact admission algorithm']
+});
+T('backpressure', {
+  title: 'Backpressure',
+  why: `When a receiver is full, its senders could be made to wait instead of having their work refused. That loses nothing, but the wait spreads.`,
+  body: `Backpressure slows the sender down: a Go channel send that blocks, or TCP holding back data until the receiver has room. Nothing is lost, but a sender stuck waiting on one busy service cannot serve anyone else, so one slow service can stall the services that call it, and those that call them. Dendrite's <a data-term="mailbox">mailbox</a> does not push back. It <a data-term="overload">rejects</a>, so overload stays at the service that is overloaded and shows up in its counts.`,
+  step: 'm1-native-path#step-04'
+});
+T('utilisation', {
+  title: 'Utilisation',
+  why: `How busy a service is predicts how long its queue will be. A service that is nearly always busy has no spare time to drain a burst.`,
+  body: `Utilisation is the fraction of time the <a data-term="cpu-core">cores</a> are busy: offered work divided by capacity. Four cores at 20 ms per operation can complete 200 operations a second, so 100 a second keeps them half busy. Below full use, a queue forms only when arrivals bunch together, and it drains in the gaps; the busier the cores, the fewer gaps, so <a data-term="queueing-delay">queueing delay</a> grows long before they are full. Above full use, as at 300 a second, the queue grows by 100 a second until the mailbox is full.`,
+  step: 'm1-native-path#step-04',
   spec: ['engine-processing-and-capacity', 'Processing and capacity']
 });
 
@@ -248,18 +292,42 @@ T('link', {
   title: 'Link',
   why: `Distance and bandwidth are why calling another machine is slow. A link makes both explicit for each pair of services.`,
   body: `A link joins two services, at most one per pair, and only linked services can send to each other directly: A → B → C never lets A send to C. Each direction has its own <a data-term="transmission">transmission</a> queue, followed by <a data-term="propagation">propagation</a>. A link has no mailbox of its own; a message that reaches the far end goes into the receiver's <a data-term="mailbox">mailbox</a>.`,
+  step: 'm1-native-path#step-05',
   spec: ['network-delivery-rules', 'Delivery rules']
 });
 T('propagation', {
   title: 'Propagation delay',
   why: `A signal takes time to travel, and no amount of bandwidth makes it faster. It sets the floor under every round trip.`,
   body: `Propagation is the fixed time a message spends travelling once it is on the wire, such as E1's 1 ms. Messages propagate in parallel, so two sent one after the other overlap in flight. With 3 ms each way instead of 1 ms, E1's call settles at 8 ms instead of 4 ms.`,
+  step: 'm1-native-path#step-05',
   spec: ['kernel-network-1', 'Direction and timing']
 });
 T('transmission', {
   title: 'Transmission delay',
   why: `A link pushes bytes at a finite rate, so a large message, or many messages at once, take time just to get onto the wire.`,
   body: `Transmission takes the message's size divided by the link's bandwidth: 1,000 B at 1,000,000 B/s takes 1 ms. Each direction has one transmitter, so messages going the same way queue behind each other. With 2 ms of <a data-term="propagation">propagation</a>, two 1,000 B messages submitted together arrive at 3 ms and 4 ms. A reply going the other way has its own transmitter and does not wait.`,
+  step: 'm1-native-path#step-05',
+  spec: ['kernel-network-1', 'Direction and timing']
+});
+T('bandwidth', {
+  title: 'Bandwidth',
+  why: `A link can only put so many bytes on the wire each second. Big messages, and many at once, pay for it.`,
+  body: `Bandwidth is a link's rate, in bytes per second, in each direction. It sets the <a data-term="transmission">transmission</a> time: size divided by bandwidth, rounded up to a whole nanosecond. The specification's default is unlimited, which makes transmission free and leaves only <a data-term="propagation">propagation</a>, as on E1's links. A slow link turns a burst of messages into a queue at the sender's transmitter.`,
+  step: 'm1-native-path#step-05',
+  spec: ['kernel-network-0', 'Scheduling one packet']
+});
+T('neighbour', {
+  title: 'Neighbour',
+  why: `A network where anyone can reach anyone hides the topology a design depends on. Requiring a link for every pair that talks makes the topology part of the experiment.`,
+  body: `Two services are neighbours when a <a data-term="link">link</a> joins them, and only neighbours may send to each other: A → B → C never gives A a direct path to C. A send to a service that is not a neighbour is rejected at once, with nothing reserved and nothing scheduled, so a mistyped destination is an error rather than a silent loss. To reach C, A must ask B to pass the message on.`,
+  step: 'm1-native-path#step-05',
+  spec: ['network-delivery-rules', 'Delivery rules']
+});
+T('duplex', {
+  title: 'Full duplex',
+  why: `Requests flow one way along a link and replies the other. If they shared one queue, a reply could wait behind the very requests that are waiting for it.`,
+  body: `A Dendrite link is two independent one-way channels, each with its own transmitter and its own queue, like a modern Ethernet cable. A reply from B to A never waits behind messages from A to B. A half-duplex link, like a walkie-talkie, makes the two directions take turns; Dendrite does not model that.`,
+  step: 'm1-native-path#step-05',
   spec: ['kernel-network-1', 'Direction and timing']
 });
 
@@ -287,5 +355,90 @@ T('timeout', {
   why: `A reply that never comes would leave the caller waiting forever. A deadline turns silence into a result.`,
   body: `When a <a data-term="call">call</a> starts, the engine schedules an expiry <a data-term="event">event</a> at its deadline. Whichever happens first, the reply finishing or the deadline, settles the call, and the other finds nothing left to do. Expiry is <a data-term="phase">phase</a> 2 and completion phase 3, so a reply that finishes exactly at the deadline loses. A timeout does not stop the receiver, which may still finish the work and send a late reply.`,
   spec: ['kernel-calls-2', 'Settlement and deadlines']
+});
+// ---------------------------------------------------------------- Go itself (the Go detours)
+T('type-alias', {
+  title: 'Type alias',
+  why: `Sometimes a type needs a second name that says what it means here, without becoming a new type that needs a conversion at every use.`,
+  body: `<code>type Time = time.Duration</code> makes <code>Time</code> another name for <code>time.Duration</code>: the same type, with the same methods, mixing freely with it. Without the <code>=</code>, <code>type Time time.Duration</code> is a <em>defined type</em>: the same int64 underneath, but a different type that needs explicit conversions, and that starts with none of Duration's methods, not even the one that prints <code>4ms</code>. <code>model.Time</code> is an alias.`,
+  go: 'm1-native-path#detour-types'
+});
+T('error-value', {
+  title: 'Errors as values',
+  why: `A failure has to reach the code that can decide what to do about it, with enough detail to explain it and without losing which failure it was.`,
+  body: `A Go function that can fail returns an <code>error</code> as its last result, and <code>nil</code> means success; the caller checks it straight away. A <em>sentinel</em>, such as <code>model.ErrNegative</code>, is one fixed error value that callers can test for. <code>fmt.Errorf</code> with <code>%w</code> wraps an error in more context and keeps it inside, and <code>errors.Is</code> finds it through every layer, where <code>==</code> sees only the outermost.`,
+  go: 'm1-native-path#detour-errors'
+});
+T('table-test', {
+  title: 'Table-driven test',
+  why: `Twenty near-identical test functions hide the one case that differs. A table puts every case side by side, where a missing one stands out.`,
+  body: `A list or map of inputs and expected results, and one loop that checks them all. Adding a case is one line. With <code>t.Run</code> each case becomes a named subtest, so a failure names its case and <code>go test -run</code> can run it alone. Step 01's tests are small tables kept in maps.`,
+  go: 'm1-native-path#detour-tests'
+});
+T('iota', {
+  title: 'iota',
+  why: `Go has no enum keyword, yet code often needs a small, ordered set of named values, such as the six <a data-term="phase">phases</a>.`,
+  body: `Inside a <code>const</code> block, <code>iota</code> is 0 on the first line and one more on each line after it, and a line holding only a name repeats the expression above it. <code>PhaseScenario Phase = iota + 1</code> numbers the phases from 1, leaving 0, the <a data-term="zero-value">zero value</a>, to mean "not set". A <code>String</code> method then makes each value print by name.`,
+  go: 'm1-native-path#detour-enums'
+});
+T('interface', {
+  title: 'Interface',
+  why: `A library such as <code>container/heap</code> must work with element types it has never seen. An interface says which methods it needs, and any type that has them will do.`,
+  body: `An interface type is a list of methods. A type satisfies it just by having those methods: Go has no <code>implements</code>. <code>heap.Interface</code> asks for Len, Less, Swap, Push and Pop. <code>any</code> is the interface with no methods, which every type satisfies, and a type assertion such as <code>x.(*Event)</code> gets the concrete value back out of one.`,
+  go: 'm1-native-path#detour-interfaces'
+});
+T('slice-header', {
+  title: 'Slice header',
+  why: `Slices look like arrays that grow, but several slices can share one array. Forgetting that makes changes appear in the wrong slice, or vanish.`,
+  body: `A slice value is three words: a pointer to an underlying array, a length and a capacity. Copying a slice, or passing it to a function, copies only those three words. <code>append</code> writes into the same array while there is room and moves everything to a new, larger array when there is not, so always keep its result. Shortening a slice leaves the dropped elements in the array, still holding whatever they pointed at.`,
+  go: 'm1-native-path#detour-slices'
+});
+T('zero-value', {
+  title: 'Zero value',
+  why: `A variable that is declared but never set still has to hold something. Go makes that something useful, so most types work without a constructor.`,
+  body: `Numbers start at 0, strings at "", booleans at false, and pointers, slices, maps and functions at nil. A struct starts with every field at its own zero value. <code>var q queue</code> is an empty, ready queue. Where zero cannot be the right setting, Dendrite makes it mean "the default": <code>engine.Limits{}</code> gives the specification's 500,000 pending and 250,000 at one instant.`,
+  go: 'm1-native-path#detour-structs'
+});
+T('closure', {
+  title: 'Closure',
+  why: `An <a data-term="event">event</a> must carry the work it will do later, together with the values that work needs. A closure packages both.`,
+  body: `A function literal that uses variables from the code around it. It captures the variables themselves, not copies of their values, so it sees later changes, and its own changes are seen outside. <code>Event.Do</code> holds one: scheduling an event stores a closure, and the loop calls it when the event's time comes.`,
+  go: 'm1-native-path#detour-closures'
+});
+T('context', {
+  title: 'Context',
+  why: `Long work must be stoppable from outside, by Ctrl-C or a test's deadline, without every function inventing its own stop flag.`,
+  body: `A <code>context.Context</code> carries a stop signal down a chain of calls. Whoever creates it keeps the cancel function; the code doing the work only checks <code>ctx.Err()</code>, which stays nil until the context is cancelled or its deadline passes. By convention it is a function's first parameter, named <code>ctx</code>. <code>Engine.Run</code> checks it between events, never during one: see <a data-term="cancellation">cancellation</a>.`,
+  go: 'm1-native-path#detour-contexts'
+});
+T('defer', {
+  title: 'defer',
+  why: `Clean-up that must happen however a function returns, such as releasing a <a data-term="context">context</a>, is easy to forget on one of the paths out.`,
+  body: `<code>defer f()</code> runs <code>f</code> as the surrounding function returns, whether by <code>return</code> or by a panic. Several deferred calls run last first. Their arguments are evaluated when the <code>defer</code> line runs, not when the call happens. <code>go vet</code> reports a <code>context.WithCancel</code> whose cancel function is not called on every path, and <code>defer cancel()</code> straight after it is the usual cure.`,
+  go: 'm1-native-path#detour-contexts'
+});
+T('slice-queue', {
+  title: 'Queue in a slice',
+  why: `A <a data-term="fifo">FIFO</a> queue needs cheap adds at the back and cheap removals at the front. A plain slice does both, with two traps to know about.`,
+  body: `Push with <code>q = append(q, x)</code> and pop with <code>x, q = q[0], q[1:]</code>. Popping only moves the slice's start: the array still holds the popped element, so clear the slot first, or whatever it points at can never be freed. The space before the start is never reused either, so <code>cap(q)</code> shrinks with each pop until an <code>append</code> finds no room and copies the queue to a new array. For short queues such as a <a data-term="mailbox">mailbox</a> that copy is cheap. <code>container/list</code> or a ring buffer avoid it, at the cost of more code.`,
+  go: 'm1-native-path#detour-queues'
+});
+T('example-test', {
+  title: 'Testable example',
+  why: `Examples in documentation go stale when the code changes. An example that <code>go test</code> runs cannot.`,
+  body: `A function in a <code>_test.go</code> file named <code>Example</code>, <code>ExampleCPU</code> or <code>ExampleCPU_burst</code>, ending with an <code>// Output:</code> comment. <code>go test</code> runs it and compares what it printed with the comment, ignoring spaces at either end; any other difference fails, showing what it got and what it wanted. Without the comment, it is compiled but never run. Steps 04 and 05 end their tests with one, which doubles as a short story of what the package does.`,
+  go: 'm1-native-path#detour-examples'
+});
+T('map-order', {
+  title: 'Map iteration order',
+  why: `A loop over a Go map visits the keys in a different order on different runs. A simulation that acts in that order is no longer <a data-term="repeatable">repeatable</a>.`,
+  body: `Go randomises the order a <code>range</code> loop visits a map's keys, on purpose, so that no program comes to depend on it. Where order matters, sort the keys first: <code>slices.Sorted(maps.Keys(m))</code>. <code>network.Neighbours</code> sorts for that reason. Lookups are unaffected: a missing key gives the <a data-term="zero-value">zero value</a>, and <code>v, ok := m[k]</code> says whether the key was there. Any comparable type can be a key, a struct of two strings included.`,
+  go: 'm1-native-path#detour-maps'
+});
+T('integer-division', {
+  title: 'Integer division',
+  why: `Dendrite's time is a whole number of nanoseconds, so every division drops a fraction and every multiplication can run past the largest int64.`,
+  body: `Go's integer division rounds towards zero: <code>7/2</code> is 3 and <code>-7/2</code> is -3. To round a positive quotient up, add one when the remainder <code>a%b</code> is not zero; the familiar <code>(a+b-1)/b</code> can itself <a data-term="overflow">overflow</a>. Multiplication wraps round as silently as addition, so compare with <code>math.MaxInt64 / b</code> before multiplying by <code>b</code>. The network rounds transmission up, so 1 byte at 3 bytes a second takes 333,333,334 ns.`,
+  go: 'm1-native-path#detour-arith'
 });
 })();

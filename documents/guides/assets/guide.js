@@ -473,7 +473,9 @@ function renderListings() {
     const file = pre.dataset.src || '';
     const lang = pre.dataset.lang || (/\.ya?ml$/.test(file) ? 'yaml' : /(^|\/)go\.mod$/.test(file) ? 'go.mod' : /\.json$/.test(file) ? 'json' : file ? 'go' : 'text');
     // The reader's path: drop the step folder and _gaps/ from the source key.
-    const path = file.replace(/^\d\d-[a-z0-9-]+\//, ''), shownPath = path.replace(/^_gaps\//, ''), gap = path !== shownPath;
+    // A detour's files are standalone examples, labelled as such.
+    const detour = file.startsWith('detours/');
+    const path = detour ? file.slice(8) : file.replace(/^\d\d-[a-z0-9-]+\//, ''), shownPath = path.replace(/^_gaps\//, ''), gap = path !== shownPath;
     let code, label;
     try {
       if (file) {
@@ -485,7 +487,7 @@ function renderListings() {
         ranges = ranges.slice().sort((a, b) => a[0] - b[0]);
         code = ranges.map(([a, b]) => lines.slice(a - 1, b).join('\n')).join('\n\n// …\n\n');
         const whole = !pre.dataset.decl && !pre.dataset.lines;
-        label = (pre.dataset.label ? pre.dataset.label + ' · ' : '') + shownPath + (gap ? ' · with your gap' : '') + ' · ' + (whole ? 'whole file, ' + last + ' lines' : ranges.map(([a, b]) => a === b ? 'line ' + a : 'lines ' + a + '–' + b).join(', '));
+        label = (pre.dataset.label ? pre.dataset.label + ' · ' : '') + (detour ? 'Go detour · _detours/' : '') + shownPath + (gap ? ' · with your gap' : '') + ' · ' + (whole ? 'whole file, ' + last + ' lines' : ranges.map(([a, b]) => a === b ? 'line ' + a : 'lines ' + a + '–' + b).join(', '));
       } else {
         code = pre.textContent.replace(/^\n+/, '').replace(/\s+$/, '');
         label = pre.dataset.label || 'Sketch';
@@ -505,11 +507,13 @@ function renderListings() {
 
 // renderRuns fills each <pre class="run" data-cmd> with the output captured in
 // the tree after its step, as guidegen recorded it. data-gaps: captured with
-// the step's gap files in place, as the reader first sees it.
+// the step's gap files in place, as the reader first sees it. data-detour:
+// captured in the guide's _detours module of standalone examples.
 function renderRuns() {
   for (const pre of all('pre.run')) {
     const cmd = pre.dataset.cmd || '', sec = pre.closest('section[data-step]');
-    const r = Book.gen.runs['cmd:' + (sec ? sec.dataset.step : '') + ':' + (pre.hasAttribute('data-gaps') ? 'gaps:' : '') + cmd];
+    const r = Book.gen.runs[pre.hasAttribute('data-detour') ? 'cmd:detours:' + cmd
+      : 'cmd:' + (sec ? sec.dataset.step : '') + ':' + (pre.hasAttribute('data-gaps') ? 'gaps:' : '') + cmd];
     let html = '<span class="prompt">$ </span><span class="cmdline">' + esc(cmd) + '</span>\n';
     if (!r) html += esc('(no captured output yet: run go run ./guides/tools/guidegen build)');
     else {
@@ -661,6 +665,12 @@ function termMore(def, P, anchor) {
       bits.push('<a href="' + (here ? '' : P.root + guide + '/index.html') + '#' + esc(hash) + '">' +
         (here ? 'Built in step ' + esc(n) : 'Built in ' + esc(guide.split('-')[0].toUpperCase()) + ', step ' + esc(n) + ' ↗') + '</a>');
   }
+  if (def.go) {
+    // A Go concept links to the detour that refreshes it, unless the panel is opened from inside that detour.
+    const [guide, hash] = def.go.split('#'), here = guide === document.body.dataset.guide, box = here && document.getElementById(hash);
+    if (!(box && anchor && box.contains(anchor)))
+      bits.push('<a href="' + (here ? '' : P.root + guide + '/index.html') + '#' + esc(hash) + '">Go detour' + (here ? '' : ' in ' + esc(guide.split('-')[0].toUpperCase()) + ' ↗') + '</a>');
+  }
   if (def.spec) bits.push('<a href="' + P.spec + '#' + esc(def.spec[0]) + '">Specification · ' + esc(def.spec[1]) + ' ↗</a>');
   return bits.length ? '<p class="tt-more">' + bits.join('') + '</p>' : '';
 }
@@ -768,6 +778,154 @@ function setupTerms(P) {
   Book.closeTerms = () => closeFrom(0);
 }
 
+// ---------------------------------------------------------------- Go detours
+// A page writes each Go detour as <details class="detour" id="detour-…">,
+// which still opens in place without JavaScript. setupDetours takes every
+// detour out of the main text: it leaves a card in the step and moves the
+// detour into a page of its own. Following any link to #detour-… opens that
+// page in a tab under the header and hides the guide, so a refresher never
+// splits a step. The "Guide" tab, or "Back to the guide", returns to the line
+// the reader left. Each tab keeps its own scroll position, the open tabs
+// survive a reload, and every switch adds a history entry, so the browser's
+// Back button undoes it. In print the guide comes first, whole, and every
+// detour follows once, in an appendix.
+const views = { active: null, pages: [], onchange: () => { } };
+function setupDetours() {
+  const boxes = all('details.detour[id]'), article = $('main article');
+  if (!boxes.length || !article) return;
+  if (!article.id) article.id = 'guide-view';
+  const shelf = document.createElement('div'); shelf.id = 'detour-pages';
+  shelf.innerHTML = '<h2 class="appendix">Appendix · Go detours</h2>' +
+    '<p class="appendix">The refreshers on Go that the steps point to, in the order they first appear. On screen each one opens in a tab of its own.</p>';
+  article.after(shelf);
+  for (const d of boxes) {
+    const id = d.id, b = $('summary b', d), k = $('summary span', d);
+    const title = b ? b.textContent.trim() : id, kw = k ? k.textContent.trim() : '';
+    const sec = d.closest('section[id]'), s = sec && steps().find(x => x.id === sec.id);
+    const from = s ? 'step ' + s.n + ' · ' + s.title : (sec && sec.dataset.title) || 'Start here';
+    const card = document.createElement('a');
+    card.className = 'detour-card'; card.href = '#' + id; card.id = 'at-' + id;
+    card.innerHTML = '<small>Go detour</small><b>' + esc(title) + '</b><span class="kw">' + esc(kw) + '</span>' +
+      '<span class="go">Open in a tab →</span><span class="at">In the appendix, Go detours</span>';
+    const page = document.createElement('article');
+    page.className = 'detour-page'; page.setAttribute('role', 'tabpanel'); page.setAttribute('aria-labelledby', 'tab-' + id);
+    page.innerHTML = '<p class="detour-from"><small>Go detour</small> used in <a href="#at-' + esc(id) + '">' + esc(from) + '</a></p>' +
+      '<h1 tabindex="-1">' + esc(title) + '</h1>' + (kw ? '<p class="detour-kw">' + esc(kw) + '</p>' : '');
+    page.append($('.detour-body', d) || document.createElement('div'));
+    page.insertAdjacentHTML('beforeend', '<p class="detour-end"><button data-back>← Back to the guide</button><button data-close>Close this detour</button></p>');
+    d.replaceWith(card); page.id = id; shelf.append(page);
+    views.pages.push({ id, title, from, step: s, section: sec, page, card });
+  }
+
+  const html = document.documentElement, header = $('main header'), key = stepKey('detour-tabs');
+  const strip = document.createElement('div');
+  strip.id = 'tabs'; strip.setAttribute('role', 'tablist'); strip.setAttribute('aria-label', 'Open pages');
+  if (header) header.insertBefore(strip, $('#progress', header)); else article.before(strip);
+  const find = id => views.pages.find(p => p.id === id);
+  const target = hash => (hash && hash.length > 1 && document.getElementById(decodeURIComponent(hash.slice(1)))) || null;
+  const pageOf = el => (el && el.closest ? el.closest('.detour-page') : null);
+  const guideURL = () => guideHash || location.pathname + location.search;
+  const open = (store.get(key) || '').split(' ').filter(find);
+  const scrolls = {};                     // scroll position per tab; '' is the guide
+  let guideHash = '';                     // the guide's address, to return to
+
+  const tab = id => {
+    const p = id && find(id), on = (id || null) === views.active;
+    return '<span class="tab' + (on ? ' on' : '') + (p ? ' go' : '') + '"><button role="tab" id="tab-' + esc(id || 'guide') + '" data-tab="' + esc(id || '') +
+      '" aria-selected="' + on + '" aria-controls="' + esc(id || article.id) + '" tabindex="' + (on ? 0 : -1) + '" title="' + esc(p ? 'Go detour · ' + p.title : 'The guide') + '">' +
+      (p ? '<small>Go</small>' + esc(p.title) : 'Guide') + '</button>' +
+      (p ? '<button class="tab-x" data-close-tab="' + esc(id) + '" tabindex="-1" aria-label="Close ' + esc(p.title) + '">×</button>' : '') + '</span>';
+  };
+  // paint redraws the tabs. When the strip appears or goes, the sticky header
+  // changes height and moves everything under it, so every saved position
+  // moves by the same amount.
+  function paint() {
+    const focused = strip.contains(document.activeElement), before = header ? header.offsetHeight : 0;
+    strip.hidden = !open.length;
+    strip.innerHTML = tab(null) + open.map(tab).join('');
+    html.classList.toggle('tabbed', open.length > 0);
+    html.classList.toggle('in-detour', !!views.active);
+    for (const p of views.pages) p.page.classList.toggle('on', p.id === views.active);
+    const moved = (header ? header.offsetHeight : 0) - before;
+    if (moved) for (const k in scrolls) if (scrolls[k] > 0) scrolls[k] += moved;
+    if (focused) { const t = $('[aria-selected="true"]', strip); if (t) t.focus({ preventScroll: true }) }
+    const on = $('.tab.on', strip); if (on) strip.scrollLeft = Math.max(0, on.offsetLeft + on.offsetWidth - strip.clientWidth);
+    views.onchange();
+  }
+  // show switches to a tab: a detour's id, or null for the guide. A switch the
+  // reader makes is pushed onto the history before the view changes, so the
+  // entry being left keeps the scroll position the browser restores on Back.
+  function show(id, o = {}) {
+    id = id || null;
+    if (id && !find(id)) return;
+    if (o.push) { const url = id ? '#' + id : guideURL(); if (new URL(url, location.href).href !== location.href) history.pushState(null, '', url) }
+    if (id && !open.includes(id)) { open.push(id); store.set(key, open.join(' ')) }
+    if (id === views.active) { paint(); return }
+    scrolls[views.active || ''] = scrollY;
+    views.active = id;
+    if (Book.closeTerms) Book.closeTerms();
+    paint();
+    if (!o.keepScroll) scrollTo(0, scrolls[id || ''] || 0);
+  }
+  // close removes a tab. Closing the tab being read ends the detour: back to the guide.
+  function close(id) {
+    const i = open.indexOf(id); if (i < 0) return;
+    open.splice(i, 1); store.set(key, open.join(' ')); delete scrolls[id];
+    if (views.active === id) { history.replaceState(null, '', guideURL()); show(null) } else paint();
+  }
+  // land puts focus back in the guide after leaving a detour: on its card if
+  // the card is in view, otherwise on the Guide tab.
+  function land(p) {
+    const r = p && p.card.getBoundingClientRect();
+    if (r && r.bottom > 0 && r.top < innerHeight) p.card.focus({ preventScroll: true });
+    else { const t = $('#tab-guide', strip); if (t && !strip.hidden) t.focus({ preventScroll: true }) }
+  }
+  // Back and Forward, and a hash typed into the address bar.
+  addEventListener('popstate', () => {
+    const el = target(location.hash), page = pageOf(el);
+    if (page) { show(page.id); return }
+    guideHash = location.hash;
+    if (el && views.active) { show(null, { keepScroll: true }); el.scrollIntoView() } else show(null);
+  });
+  // Every link to #detour-… opens its tab; a link from a detour into the guide
+  // switches back first, so the browser can then scroll to its target.
+  document.addEventListener('click', e => {
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const t = e.target.closest('[data-tab],[data-close-tab],[data-back],[data-close],a[href^="#"]');
+    if (!t || t.matches('a[data-term]')) return;
+    const leaving = find(views.active);
+    if (t.matches('[data-close-tab]')) { close(t.dataset.closeTab); if (leaving && !views.active) land(leaving); return }
+    if (t.matches('[data-tab]')) { show(t.dataset.tab, { push: true }); return }
+    if (t.matches('[data-back]')) { show(null, { push: true }); land(leaving); return }
+    if (t.matches('[data-close]')) { close(views.active); land(leaving); return }
+    const el = target(t.hash), page = pageOf(el);
+    if (page) {
+      e.preventDefault(); show(page.id, { push: true });
+      if (el !== page) el.scrollIntoView();
+      $('h1', page).focus({ preventScroll: true });
+    } else if (el && views.active && article.contains(el)) show(null, { keepScroll: true });
+  });
+  strip.addEventListener('keydown', e => {
+    const tabs = all('[role="tab"]', strip), i = tabs.indexOf(document.activeElement); if (i < 0) return;
+    if ((e.key === 'Delete' || e.key === 'Backspace') && i > 0) { e.preventDefault(); close(tabs[i].dataset.tab); const t = $('[aria-selected="true"]', strip); if (t) t.focus(); return }
+    let j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (j == null) return;
+    e.preventDefault(); j = (j + tabs.length) % tabs.length;
+    show(tabs[j].dataset.tab, { push: true });
+  });
+  // Arriving with #detour-… in the address, from a bookmark or another page, opens that tab.
+  const first = pageOf(target(location.hash));
+  if (first) { show(first.id); scrollTo(0, 0) } else { guideHash = location.hash; paint() }
+}
+
+// detourList fills [data-detour-list] with a link to every Go detour on the
+// page, with the step it sits in, so a reader can refresh Go before starting.
+function detourList() {
+  const box = $('[data-detour-list]'); if (!box) return;
+  box.innerHTML = views.pages.map(p => '<li><a href="#' + esc(p.id) + '">' + esc(p.title) + '</a>' +
+    (p.step ? ' <span>· step ' + esc(p.step.n) + '</span>' : '') + '</li>').join('');
+}
+
 // stepTicks ends each step with a box the reader ticks once the step works in
 // their own repository. The sidebar shows a tick for every finished step.
 function stepTicks() {
@@ -786,16 +944,20 @@ function navigation(P) {
   const rail = $('aside'), search = $('#search'), hits = $('#hits');
   const marks = all('article section[id]');
   const links = all('nav a[data-step-link]');
+  // track names where the reader is: the step under the header, or, in a Go
+  // detour's tab, the detour, with the step that uses it lit in the sidebar.
   function track() {
-    const current = marks.filter(x => x.getBoundingClientRect().top < 120).pop();
+    const detour = views.active && views.pages.find(p => p.id === views.active);
+    const current = detour ? detour.section : marks.filter(x => x.getBoundingClientRect().top < 120).pop();
     const id = current ? current.id : '';
     links.forEach(a => a.classList.toggle('on', a.dataset.stepLink === id));
     const label = $('#locationLabel'), s = current && current.dataset.step ? steps().find(x => x.id === id) : null;
-    if (label) label.textContent = s ? ' / ' + s.n + ' · ' + s.title : '';
+    if (label) label.textContent = detour ? ' / Go detour · ' + detour.title : s ? ' / ' + s.n + ' · ' + s.title : '';
     const prog = $('#progress'), H = document.documentElement.scrollHeight - innerHeight;
     if (prog) prog.style.width = (H > 0 ? 100 * scrollY / H : 0) + '%';
   }
   addEventListener('scroll', track, { passive: true }); addEventListener('load', track); track();
+  views.onchange = track;
   const theme = $('#theme');
   const paint = () => { if (theme) theme.textContent = document.documentElement.classList.contains('dark') ? 'Light' : 'Dark' };
   if (theme) theme.onclick = () => { const dark = document.documentElement.classList.toggle('dark'); store.set('dendrite-theme', dark ? 'dark' : 'light'); paint() };
@@ -808,10 +970,14 @@ function navigation(P) {
     if (rail && !e.target.closest('#menu') && (!rail.contains(e.target) || e.target.closest('a'))) rail.classList.remove('open');
     if (hits && e.target !== search) hits.hidden = true;
   });
+  // Arriving with the address of something inside a collapsed box opens the box.
+  const opened = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  if (opened && opened.closest('details')) { opened.closest('details').open = true; opened.scrollIntoView() }
   let printState = [];
   addEventListener('beforeprint', () => { activeStop(); printState = all('article details:not([open])'); printState.forEach(x => x.open = true) });
   addEventListener('afterprint', () => printState.forEach(x => x.open = false));
-  // Search: every heading, paragraph, list item and cell of this page.
+  // Search: every heading, paragraph, list item and cell of this page, then of
+  // every Go detour; a hit in a detour opens its tab.
   const index = [];
   for (const sec of all('article section[id]')) {
     const s = sec.dataset.step ? steps().find(x => x.id === sec.id) : null;
@@ -822,6 +988,14 @@ function navigation(P) {
       if (el.matches('h2[id],h3[id]')) anchor = el.id;
       const text = el.textContent.replace(/\s+/g, ' ').trim();
       if (text) index.push({ href: '#' + anchor, where, text });
+    }
+  }
+  for (const p of views.pages) {
+    const where = (p.step ? p.step.n + ' · ' + p.step.title : 'Start here') + ' · Go detour';
+    for (const el of all('h1,.detour-kw,p,li,td,figcaption', p.page)) {
+      if (el.closest('.source,.run,.detour-from,.detour-end')) continue;
+      const text = el.textContent.replace(/\s+/g, ' ').trim();
+      if (text) index.push({ href: '#' + p.id, where, text });
     }
   }
   function findMatches() {
@@ -862,6 +1036,8 @@ function start() {
   renderDraws();
   all('[data-figure]').forEach(attachFigure);
   stepTicks();
+  setupDetours();         // after the listings and runs inside detours are rendered
+  detourList();
   setupTooltips();
   setupTerms(P);          // before navigation, so search indexes "Words used in this guide"
   navigation(P);

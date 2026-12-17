@@ -23,6 +23,9 @@ documents/
         ├── index.html           the guide
         ├── figures.js           its drawings, plates and labs
         ├── generated.js         built by guidegen: never edit
+        ├── _detours/            the Go detours' programs: a module of their own (module detours)
+        │   ├── go.mod
+        │   └── slices/main.go …  one folder per detour, each a program or a package with tests
         └── _steps/
             ├── 01-virtual-time/  the files step 01 adds, at their paths in the reader's repository
             │   ├── go.mod
@@ -31,10 +34,11 @@ documents/
             │   ├── internal/engine/queue.go        the reference
             │   ├── internal/engine/queue_test.go
             │   └── _gaps/internal/engine/queue.go  the same file with the reader's gap
-            └── 03-time-passes/
+            ├── 03-time-passes/
+            └── …                 one folder per step, in order: 04-work-waits/, 05-distance/ …
 ```
 
-`_steps` starts with an underscore so the documents module's Go tooling ignores it; the reference has its own `go.mod` (`module dendrite`) in step 01. `_drafts/` holds code and prose waiting for a later step; nothing checks it.
+`_steps` starts with an underscore so the documents module's Go tooling ignores it; the reference has its own `go.mod` (`module dendrite`) in step 01. `_drafts/` holds code and prose waiting for a later step; nothing checks it. `_detours/` is a separate module, never part of the reader's repository: guidegen publishes its files, runs its commands and checks it like a step.
 
 ## Steps are overlays
 
@@ -165,12 +169,13 @@ T('heap', {
   why: `The problem it solves, or what goes wrong without it. One or two sentences.`,
   body: `What it is and how Dendrite uses it. May mark other terms: <a data-term="big-o">O(log n)</a>.`,
   step: 'm1-native-path#step-02',            // optional: where a guide builds it
-  spec: ['kernel-scale-0', 'Data structures']  // optional: [anchor, label] in the specification
+  spec: ['kernel-scale-0', 'Data structures'], // optional: [anchor, label] in the specification
+  go: 'm1-native-path#detour-interfaces'      // optional: the Go detour that refreshes it
 });
 ```
 
 - Write every entry why-first, in a few sentences. Numbers follow the same rule as the page: a cited rule, a test or a captured run.
-- Add an entry when a step first needs it, and update `step` links when steps move. `check-figures.mjs` fails on a missing title, why or body, malformed HTML, an unknown nested term, a spec anchor or step section that does not exist, or a duplicate id. `guidegen check` fails on a page that marks a term with no entry.
+- Add an entry when a step first needs it, and update `step` links when steps move. `check-figures.mjs` fails on a missing title, why or body, malformed HTML, an unknown nested term, a spec anchor, step section or Go detour that does not exist, or a duplicate id. `guidegen check` fails on a page that marks a term with no entry.
 
 ### Boxes
 
@@ -185,6 +190,28 @@ T('heap', {
 ```
 
 The solution explains why it works and when a different approach would be better.
+
+### Go detours
+
+The reader knows basic Go but may not have written any for months. A Go detour refreshes one Go feature at the point where the guide first leans on it, with a small program and its real output. It is a side road, not part of the step: on screen the step shows a one-line card, and the detour opens in a tab of its own. A reader who knows the feature skips it at the cost of one line.
+
+```html
+<details class="detour" id="detour-slices"><summary><small>Go detour</small><b>Slices are views of arrays</b><span>header · len and cap · append</span></summary>
+<div class="detour-body">
+<p>Why this matters here, in a sentence or two.</p>
+<pre class="listing" data-src="detours/slices/main.go"></pre>
+<pre class="run" data-detour data-cmd="go run ./slices"></pre>
+<ul><li>What the output shows, one point per bullet, each tied back to the step's code.</li></ul>
+</div>
+</details>
+```
+
+- One Go feature per detour, placed just before or after the paragraph that first needs it. The `<span>` lists the keywords it covers, so a reader can tell at a glance whether they need it.
+- The program lives in `_detours/<name>/`, inside the guide's detours module. Its `data-src` starts with `detours/`; its run carries `data-detour` and executes in that module, not in a step's tree. Keep lines under 78 columns with tabs at 4, so the code fits a laptop screen and a printed page without wrapping.
+- Mirror the step's real code: the same names, the same pattern, cut down. Point at where the step uses it ("as the queue's `Push` does"). Never claim behaviour the run does not show; quote compiler errors only after producing them.
+- Every detour needs an `id="detour-…"`. `guide.js` lists them all where the page has `<ul class="detourlist" data-detour-list></ul>`, search results inside one open it, and a glossary entry's `go:` field links its panel to one.
+- Write the markup above; `guide.js` (`setupDetours`) does the rest at load. It replaces each `<details>` with a card (`id="at-detour-…"`) and moves the detour into a page of its own that takes over its id, so every link to `#detour-…` opens that page in a tab under the header and hides the guide. The detour page says which step uses it, linking back to the card, and ends with "Back to the guide" and "Close this detour". Each tab keeps its own scroll position, the open tabs survive a reload, and every switch is a history entry. Without JavaScript the `<details>` stays and opens in place.
+- In print the guide comes first, whole, with each card reading "In the appendix, Go detours", and every detour follows once, in an appendix after "Words used in this guide".
 
 ## Figures
 
@@ -258,7 +285,7 @@ From `documents/`:
 
 ```
 go run ./guides/tools/guidegen build m1          # regenerate generated.js (runs every data-cmd)
-go run ./guides/tools/guidegen check m1          # every step: gofmt, vet, test -race; gaps; listings; links
+go run ./guides/tools/guidegen check m1          # every step: gofmt, vet, test -race; gaps; listings; links; _detours
 node guides/tools/check-figures.mjs m1-native-path
 go run ./guides/tools/guidegen assemble m1 -through 03 -out /tmp/m1-03          # the reference after step 03
 go run ./guides/tools/guidegen assemble m1 -through 03 -gaps -out /tmp/m1-03g   # the reader's starting point
@@ -268,6 +295,8 @@ Then look at the page through a local server (`python3 -m http.server 8000 --bin
 
 - the browser console is clear of errors;
 - a concept panel opens on hover, locks after the bar fills, opens a nested panel from inside, and closes when the pointer leaves;
+- a Go detour opens in its own tab from its card, from the list at the start, from a search hit, from a concept panel's "Go detour" link and from `#detour-…` in the address; the Guide tab, "Back to the guide" and the browser's Back button return to the same line; closing the last tab hides the tab strip;
+- typing in the search box while scrolled deep into the page leaves the page where it is;
 - every listing and captured run renders, and every lab works at its extreme settings;
 - dark mode, and a 400 px wide window with nothing overflowing;
 - a step tick survives a reload;
@@ -280,6 +309,7 @@ Print the page to count its pages and report the number. There is no page limit,
 - [ ] `guidegen check` and `check-figures` pass, and `generated.js` is fresh.
 - [ ] The step opens with why, and its module is finished by the end of its part, or will be in the next step of the same part.
 - [ ] Every concept the step relies on is marked once and has a why-first glossary entry.
+- [ ] Every Go feature the step uses that a reader returning to Go might have forgotten has a detour, or an earlier one it can rely on.
 - [ ] Following only the page, a reader at the previous step's tree reaches this step's tree: every new file is listed, every changed declaration is shown, and every command is given.
 - [ ] A gap's likely mistakes were mutation-tested, and the hints name the tests that really catch them.
 - [ ] Every number in the prose matches a captured run, a test or a cited rule.

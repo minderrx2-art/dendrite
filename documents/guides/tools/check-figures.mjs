@@ -129,9 +129,11 @@ if (!targets.length) {
     }
     for (const m of String(d.why + d.body).matchAll(/data-term="([^"]+)"/g)) if (!B.terms[m[1]]) fail(where, 'refers to unknown term ' + m[1]);
     if (d.spec && (!Array.isArray(d.spec) || !specIds.has(d.spec[0]) || !d.spec[1])) fail(where, 'spec ' + JSON.stringify(d.spec) + ' is not a section of spec/dendrite.html');
-    if (d.step) {
-      const [g, hash] = d.step.split('#'), page = path.join(guides, g, 'index.html');
-      if (!hash || !fs.existsSync(page) || !fs.readFileSync(page, 'utf8').includes(' id="' + hash + '"')) fail(where, 'step ' + d.step + ' is not a section of a guide');
+    for (const k of ['step', 'go']) {
+      if (!d[k]) continue;
+      const [g, hash] = d[k].split('#'), page = path.join(guides, g, 'index.html');
+      const want = k === 'go' ? '<details class="detour" id="' + hash + '"' : ' id="' + hash + '"';
+      if (!hash || !fs.existsSync(page) || !fs.readFileSync(page, 'utf8').includes(want)) fail(where, k + ' ' + d[k] + (k === 'go' ? ' is not a Go detour in a guide' : ' is not a section of a guide'));
     }
     checked++;
   }
