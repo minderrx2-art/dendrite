@@ -22,6 +22,7 @@ documents/
     └── m1-native-path/
         ├── index.html           the guide
         ├── figures.js           its drawings, plates and labs
+        ├── diagrams.css         responsive layouts and print styles for its diagrams
         ├── generated.js         built by guidegen: never edit
         ├── _detours/            the Go detours' programs: a module of their own (module detours)
         │   ├── go.mod
@@ -246,7 +247,10 @@ A frame is `frame(time, note, body, state, more)`:
 
 - `time` is a number shown as "12 ms", or `null` for "Step n". `more.label` overrides it.
 - `note` is one or two sentences saying what just happened and why. Screen readers read it, so it must make sense without the picture.
-- `body` is an SVG string from `svg(…)`. `state` is an object shown under "Inspect state".
+- `body` is an SVG string from `svg(…)` or a responsive HTML diagram wrapped in `<div class="scene">`. Static drawings can return `{ html, table }` in place of `{ svg, table }`. Keep the markup balanced, including self-closing tags like `<br/>`.
+- `state` appears under "Inspect state". Use `more.table` for a text alternative. Print shows the final frame with the current settings, then restores the reader's position.
+- A button with `data-seek="2"` moves to frame 2, counting from zero. A button with `data-pick="r2"` pauses playback and shows the corresponding `items.r2.text` in the figure. Put `items` in the drawing result or the frame's `more`. Use the same keys across frames to follow a job. Keep the text specific to the current frame.
+- In the figure definition, `presets` takes entries of the form `[name, fieldValues, showLastFrame]`. A `range` such as `{ field: 0, min: 2, initial: 10 }` turns one field into an integer slider. List the field options in ascending order, one per tick.
 - `more.snippet` (plates) picks code: `{ file: '03-time-passes/internal/engine/engine.go', decl: 'Engine.Run', find: 'heap.Pop', span: 2 }`.
 
 ### The kit
@@ -286,7 +290,7 @@ From `documents/`:
 ```
 go run ./guides/tools/guidegen build m1          # regenerate generated.js (runs every data-cmd)
 go run ./guides/tools/guidegen check m1          # every step: gofmt, vet, test -race; gaps; listings; links; _detours
-node guides/tools/check-figures.mjs m1-native-path
+node guides/tools/check-figures.mjs             # figures, native path examples and glossary
 go run ./guides/tools/guidegen assemble m1 -through 03 -out /tmp/m1-03          # the reference after step 03
 go run ./guides/tools/guidegen assemble m1 -through 03 -gaps -out /tmp/m1-03g   # the reader's starting point
 ```

@@ -37,22 +37,21 @@ func Add(now Time, d time.Duration) (Time, error) {
 	return now + d, nil
 }
 
-// ParseDuration reads a duration from a project file. Unlike
-// time.ParseDuration it insists on a unit, so "5" is an error rather than a
-// silent five nanoseconds, and it rejects negative values.
+// ParseDuration reads a non-negative duration from a project file.
+// Go accepts zero without a unit. Projects use explicit units even for zero.
 func ParseDuration(s string) (time.Duration, error) {
 	s = strings.TrimSpace(s)
 	if s == "" {
 		return 0, errors.New("empty duration")
 	}
-	if strings.TrimLeft(s, "0123456789.") == "" {
-		return 0, fmt.Errorf("duration %q needs a unit, such as %sms", s, s)
+	if strings.TrimLeft(s, "+-0123456789.") == "" {
+		return 0, fmt.Errorf("duration %q needs a unit, such as 0ms or 5ms", s)
 	}
 	d, err := time.ParseDuration(s)
 	if err != nil {
-		return 0, fmt.Errorf("duration %q: use a number and a unit, such as 5ms or 1.5s", s)
+		return 0, fmt.Errorf("duration %q: use a number and unit, e.g. 5ms", s)
 	}
-	if d < 0 {
+	if d < 0 || strings.HasPrefix(s, "-") {
 		return 0, fmt.Errorf("duration %q: %w", s, ErrNegative)
 	}
 	return d, nil
@@ -62,11 +61,12 @@ func ParseDuration(s string) (time.Duration, error) {
 // 4 ms, 1.5 ms, 0.000001 ms for one nanosecond. Integer arithmetic keeps it
 // exact.
 func Format(t Time) string {
+	// Split first. Negating the smallest int64 directly would overflow.
+	whole, frac := int64(t/time.Millisecond), int64(t%time.Millisecond)
 	sign := ""
 	if t < 0 {
-		sign, t = "-", -t
+		sign, whole, frac = "-", -whole, -frac
 	}
-	whole, frac := int64(t/time.Millisecond), int64(t%time.Millisecond)
 	if frac == 0 {
 		return sign + strconv.FormatInt(whole, 10) + " ms"
 	}

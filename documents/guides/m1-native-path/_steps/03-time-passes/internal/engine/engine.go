@@ -72,9 +72,12 @@ func (e *Engine) Stats() Stats { return e.stats }
 // Schedule adds an event that runs do at the instant at, in phase p. It
 // refuses an instant in the past, and an earlier phase of the current
 // instant: either would run after events it should have preceded.
-func (e *Engine) Schedule(at model.Time, p Phase, label string, do func() error) error {
+func (e *Engine) Schedule(
+	at model.Time, p Phase, label string, do func() error,
+) error {
 	if at < e.now || (at == e.now && p < e.phase) {
-		return fmt.Errorf("%w: %q at %s (%s) while running %s (%s)", ErrCausality, label, model.Format(at), p, model.Format(e.now), e.phase)
+		return fmt.Errorf("%w: %q at %s (%s) while running %s (%s)",
+			ErrCausality, label, model.Format(at), p, model.Format(e.now), e.phase)
 	}
 	if len(e.events) >= e.limits.Pending {
 		return fmt.Errorf("%w: %d pending events", ErrLimit, e.limits.Pending)
@@ -87,7 +90,9 @@ func (e *Engine) Schedule(at model.Time, p Phase, label string, do func() error)
 
 // After schedules an event d after now. A negative d, or one that would
 // overflow the clock, is an error.
-func (e *Engine) After(d time.Duration, p Phase, label string, do func() error) error {
+func (e *Engine) After(
+	d time.Duration, p Phase, label string, do func() error,
+) error {
 	at, err := model.Add(e.now, d)
 	if err != nil {
 		return fmt.Errorf("engine: %q: %w", label, err)
@@ -119,7 +124,9 @@ func (e *Engine) Run(ctx context.Context, until model.Time) error {
 		}
 		e.now, e.phase = ev.At, ev.Phase
 		if e.instant++; e.instant > e.limits.Instant {
-			return fmt.Errorf("%w: more than %d events at %s; is something scheduling itself with no delay?", ErrLimit, e.limits.Instant, model.Format(e.now))
+			return fmt.Errorf("%w: more than %d events at %s; "+
+				"is something scheduling itself with no delay?",
+				ErrLimit, e.limits.Instant, model.Format(e.now))
 		}
 		e.stats.Run++
 		if e.Trace != nil {

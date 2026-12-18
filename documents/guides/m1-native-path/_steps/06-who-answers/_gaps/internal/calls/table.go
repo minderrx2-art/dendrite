@@ -78,7 +78,7 @@ type Ask struct {
 type Verdict uint8
 
 const (
-	Settles   Verdict = iota + 1 // it ends a pending call
+	Settles   Verdict = iota + 1 // it matches a pending call at the time of this check
 	Late                         // its call has already timed out or been interrupted
 	Duplicate                    // its call has already been answered
 	Orphan                       // it answers no call this table holds, from its sender to its receiver
@@ -87,7 +87,7 @@ const (
 func (v Verdict) String() string {
 	switch v {
 	case Settles:
-		return "settles"
+		return "matches a pending call"
 	case Late:
 		return "late"
 	case Duplicate:
@@ -201,12 +201,18 @@ func (t *Table) Fail(req Message, reason string) (Message, error) {
 	return t.answer(req, Failure, "", reason)
 }
 
-func (t *Table) answer(req Message, k Kind, payload, reason string) (Message, error) {
+func (t *Table) answer(
+	req Message, k Kind, payload, reason string,
+) (Message, error) {
 	if req.Kind != Request {
-		return Message{}, fmt.Errorf("%w: %s is a %s", ErrNotRequest, req.ID, req.Kind)
+		err := fmt.Errorf("%w: %s is a %s", ErrNotRequest, req.ID, req.Kind)
+		return Message{}, err
 	}
-	return Message{ID: t.next(), Trace: req.Trace, Parent: req.ID, Correlation: req.ID,
-		From: req.To, To: req.From, Kind: k, Op: req.Op, Payload: payload, Error: reason}, nil
+	return Message{
+		ID: t.next(), Trace: req.Trace, Parent: req.ID, Correlation: req.ID,
+		From: req.To, To: req.From, Kind: k, Op: req.Op,
+		Payload: payload, Error: reason,
+	}, nil
 }
 
 // Check runs when an answer arrives at its caller, before any work is spent

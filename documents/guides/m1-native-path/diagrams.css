@@ -1,0 +1,250 @@
+/* Diagram text stays in the document so the same controls work with a
+   keyboard, a touch screen and a narrow column. SVG supplies the connectors. */
+.lab, .chartbox {
+  --night:#102239; --panel:#1d3854; --rule:#405d7b; --text:#edf6ff;
+  --quiet:#b7cde3; --ice:#8acbff; --mint:#73e3cb; --orange:#ffb476; --red:#ff939d;
+  container-type:inline-size;
+}
+.scene, .readout {
+  font:15px/1.5 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+  background:var(--night); color:var(--text); padding:18px 22px;
+}
+.scene a, .readout a {color:var(--ice)}
+.scene button {
+  background:var(--panel); border:1px solid var(--rule); border-radius:7px;
+  min-height:34px; padding:6px 11px; color:var(--text); font:inherit; line-height:1.35;
+}
+.scene button:hover, .scene summary:hover {background:#294b6b}
+.scene button[aria-pressed=true], .scene button.current, .phase-line .current {
+  background:var(--orange); color:var(--night); border-color:var(--orange);
+}
+.scene :focus-visible, .readout :focus-visible {outline:3px solid white;outline-offset:2px;z-index:2}
+.scene summary,.sequence summary {cursor:pointer;font-weight:600}
+.scene svg[aria-hidden] {display:block;position:absolute;inset:0;min-width:0;width:100%;height:100%;pointer-events:none}
+.scene svg[aria-hidden] path {stroke:#5c7897;stroke-width:1.6;vector-effect:non-scaling-stroke;fill:none}
+.scene svg[aria-hidden] .related {stroke:var(--ice);stroke-width:2.5}
+.scene button.related {border-color:var(--ice);color:var(--ice);background:#193e60}
+.readout {padding-block:11px;background:#102239;border-top:1px solid var(--rule);color:var(--quiet);font-size:14px}
+.readout b,.readout strong {color:var(--text)}
+.lab .fields:empty {display:none}
+.lab .fields :is(select,button) {min-height:34px}
+.lab .fields output {width:3.3em;font-weight:600}
+.lab .fields input {accent-color:#207da1;width:min(140px,40cqw)}
+.lab .preset,.lab .jump {color:var(--accent);font-weight:600}
+.lab .jump[aria-pressed=true] {background:var(--night);color:var(--orange);border-color:var(--orange)}
+.playback {display:flex;align-items:center;background:var(--soft)}
+.playback .controls {padding-block:10px;gap:6px}
+.playback .scrub {padding-block:0;gap:10px;flex:1}
+.playback .scrub output {min-width:40px;text-align:right}
+.playback .count {margin-left:7px;min-width:50px}
+.playback .play {min-width:86px}
+.lab .controls button {min-height:36px}
+.lab .controls .prev, .lab .controls .next {min-width:56px}
+.lab :is(.fields label,.fields select) {min-width:0;max-width:100%}
+.lab .scrub input {max-width:100%;flex:1}
+.lab .inspect[hidden],.lab .tableview[hidden] {display:none}
+.lab .tableview table {line-height:1.4}
+/* The two questions and the package explorer */
+.why-head,.why-end {text-align:center}
+.why-head {font-size:18px;font-weight:650;color:var(--orange)}
+.why-columns {display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:17px 0}
+.why-columns>div {border-top:1px solid var(--rule)}
+.why-columns strong {display:block;margin:11px 0;color:var(--mint)}
+.why-columns details {margin:7px 0;background:var(--panel);border-radius:8px;font-size:14px;padding:10px 12px}
+.why-columns summary span {color:var(--ice);font:13px var(--mono);display:inline-block;margin-right:10px}
+.why-columns [open] summary {margin-bottom:7px}
+.why-end,.pkg-key {font-size:14px;color:var(--quiet)}
+.why-end a {font-weight:700}
+.pkg-graph {position:relative;height:384px;margin:16px 0 2px}
+.pkg-graph button {position:absolute;left:var(--x);top:calc(var(--y) + 22px);transform:translate(-50%,-50%);width:19%;font:600 14px var(--mono);padding:4px 2px}
+.pkg-graph button span {display:block;font:12px/1.4 system-ui,sans-serif}
+.pkg-graph .built {border-color:var(--mint)}
+.pkg-graph .planned,.pkg-graph .later,.pkg-graph path.planned,.pkg-graph path.later {border-style:dashed;stroke-dasharray:4 4;color:var(--quiet)}
+.pkg-focus {display:flex;gap:18px;align-items:center}
+.pkg-focus>button {font:600 16px var(--mono);min-width:128px}
+.pkg-deps {display:flex;align-items:center;gap:6px;font-size:14px;color:var(--quiet);margin-top:7px;flex-wrap:wrap}
+.pkg-deps button {font:13px var(--mono);padding:4px 9px}
+.pkg-more {border-top:1px solid var(--rule);margin-top:14px;padding-top:10px;font-size:14px}
+.pkg-more summary {color:var(--ice)}
+.pkg-more[open] summary {margin-bottom:10px}
+/* Message journey, virtual time and code trace */
+.roundtrip {display:grid;grid-template-columns:1fr 2fr 1fr;align-items:center;gap:13px}
+.endpoint {display:grid;gap:4px;padding:14px 5px;text-align:center;border-radius:9px;border:1px solid var(--rule);background:var(--panel)}
+.endpoint span {font-size:14px;color:var(--quiet)}
+.endpoint.hot {border-color:var(--orange);box-shadow:inset 0 0 0 1px var(--orange)}
+.roads {display:grid;gap:9px}
+.roads span {position:relative;display:flex;align-items:center;font:600 15px var(--mono);gap:8px;color:var(--ice)}
+.roads span:before,.roads span:after {content:"";flex:1;height:2px;background:var(--rule)}
+.roads .outbound,.roads .inbound {color:var(--orange)}
+.roads :is(.outbound,.inbound):before,.roads :is(.outbound,.inbound):after {background:var(--orange)}
+.trip-edge,.track-head {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.trip-edge {margin:16px 0 6px;font-size:14px}
+.trip-edge button {color:var(--orange);background:transparent;border-color:transparent;padding-inline:5px}
+.trip-strip,.clock-face {display:grid;gap:5px;grid-template-columns:repeat(4,1fr)}
+.trip-strip button {border-top:3px solid var(--ice);display:grid;gap:5px;padding:10px 2px}
+.trip-strip button:nth-child(even) {border-top-color:var(--mint)}
+.trip-strip span {font:13px var(--mono)}
+.clock-face {grid-template-columns:2fr 3fr;gap:18px;color:var(--quiet);font:14px/1.5 var(--mono)}
+.clock-face b {font-size:44px;color:var(--orange);display:block}
+.clock-face strong {display:block;color:var(--text);background:#4b372d;padding:10px;margin:9px 0;border-radius:5px}
+.handoffs {display:grid;gap:4px}
+.handoffs button {display:grid;grid-template-columns:90px 1fr 2fr;align-items:center;text-align:left;gap:10px;font-size:14px}
+.handoffs button:is(:nth-child(4),:nth-child(7)) {margin-top:9px}
+.handoffs button span:first-child {font:13px var(--mono)}
+.story .snippet {display:block}
+.story .snippet a {display:inline-block;margin-bottom:8px;white-space:normal}
+.programText[id] {scroll-margin-top:calc(var(--head) + 10px)}
+.story .snippet pre {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.sequence {padding:12px 16px;border:1px solid var(--line);border-radius:9px;font-size:15px}
+.sequence .chartbox {margin-bottom:4px}
+/* The heap shape remains visible while the next event and run order change. */
+.heap-view {display:grid;grid-template-columns:3fr 1fr;gap:16px}
+.heap-view>div>b,.cpu-grid>div>b {display:block;color:var(--quiet);font-size:13px;margin-bottom:8px}
+.heap-view>div+div button {width:100%;font-size:13px;padding:5px;text-align:left;margin-bottom:4px}
+.heap-tree,.empty-heap {height:203px;position:relative}
+.empty-heap {display:grid;place-items:center;color:var(--quiet)}
+.heap-tree button {position:absolute;transform:translate(-50%,-50%);width:40%;left:50%;top:17%;font-size:14px;padding:7px 0}
+.heap-tree button span {display:block;font:12px/1.5 var(--mono)}
+.heap-tree button:nth-of-type(2) {top:50%;left:25%}
+.heap-tree button:nth-of-type(3) {top:50%;left:75%}
+.heap-tree button:nth-of-type(4) {top:84%;left:15%;width:30%}
+.heap-tree button:nth-of-type(5) {top:84%;left:46%;width:30%}
+.heap-tree .winner,.compare .decides {border-color:var(--orange);color:var(--orange);font-weight:650}
+.heap-tree .other {border-color:var(--ice)}
+.compare {margin-top:10px}
+.compare>div {display:grid;grid-template-columns:1.5fr 1fr 1.3fr .6fr;padding:5px 8px;gap:8px;font-size:14px;border-top:1px solid var(--rule)}
+.compare>div:first-child,.compare .unused {color:var(--quiet)}
+.compare .unused {text-decoration:line-through}
+.verdict {color:var(--orange);font-size:14px;margin-top:8px}
+/* Admission phases and job history */
+.phase-line {display:flex;align-items:center;gap:6px;color:var(--quiet);font-size:14px}
+.phase-line>b {margin-right:auto}
+.phase-line span {padding:4px 8px;border-radius:5px}
+.cpu-grid {display:grid;grid-template-columns:repeat(3,1fr);margin:14px 0;gap:12px}
+.cpu-grid>div {background:#162e48;padding:12px;border-radius:9px}
+.cpu-grid button,.cpu-grid>div>span {display:block;width:100%;margin-top:4px;font-size:14px;text-align:left;padding:6px 8px}
+.cpu-grid>div>span {color:var(--quiet);border:1px dashed var(--rule);border-radius:7px}
+.scene .running {border-color:var(--orange);color:var(--orange)}
+.scene .waiting,.scene .arrived {color:var(--ice);border-color:var(--ice)}
+.scene .rejected {color:var(--red);border-color:var(--red)}
+.scene .finished {color:var(--mint);border-color:var(--mint)}
+.scene .job-log button {min-width:38px;padding:4px;font:14px var(--mono)}
+.job-log {display:flex;align-items:center;flex-wrap:wrap;gap:6px;color:var(--quiet);font-size:14px}
+.job-log+.job-log {margin-top:5px}
+.cpu-counts {font-size:14px;color:var(--quiet);margin:12px 0}
+/* Proportional timing bars. Use each bar's width to pick a legible label. */
+.track-head b {color:var(--orange);font-size:17px}
+.track-head span {font-size:14px;color:var(--quiet)}
+.track-head b.failure,.track-head .deadline-label {color:var(--red)}
+.track-head b.success {color:var(--mint)}
+.time-chart {margin:14px 5px 16px 0}
+.track {position:relative;display:grid;grid-template-columns:98px 1fr;gap:14px;align-items:center;font-size:14px;margin-top:8px}
+.track button:after {position:absolute;content:"";inset:0;z-index:2;border-radius:5px}
+.track button:is(:hover,:focus-visible):after {outline:1px solid var(--ice);outline-offset:2px}
+.track button[aria-pressed=true]+.rail {outline:1px solid var(--orange);outline-offset:2px}
+.track>b,.track>button {font-size:14px}
+.ticks {display:flex;justify-content:space-between;color:var(--quiet)}
+.ticks span {width:0;display:grid;justify-content:center;font:14px var(--mono);white-space:nowrap}
+.ticks .now {color:var(--orange);font-weight:bold}
+.rail {background:#203b59;position:relative;height:31px;border-radius:4px;
+  background-image:linear-gradient(to right,#46638a 1px,transparent 1px);background-size:var(--unit) 100%}
+.rail:after,.rail .limit {position:absolute;content:"";top:-4px;bottom:-4px;left:var(--now);border-left:2px solid var(--orange)}
+.rail .limit {border-left:2px dashed var(--red);z-index:1;transform:translateX(-2px)}
+.interval {position:absolute;display:grid;place-items:center;top:0;bottom:0;border-radius:4px;color:var(--night);
+  box-shadow:inset -1px 0 var(--night);font:600 14px var(--mono);container-type:inline-size}
+.interval i {display:none;font-style:normal}
+.interval.send,.interval.open {background:var(--orange)}
+.interval.travel {background:var(--ice)}
+.interval.work {background:var(--mint)}
+.interval.wait {background:#cabaff}
+.interval.lost {background:var(--red)}
+@container (max-width:62px) {
+  .interval span {display:none}
+  .interval i {display:inline;font-size:12px}
+}
+.track-key {color:var(--quiet);font-size:14px}
+.track-key b {font-family:var(--mono);color:#cabaff}
+.track-key b:nth-child(2) {color:var(--orange);margin-left:7px}
+.track-key b:nth-child(3) {color:var(--ice);margin-left:7px}
+.race {border-top:1px solid var(--rule);padding-top:10px;font-size:14px}
+.race>div {display:grid;grid-template-columns:8em 1fr;gap:10px;padding-top:5px}
+.race>div>b {color:var(--ice)}
+.lab[data-figure=deadline] .summary {position:absolute;clip-path:inset(50%);height:1px;width:1px;min-height:0;overflow:hidden;padding:0}
+.lab[data-figure=deadline] .cpu-counts {margin-bottom:0}
+@media (prefers-reduced-motion:no-preference) {
+  .roads .outbound {animation:forward .65s ease-out}
+  .roads .inbound {animation:back .65s ease-out}
+  @keyframes forward {from{translate:-12% 0;opacity:.3}}
+  @keyframes back {from{translate:12% 0;opacity:.3}}
+}
+@container (max-width:730px) {
+  .playback {display:block}
+  .playback .scrub {padding-bottom:10px}
+}
+@container (max-width:675px) {
+  .scene,.readout {padding:13px;font-size:14px}
+  .pkg-graph {height:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .pkg-graph svg[aria-hidden] {display:none}
+  .pkg-graph button {width:auto;position:static;transform:none;font-size:13px;padding:8px 0}
+  .pkg-focus {display:grid;gap:9px}
+  .pkg-focus>button {justify-self:start}
+  .heap-view {display:block}
+  .heap-tree button {width:45%}
+  .heap-tree button span {font:12px system-ui}
+  .heap-view>div+div {display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:6px}
+  .heap-view>div+div button {width:auto;font-size:12px}
+  .why-columns {grid-template-columns:1fr;gap:4px}
+  .clock-face {font-size:13px}
+  .clock-face b {font-size:32px}
+  .lab .fields {gap:7px 10px}
+  .cpu-grid {gap:6px}
+  .cpu-grid>div {padding:7px}
+  .cpu-grid button,.cpu-grid>div>span {font-size:13px;padding:6px 3px}
+  .handoffs button {grid-template-columns:78px 1fr 1.5fr;gap:5px}
+  .handoffs[data-stage="0"] button:nth-child(n+4),
+  .handoffs[data-stage="1"] button:is(:nth-child(-n+3),:nth-child(n+7)),
+  .handoffs[data-stage="2"] button:nth-child(-n+6) {display:none}
+  .handoffs button:is(:nth-child(4),:nth-child(7)) {margin-top:0}
+  .track {grid-template-columns:75px 1fr;gap:9px}
+  .track>b,.track>button,.ticks span {font-size:12px}
+  .track button {padding:4px 0}
+}
+@container (max-width:500px) {
+  .clock-face {grid-template-columns:1fr}
+  .roundtrip {grid-template-columns:1fr .85fr 1fr;gap:5px}
+  .endpoint span,.trip-edge {font-size:12px}
+  .trip-strip {grid-template-columns:1fr 1fr}
+  .heap-tree {height:245px}
+  .heap-tree button {font-size:13px}
+  .heap-tree button:nth-of-type(4) {left:20%;width:39%}
+  .heap-tree button:nth-of-type(5) {left:61%;width:39%}
+  .compare>div {gap:4px;padding-inline:0;font-size:12px}
+  .cpu-grid {grid-template-columns:1fr 1fr}
+  .cpu-grid>div:first-child {grid-column:span 2;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+  .cpu-grid>div:first-child>* {width:auto;margin:0}
+  .phase-line {font-size:12px;gap:3px;flex-wrap:wrap}
+  .phase-line span {padding:4px}
+  .handoffs button {grid-template-columns:70px 1fr;font-size:13px;gap:2px}
+  .handoffs button span:first-child {grid-row:span 2}
+  .race>div {grid-template-columns:6.5em 1fr}
+  .time-chart {margin-right:7px}
+  .lab .controls {gap:5px}
+  .lab .controls button {font-size:13px;min-width:0}
+  .lab .speed {max-width:65px}
+  .scene .trip-strip button {font-size:13px}
+}
+@media print {
+  .lab,.chartbox {container-type:normal;print-color-adjust:exact;-webkit-print-color-adjust:exact;overflow:visible}
+  .playback {display:none}
+  .lab .tableview:not([hidden]),.chartbox:not(.where) .tableview,.chapter#start .where .tableview {display:block}
+  .step .pkg-more,.step .where .readout,.story .snippet,.story .additional,.story .summary {display:none}
+  .lab .fields {display:none!important}
+  .scene,.readout,.scene button {font-size:10pt}
+  .lab .tableview td,.lab .tableview th,.chartbox .tableview td,.chartbox .tableview th {padding:3px;min-width:0}
+  .lab .summary {min-height:0}
+  .scene {break-inside:avoid}
+  .lab,.chartbox {break-inside:auto}
+  .lab .tableview,.lab .tableview .scroll,.chartbox .tableview .scroll {overflow:visible}
+  .lab .tableview summary,.chartbox .tableview summary {display:none}
+  .pkg-graph {height:384px}
+}

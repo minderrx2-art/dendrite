@@ -93,7 +93,7 @@ T('time-stepped', {
 T('integer-time', {
   title: 'Integer nanoseconds',
   why: `Floating-point arithmetic rounds. Two events that should tie at 0.3 ms can miss each other, and then the tie rules never apply.`,
-  body: `In floating point, 0.1 + 0.2 is 0.30000000000000004. Dendrite instead counts whole nanoseconds in an <code>int64</code>, which is Go's <code>time.Duration</code>: 4 ms is 4,000,000. Integer addition is exact, so instants that should be equal are equal. Displaying milliseconds never needs rounding either: 1,500,000 ns is exactly 1.5 ms. An <code>int64</code> does have a limit, which is why adding checks for <a data-term="overflow">overflow</a>.`,
+  body: `In Go the constants <code>0.1 + 0.2</code> add up to exactly 0.3. Put those numbers in two <code>float64</code> variables first and their sum prints as 0.30000000000000004. Dendrite counts whole nanoseconds using Go's <code>time.Duration</code>. Now 100,000 + 200,000 and 300,000 name the same instant. Addition stays exact as long as we check for <a data-term="overflow">overflow</a>.`,
   step: 'm1-native-path#step-01',
   spec: ['engine-ordering', 'Ordering']
 });
@@ -116,7 +116,7 @@ T('event', {
 T('future-event-list', {
   title: 'Future event list',
   why: `The simulator's loop asks one question over and over: what happens next? Something has to hold the answer.`,
-  body: `The future event list holds every <a data-term="event">event</a> that has been scheduled and not yet run. The loop needs two operations from it: add an event, and remove the earliest. That makes it a <a data-term="priority-queue">priority queue</a>, which Dendrite builds as a <a data-term="heap">binary heap</a>. At the specification's proposed ceiling of 500,000 pending events, the choice of structure decides whether taking the next event costs about 19 steps or about 500,000.`,
+  body: `The future event list holds every scheduled <a data-term="event">event</a> still waiting to run. The loop needs to add an event and remove the earliest. That makes this a <a data-term="priority-queue">priority queue</a>. At the proposed limit of 500,000 events, an unsorted slice would require scanning every entry. Dendrite uses a <a data-term="heap">binary heap</a> with the earliest event at the top and at most 19 levels to search when restoring order.`,
   step: 'm1-native-path#step-02',
   spec: ['kernel-scale-0', 'Data structures']
 });
@@ -127,20 +127,20 @@ T('priority-queue', {
 });
 T('heap', {
   title: 'Binary heap',
-  why: `The event queue must both add events and remove the earliest quickly. A sorted list makes removal cheap and insertion slow; an unsorted one does the reverse.`,
-  body: `A binary heap is a tree with one rule: every parent comes before its children. The smallest element is therefore always at the top, and nothing else about the order is promised. Adding or removing an element repairs the rule by swapping along one branch, at most about log₂ n swaps (<a data-term="big-o">O(log n)</a>): 19 for 500,000 elements. It lives in a plain slice, with the children of position <i>i</i> at 2<i>i</i> + 1 and 2<i>i</i> + 2. Go's <a data-term="container-heap">container/heap</a> does the swapping.`,
+  why: `The event queue must add events and remove the earliest quickly. A sorted slice makes insertion expensive. An unsorted slice makes finding the earliest expensive.`,
+  body: `A binary heap keeps each parent no later than its children, so the earliest event is at the top. After a removal, the replacement moves down past the earlier child until the rule holds again. This takes at most one path through the tree, <a data-term="big-o">O(log n)</a> work. Even 500,000 events fit into 19 levels. In the slice, the children of position <i>i</i> sit at 2<i>i</i> + 1 and 2<i>i</i> + 2. Go's <a data-term="container-heap">container/heap</a> does the swapping.`,
   step: 'm1-native-path#step-02',
   spec: ['kernel-scale-0', 'Data structures']
 });
 T('big-o', {
   title: 'O(n) and O(log n)',
   why: `Two structures that look equally fast with ten events can differ by a factor of thousands with half a million. Big-O notation says how the work grows.`,
-  body: `O(n) means the work grows in step with the number of elements: scanning 500,000 events takes about 500,000 steps. O(log n) means each step halves what is left, so 500,000 takes about 19 steps, and doubling the count adds one more. O(1) means the work does not depend on the count at all. The notation ignores constant factors, so for small counts, measure instead.`
+  body: `Scanning every event takes linear time, O(n). Double the count and you double the number of entries to check. Following one path through a <a data-term="heap">binary heap</a> takes at most logarithmic time, O(log n). Doubling the count adds only one level. Reading the top event takes constant time, O(1). These bounds describe how work grows. To find the faster implementation for a particular input, measure it.`
 });
 T('container-heap', {
   title: 'container/heap',
   why: `Heap code is short but easy to get subtly wrong. Go's standard library provides it, so you write only the comparison and the storage.`,
-  body: `You give a slice type five methods: <code>Len</code>, <code>Less</code> and <code>Swap</code> to compare and move elements, and <code>Push</code> and <code>Pop</code> to grow and shrink the slice. Then you call <code>heap.Push(&amp;q, e)</code> and <code>heap.Pop(&amp;q)</code>, which move elements to keep the <a data-term="heap">heap</a> rule. Calling <code>q.Pop()</code> yourself skips that repair and returns the wrong element. <code>Push</code> and <code>Pop</code> need a <a data-term="pointer-receiver">pointer receiver</a>.`,
+  body: `Why does <code>q.Pop()</code> remove the last event if the earliest sits at the front? <code>heap.Pop(&amp;q)</code> swaps the first and last events, repairs the <a data-term="heap">heap</a> over the remaining events, then calls <code>q.Pop()</code> to remove the last one. Calling <code>q.Pop()</code> directly skips the first two steps. The slice's <code>Push</code> and <code>Pop</code> use a <a data-term="pointer-receiver">pointer receiver</a> because they change its length.`,
   step: 'm1-native-path#step-02',
   go: 'm1-native-path#detour-interfaces'
 });
@@ -174,8 +174,8 @@ T('total-order', {
 });
 T('calendar-queue', {
   title: 'Calendar queue',
-  why: `When thousands of events fall at one instant, a heap still pays about log₂ n comparisons for each. A structure that buckets events by time can do better.`,
-  body: `A calendar queue sorts events into buckets by time, like days on a calendar, and keeps each bucket short. With a well-chosen bucket width, adding and removing cost about the same whatever the number of events. It needs retuning when the spread of event times changes, which a <a data-term="heap">heap</a> never does. Dendrite keeps the heap until measurement shows it is the limit.`
+  why: `If event times are spread evenly, grouping them by time can cut the cost of finding the next event.`,
+  body: `A calendar queue puts events into time buckets, like days on a calendar. With a suitable bucket width, the average cost of adding and removing an event can stay roughly constant as the queue grows. Events with identical times all land in one bucket, which can make ordering them expensive. Dendrite uses a <a data-term="heap">heap</a> whose cost is predictable even when many events tie.`
 });
 
 // ---------------------------------------------------------------- the loop (step 03)
@@ -226,28 +226,28 @@ T('host-limit', {
 T('cpu-core', {
   title: 'CPU core',
   why: `A real machine does a fixed number of things at once. Without that limit a simulated service would never be busy, and nothing would ever queue.`,
-  body: `A Dendrite service has a configured number of cores. One operation occupies one core for its configured service time; while every core is busy, new work waits in the <a data-term="mailbox">mailbox</a>. The cost is in <a data-term="virtual-time">virtual time</a>: two servers that each reserve a core at 2 ms for 5 ms both finish at 7 ms, however long the host took to compute them.`,
+  body: `One operation occupies one core for its configured service time. When every core is busy, a new request needs a place in the <a data-term="mailbox">mailbox</a> or the service turns it away. The cost is in <a data-term="virtual-time">virtual time</a>. Two servers that each reserve a core at 2 ms for 5 ms both finish at 7 ms, however long the host took to compute the result.`,
   step: 'm1-native-path#step-04',
   spec: ['engine-processing-and-capacity', 'Processing and capacity']
 });
 T('mailbox', {
   title: 'Mailbox',
   why: `A service can only do so much at once. Work that arrives while it is busy must wait somewhere, be refused, or make the sender wait.`,
-  body: `Each service has a mailbox: a <a data-term="fifo">first-in, first-out</a> queue of requests waiting for a free <a data-term="cpu-core">core</a>. It is bounded: when it is full, the next arrival is rejected and counted as <a data-term="overload">overload</a> instead of piling up without limit. Work already running does not count towards the limit. The time a request spends here is its <a data-term="queueing-delay">queueing delay</a>.`,
+  body: `The mailbox holds requests waiting for a free <a data-term="cpu-core">core</a> in <a data-term="fifo">arrival order</a>. It has a fixed number of places. A running job takes no place, so even a service with a zero-place mailbox can accept a request if it can start at once. Handling replies takes priority, which can increase a request's <a data-term="queueing-delay">queueing delay</a>.`,
   step: 'm1-native-path#step-04',
   spec: ['engine-processing-and-capacity', 'Processing and capacity']
 });
 T('fifo', {
   title: 'First in, first out',
-  why: `When several requests wait, something must decide who goes next. Serving the oldest first is simple, fair and easy to predict.`,
-  body: `A FIFO queue hands items out in the order they arrived, so no request waits behind one that came later. Dendrite admits the oldest waiting requests first, then new arrivals in <a data-term="sequence-number">sequence</a> order. Other policies exist. Last in, first out serves the freshest request, which helps when old ones have probably timed out already; priority queues serve important work first. Each changes who waits, not how much work there is.`,
+  why: `When several requests wait, serving the oldest first makes the order easy to predict.`,
+  body: `A FIFO queue hands items out in the order they arrived. Dendrite starts the oldest request in the <a data-term="mailbox">mailbox</a> before any newer request. A <a data-term="continuation">continuation</a> uses a separate queue and can go ahead of both. That leaves room for <a data-term="starvation">starvation</a> even with FIFO among requests.`,
   step: 'm1-native-path#step-04',
   spec: ['engine-processing-and-capacity', 'Processing and capacity']
 });
 T('queueing-delay', {
   title: 'Queueing delay',
-  why: `Under load, most of a request's latency is not doing the work but waiting to start it.`,
-  body: `Queueing delay is the time between a request arriving in a <a data-term="mailbox">mailbox</a> and starting work. With spare capacity it is zero. The specification's example: four slots at 20 ms per operation complete 200 operations a second. At 300 arrivals a second, 100 waiting places fill in roughly one second. After that every admitted request waits behind a full queue, and the excess is rejected.`,
+  why: `A request can spend longer waiting for a core than using it. To explain a slow call, measure those times separately.`,
+  body: `Subtract the arrival time from the time the request starts on a <a data-term="cpu-core">core</a>. If it starts immediately, the delay is zero. With four cores, 20 ms jobs and no higher-priority work, the last of 100 waiting requests starts within 25 rounds, or 500 ms. Giving replies priority changes that bound.`,
   step: 'm1-native-path#step-04',
   spec: ['engine-processing-and-capacity', 'Processing and capacity']
 });
@@ -255,7 +255,7 @@ T('queueing-delay', {
 T('admission', {
   title: 'Admission',
   why: `Several pieces of work can want a free core at the same instant. Something must decide, in an order that is the same on every run, who starts, who waits and who is turned away.`,
-  body: `Dendrite admits once per instant, in <a data-term="phase">phase</a> 5, after every arrival of that instant is in. Work that arrives together therefore competes in a fixed order, not in whichever order its events happened to run: <a data-term="continuation">continuations</a> first, then the <a data-term="mailbox">mailbox</a>, oldest first, then the new arrivals in <a data-term="sequence-number">sequence</a> order. Arrivals that find no core wait if the mailbox has room, and are rejected if it has none.`,
+  body: `In <a data-term="phase">phase</a> 5 the CPU assigns free cores after all completions and arrivals at that instant. First come <a data-term="continuation">continuations</a>, then requests in the <a data-term="mailbox">mailbox</a>, oldest first, then new requests in <a data-term="sequence-number">sequence</a> order. Any new request still waiting takes a mailbox place if one is free. The CPU rejects the rest.`,
   step: 'm1-native-path#step-04',
   spec: ['kernel-cpu-1', 'Exact admission algorithm']
 });
@@ -269,22 +269,36 @@ T('continuation', {
 T('overload', {
   title: 'Overload',
   why: `A service sent more work than it can hold must refuse some of it. Refusing quickly, and counting it, beats letting it pile up until everything is late.`,
-  body: `A request that arrives to a full <a data-term="mailbox">mailbox</a> is rejected at once and counted. When several arrive together, the last of them in <a data-term="sequence-number">sequence</a> order are the ones rejected. The specification answers each with a best-effort overload response, so the caller learns quickly rather than waiting for its <a data-term="timeout">timeout</a>. The guide's CPU reports a rejection through the job's <code>Reject</code> function and leaves the response to the service that owns the request.`,
+  body: `At <a data-term="admission">admission</a> a service rejects a new request if it has neither a free core nor a free <a data-term="mailbox">mailbox</a> place. When several arrive together, the last in <a data-term="sequence-number">sequence</a> order lose out. The CPU calls the job's <code>Reject</code> function. In the guide's echo service that sends a failure back to the caller.`,
   step: 'm1-native-path#step-04',
   spec: ['kernel-cpu-1', 'Exact admission algorithm']
 });
 T('backpressure', {
   title: 'Backpressure',
-  why: `When a receiver is full, its senders could be made to wait instead of having their work refused. That loses nothing, but the wait spreads.`,
-  body: `Backpressure slows the sender down: a Go channel send that blocks, or TCP holding back data until the receiver has room. Nothing is lost, but a sender stuck waiting on one busy service cannot serve anyone else, so one slow service can stall the services that call it, and those that call them. Dendrite's <a data-term="mailbox">mailbox</a> does not push back. It <a data-term="overload">rejects</a>, so overload stays at the service that is overloaded and shows up in its counts.`,
+  why: `When a receiver falls behind, slowing the sender can keep the queue from growing. The cost is that the sender now waits too.`,
+  body: `A send on a full Go channel blocks until room becomes available. If the sender has other work to do, that work can stall too. Dendrite models a different response to <a data-term="overload">overload</a>. A request that can neither run nor wait is refused. The sender can keep working, and the simulator counts the refusal.`,
   step: 'm1-native-path#step-04'
+});
+T('starvation', {
+  title: 'Starvation',
+  why: `A request can wait indefinitely even at the front of a queue if other work always gets priority.`,
+  body: `Imagine a single core that finishes one job every millisecond. Each time it becomes free, another reply needs processing. The CPU always starts that <a data-term="continuation">continuation</a> first. As long as replies keep coming, the oldest request in the <a data-term="mailbox">mailbox</a> never gets a turn. Limiting the queue length alone cannot prevent this.`,
+  step: 'm1-native-path#step-04',
+  spec: ['kernel-cpu-1', 'Exact admission algorithm']
+});
+T('offered-load', {
+  title: 'Offered load',
+  why: `A service can be fully busy whether it receives just enough work or twice as much. Offered load tells us how much work is asking to run.`,
+  body: `Count the work arriving, including work the service turns away. At 20 ms per request, 300 requests per second demand six core-seconds each second. Four cores can supply four, so the offered load is 150% of capacity. Actual <a data-term="utilisation">utilisation</a> can only reach 100% with those four cores.`,
+  step: 'm1-native-path#step-04',
+  spec: ['engine-processing-and-capacity', 'Processing and capacity']
 });
 T('utilisation', {
   title: 'Utilisation',
-  why: `How busy a service is predicts how long its queue will be. A service that is nearly always busy has no spare time to drain a burst.`,
-  body: `Utilisation is the fraction of time the <a data-term="cpu-core">cores</a> are busy: offered work divided by capacity. Four cores at 20 ms per operation can complete 200 operations a second, so 100 a second keeps them half busy. Below full use, a queue forms only when arrivals bunch together, and it drains in the gaps; the busier the cores, the fewer gaps, so <a data-term="queueing-delay">queueing delay</a> grows long before they are full. Above full use, as at 300 a second, the queue grows by 100 a second until the mailbox is full.`,
+  why: `How much spare capacity does a service have to drain a burst? Measure how long its cores are busy.`,
+  body: `Divide busy <a data-term="cpu-core">core</a> time by configured core time over the same interval. Four cores provide four core-seconds each second. If they work for two core-seconds in total, utilisation is 50%. With a fixed core count it can reach 100% even while <a data-term="offered-load">offered load</a> keeps climbing.`,
   step: 'm1-native-path#step-04',
-  spec: ['engine-processing-and-capacity', 'Processing and capacity']
+  spec: ['metrics-measurement-rules', 'Measurement rules']
 });
 
 // ---------------------------------------------------------------- links (step 05)
@@ -342,7 +356,7 @@ T('message', {
 T('call', {
   title: 'Call',
   why: `Many messages are questions. The sender needs to know when the answer has arrived, or that it never will.`,
-  body: `A call is a request together with its outcome. It starts pending and ends exactly once: succeeded, failed, <a data-term="timeout">timed out</a> or interrupted. It is settled when the reply finishes processing at the caller, not when the reply arrives. That is why A's call to B in the guide's first message settles at 4 ms rather than 3 ms: A still spends 1 ms handling the reply.`,
+  body: `A call starts pending and ends exactly once. It can succeed, fail, <a data-term="timeout">time out</a> or be interrupted. When A calls B, the reply arrives at 3 ms. It matches the pending request, so A spends 1 ms processing it. If the call is still pending at 4 ms, A records success. A deadline at 4 ms would win the tie.`,
   step: 'm1-native-path#step-06',
   spec: ['kernel-calls-2', 'Settlement and deadlines']
 });
@@ -407,8 +421,8 @@ T('registry', {
 });
 T('workload', {
   title: 'Workload',
-  why: `Services only ever answer. Without something that starts calls, a run has nothing to do.`,
-  body: `A workload makes <a data-term="root-call">root calls</a> at scheduled instants, such as A calling B at 0 ms with the operation echo and the payload {"text":"hello"}. Making the request costs the caller no CPU time. Handling the answer costs one operation, which is why that call settles at 4 ms and not 3 ms. Remove the workload and the same services and links send no message at all. Later guides add steady rates, steps and populations of users.`,
+  why: `In the echo example both services wait for someone to call. Without a workload neither sends a message.`,
+  body: `A workload starts <a data-term="root-call">root calls</a> at scheduled instants. In the first example, A calls B at 0 ms. Sending the request costs A no CPU time. Handling the reply costs one operation. Workloads run in the arrival <a data-term="phase">phase</a>, so a reply sent by a completion at the same instant gets first use of a shared transmitter.`,
   step: 'm1-native-path#step-07',
   spec: ['engine-workloads-and-pacing', 'Workloads and pacing']
 });
@@ -416,7 +430,7 @@ T('workload', {
 T('type-alias', {
   title: 'Type alias',
   why: `Sometimes a type needs a second name that says what it means here, without becoming a new type that needs a conversion at every use.`,
-  body: `<code>type Time = time.Duration</code> makes <code>Time</code> another name for <code>time.Duration</code>: the same type, with the same methods, mixing freely with it. Without the <code>=</code>, <code>type Time time.Duration</code> is a <em>defined type</em>: the same int64 underneath, but a different type that needs explicit conversions, and that starts with none of Duration's methods, not even the one that prints <code>4ms</code>. <code>model.Time</code> is an alias.`,
+  body: `With <code>type Time = time.Duration</code>, both names refer to the same type. You can add a duration to a <code>Time</code> and keep all the duration methods. Without the <code>=</code>, <code>type Time time.Duration</code> defines a distinct type. You can still add two <code>Time</code> values, but mixing one with a <code>time.Duration</code> variable needs a conversion. The defined type starts without the duration methods.`,
   go: 'm1-native-path#detour-types'
 });
 T('error-value', {
@@ -487,8 +501,8 @@ T('example-test', {
 });
 T('map-order', {
   title: 'Map iteration order',
-  why: `A loop over a Go map visits the keys in a different order on different runs. A simulation that acts in that order is no longer <a data-term="repeatable">repeatable</a>.`,
-  body: `Go randomises the order a <code>range</code> loop visits a map's keys, on purpose, so that no program comes to depend on it. Where order matters, sort the keys first: <code>slices.Sorted(maps.Keys(m))</code>. <code>network.Neighbours</code> sorts for that reason. Lookups are unaffected: a missing key gives the <a data-term="zero-value">zero value</a>, and <code>v, ok := m[k]</code> says whether the key was there. Any comparable type can be a key, a struct of two strings included.`,
+  why: `Go leaves the order of a map loop unspecified. Letting that order determine which message goes first can break <a data-term="repeatable">repeatability</a>.`,
+  body: `Two passes over the same map may visit the keys in different orders, or happen to agree. Where order matters, sort the keys first with <code>slices.Sorted(maps.Keys(m))</code>. This is why <code>network.Neighbours</code> sorts. Looking up a single key needs no sorting. A missing key gives the <a data-term="zero-value">zero value</a>, and <code>v, ok := m[k]</code> says whether it was there.`,
   go: 'm1-native-path#detour-maps'
 });
 T('integer-division', {

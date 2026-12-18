@@ -124,14 +124,16 @@ func TestSilenceTimesOut(t *testing.T) {
 }
 
 func TestLateAnswerIsDropped(t *testing.T) {
-	w := newWorld(t)
-	m1 := w.call("A", "B", 10*ms)
-	w.answer(12*ms, w.reply(m1))
-	w.run()
-	w.expect("The answer arrives after the deadline. It is recorded and dropped on arrival: the call has ended, and nothing is spent on it.",
-		"10 ms m1 timed out", "12 ms m2 dropped: late")
-	if s := w.tab.Stats(); s.Late != 1 || s.Wasted != 0 {
-		t.Errorf("stats = %+v, want Late 1 and Wasted 0", s)
+	for _, at := range []time.Duration{10 * ms, 12 * ms} {
+		w := newWorld(t)
+		m1 := w.call("A", "B", 10*ms)
+		w.answer(at, w.reply(m1))
+		w.run()
+		w.expect("An answer arriving at or after the deadline is dropped before processing.",
+			"10 ms m1 timed out", model.Format(at)+" m2 dropped: late")
+		if s := w.tab.Stats(); s.Late != 1 || s.Wasted != 0 {
+			t.Errorf("arrival at %s, stats = %+v, want Late 1 and Wasted 0", at, s)
+		}
 	}
 }
 
@@ -297,7 +299,10 @@ func ExampleTable() {
 	reply, _ := t.Reply(req, req.Payload)
 	fmt.Printf("%s %s %s → %s answers %s\n", reply.ID, reply.Trace, reply.From, reply.To, reply.Correlation)
 	e.Schedule(3*time.Millisecond, engine.PhaseArrive, "m2 arrives", func() error {
-		fmt.Printf("%s: %s %s\n", model.Format(e.Now()), reply.ID, t.Check(reply))
+		if v := t.Check(reply); v != calls.Settles {
+			return fmt.Errorf("%s dropped: %s", reply.ID, v)
+		}
+		fmt.Printf("%s: %s matches pending call %s\n", model.Format(e.Now()), reply.ID, reply.Correlation)
 		return e.After(time.Millisecond, engine.PhaseComplete, "A processes m2", func() error {
 			_, err := t.Settle(reply)
 			return err
@@ -307,6 +312,6 @@ func ExampleTable() {
 	// Output:
 	// m1 t1 A → B echo request
 	// m2 t1 B → A answers m1
-	// 3 ms: m2 settles
+	// 3 ms: m2 matches pending call m1
 	// 4 ms: m1 succeeded after 4 ms
 }

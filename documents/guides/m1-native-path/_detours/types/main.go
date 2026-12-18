@@ -17,6 +17,11 @@ func main() {
 	// Defined is a different type, so a conversion is required.
 	var x Defined = Defined(d)
 	fmt.Println("as Alias:", a, "· as Defined:", x)
+	fmt.Println("two values of the same defined type still add:", x+x)
+
+	// The compiler adds untyped constants exactly. Variables use float64.
+	left, right := 0.1, 0.2
+	fmt.Println("constants:", 0.1+0.2, "· float64 variables:", left+right)
 
 	// An untyped constant takes the type of whatever it meets.
 	const n = 3

@@ -57,6 +57,13 @@ func TestTimeBeatsPhase(t *testing.T) {
 	}
 }
 
+func TestEventCannotPrecedeItself(t *testing.T) {
+	e := &Event{At: ms, Phase: PhaseArrive, Seq: 1}
+	if less(e, e) {
+		t.Fatal("an event cannot precede itself: check for < rather than <= on the final comparison")
+	}
+}
+
 func TestSequenceBreaksTheLastTie(t *testing.T) {
 	got := drain(
 		&Event{At: 5 * ms, Phase: PhaseArrive, Seq: 7, Label: "second"},

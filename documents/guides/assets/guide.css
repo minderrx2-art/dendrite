@@ -32,6 +32,8 @@ section p,section li{max-width:82ch}section li{padding-left:4px;margin-bottom:9p
 blockquote{background:var(--soft);margin:20px 0;padding:2px 20px;border-left:3px solid #f6a25f;font-size:15px}
 .table,.map{border-radius:10px;border:1px solid var(--line);margin:22px 0;background:var(--card)}
 .scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px;text-align:left;line-height:1.55}
+.table.compact table{min-width:0;overflow-wrap:normal}
+.table.compact :is(th,td){min-width:0;padding:10px clamp(8px,2vw,15px)}
 td,th{padding:12px 15px;min-width:105px;vertical-align:top}th{background:var(--soft)}td{border-top:1px solid var(--line)}td:first-child{font-weight:600}tr:hover{background:var(--soft)}
 .map{padding:20px}.map svg{display:block;margin:auto;height:auto;max-height:380px;width:100%;min-width:620px}.map figcaption{font-size:14px;color:var(--fade);margin-top:10px;text-align:center}
 code,pre{font-family:var(--mono)}:not(pre)>code{color:var(--accent);padding:1px 4px;background:var(--soft);border-radius:4px}

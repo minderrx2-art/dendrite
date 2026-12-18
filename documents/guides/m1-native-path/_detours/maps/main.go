@@ -1,5 +1,4 @@
-// Maps: struct keys, the comma-ok form, and an iteration order that Go
-// makes different on purpose.
+// Maps: struct keys, the comma-ok form and unspecified iteration order.
 package main
 
 import (
@@ -31,8 +30,8 @@ func main() {
 	ms, ok := links[key("A", "C")]
 	fmt.Println("A–C with comma-ok:", ms, ok)
 
-	// Go randomises the order a range over a map visits its keys, so that
-	// no program can come to depend on it. Run the same loop 100 times:
+	// Go leaves the order unspecified. How many different orders will
+	// we see in 100 passes over the same map?
 	names := map[string]bool{"A": true, "B": true, "C": true, "D": true}
 	orders := map[string]bool{}
 	for range 100 {

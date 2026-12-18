@@ -124,6 +124,18 @@ func TestRepliesGoBeforeRequests(t *testing.T) {
 		"1 ms r1 done", "2 ms c1 done", "3 ms r2 done")
 }
 
+func TestRepliesCanDelayTheOldestRequest(t *testing.T) {
+	w := newWorld(t, resources.Config{Cores: 1, Mailbox: 1})
+	w.request(0, "r1", ms)
+	w.request(0, "r2", ms)
+	for i := 1; i <= 3; i++ {
+		w.reply(time.Duration(i)*ms, fmt.Sprintf("c%d", i), ms)
+	}
+	w.run(5 * ms)
+	w.expect("r2 has the only mailbox place. Each reply takes the next free core, so r2 waits until 4 ms.",
+		"1 ms r1 done", "2 ms c1 done", "3 ms c2 done", "4 ms c3 done", "5 ms r2 done")
+}
+
 func TestRepliesAreNeverTurnedAway(t *testing.T) {
 	w := newWorld(t, resources.Config{Cores: 1, Mailbox: 0})
 	w.request(0, "r1", 2*ms)

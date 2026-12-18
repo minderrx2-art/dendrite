@@ -1,91 +1,173 @@
-/* The native path · figures. Drawings and labs use Book.kit from ../assets/guide.js. */
+/* The native path · pure drawings and experiments, rendered by Book. */
 'use strict';
 (function () {
-const { tx, rect, line, svg, box, chip, arrow, seq, lanes, frame, fmt, table, C } = Book.kit;
+const { frame, esc, table, seq } = Book.kit;
+const scene = body => '<div class="scene">' + body + '</div>';
+const ms = t => t + ' ms';
+const list = names => names.join(', ') || 'none';
+const pick = (id, label, cls = '') => '<button class="' + cls + '" data-pick="' + esc(id) + '">' + label + '</button>';
+const seek = (i, active, body) => '<button data-seek="' + i + '" aria-pressed="' + active + '">' + body + '</button>';
 
-// ---------------------------------------------------------------- where: the modules so far
-// data-upto="NN" draws the repository after step NN: finished modules solid,
-// the module this step builds in orange, later ones dashed. Each module is
-// built in one part and never edited afterwards; arrows point from a module to
-// one it imports. Every module but cmd/dendrite lives under internal/.
-const PKGS = [
-  // name, x (centre), y (top), steps that build it
-  ['cmd/dendrite', 410, 12, ['10', '11']],
-  ['run', 410, 74, ['09']],
-  ['project', 200, 136, ['08']],
-  ['entity', 560, 136, ['07']],
-  ['resources', 400, 198, ['04']],
-  ['network', 560, 198, ['05']],
-  ['calls', 720, 198, ['06']],
-  ['engine', 560, 260, ['02', '03']],
-  ['model', 300, 322, ['01']]
+// The package map uses the same direct imports for its lines, inspector and table.
+// The last three packages describe the planned structure of the project.
+const packages = [
+  ['model', ['01'], 'Represent time and check duration arithmetic.', []],
+  ['engine', ['02', '03'], 'Order events and advance the virtual clock.', ['model']],
+  ['resources', ['04'], 'Decide who runs, waits or gets turned away.', ['engine']],
+  ['network', ['05'], 'Reserve a transmitter and schedule each arrival.', ['engine', 'model']],
+  ['calls', ['06'], 'Match replies to pending calls and enforce deadlines.', ['engine', 'model']],
+  ['entity', ['07'], 'Connect the services, their CPUs, links and calls.', ['resources', 'network', 'calls', 'engine', 'model']],
+  ['project', ['08'], 'Read and validate the saved project.', ['model']],
+  ['run', ['09'], 'Build the world and collect the results.', ['project', 'entity']],
+  ['cmd/dendrite', ['10', '11'], 'Run a project from a terminal.', ['run']]
 ];
-const IMPORTS = [['cmd/dendrite', 'run'], ['run', 'project'], ['run', 'entity'], ['entity', 'resources'], ['entity', 'network'], ['entity', 'calls'],
-  ['resources', 'engine'], ['network', 'engine'], ['calls', 'engine'], ['engine', 'model'], ['project', 'model']];
+const uses = {
+  model: 'time arithmetic', engine: 'scheduling', network: 'message delivery',
+  resources: 'CPU time', calls: 'pending calls', project: 'configuration', entity: 'the simulated world', run: 'running a project'
+};
+const positions = {
+  'cmd/dendrite': [50, 0], run: [50, 1], project: [12, 2], entity: [57, 2],
+  resources: [32, 3], network: [57, 3], calls: [82, 3], engine: [43, 4], model: [57, 5]
+};
+// Extra paths round the outside keep the longer imports clear of intervening nodes.
+const routes = {
+  'entity-engine': 'H 22 V 272 H 43', 'entity-model': 'H 98 V 340 H 57',
+  'calls-model': 'V 339 H 57', 'network-model': 'V 339', 'project-model': 'V 339 H 57'
+};
 Book.draw('where', el => {
-  const upto = (el.dataset && el.dataset.upto) || '13', W = 150, H = 38;
-  const at = new Map(PKGS.map(p => [p[0], p]));
-  const state = p => p[3].includes(upto) ? 'now' : p[3][0] <= upto ? 'built' : 'later';
-  let g = '';
-  for (const [a, b] of IMPORTS) {
-    const p = at.get(a), q = at.get(b), live = state(p) !== 'later' && state(q) !== 'later';
-    const x2 = q[1] === p[1] ? q[1] : q[1] + Math.sign(p[1] - q[1]) * Math.min(Math.abs(p[1] - q[1]) * .25, 65);
-    g += arrow(p[1], p[2] + H, x2, q[2] - 1, { color: live ? C.gray : C.dim, dash: live ? '' : '4 5' });
+  const upto = el.dataset.upto || '13';
+  const current = packages.find(([, steps]) => steps.includes(upto));
+  const status = steps => steps[0] > '07' ? 'planned' : steps.includes(upto) ? 'current' : steps[0] > upto ? 'later' : 'built';
+  const stepText = steps => (steps.length > 1 ? 'Steps ' : 'Step ') + steps.join(' and ');
+  const path = name => name === 'cmd/dendrite' ? name : 'internal/' + name;
+  const items = {}, rows = [];
+  let nodes = '', lines = '';
+  for (const [name, steps, what, deps] of packages) {
+    const [x, y] = positions[name], state = status(steps);
+    const parents = packages.filter(p => p[3].includes(name)).map(p => p[0]);
+    const links = steps.map(s => s > '07' ? s : '<a href="#step-' + s + '">' + s + '</a>').join(' and ');
+    items[name] = {
+      related: deps,
+      text: '<strong>' + path(name) + '</strong> · ' + (steps.length > 1 ? 'Steps ' : 'Step ') + links +
+        ' · ' + state + '<br/>' + what + '<br/><b>Imports</b> ' +
+        (deps.map(d => d + ' for ' + uses[d]).join(', ') || 'only the standard library') +
+        '<br/><b>Used by</b> ' + list(parents)
+    };
+    rows.push([path(name), stepText(steps), state, list(deps), what]);
+    nodes += '<button data-pick="' + name + '" class="' + state + '" style="--x:' + x + '%;--y:' + (y * 68) + 'px">' +
+      name + '<span>' + state + '</span></button>';
+    for (const d of deps) {
+      const [dx, dy] = positions[d];
+      const route = routes[name + '-' + d] || ' L' + dx + ' ' + (68 * dy);
+      lines += '<path data-from="' + name + '" class="' + state + '" d="M' + x + ' ' + (y * 68) + route + '"/>';
+    }
   }
-  for (const p of PKGS) {
-    const s = state(p), o = { size: 16 };
-    Object.assign(o, s === 'now' ? { fill: C.orange, color: C.ink, weight: '600' } : s === 'built' ? { fill: C.panel, stroke: C.mint } : { fill: C.ink, stroke: C.dim, dash: '5 5', color: C.gray });
-    g += box(p[1] - W / 2, p[2], W, H, p[0], o);
+  const graph = '<div class="pkg-graph"><svg viewBox="0 -22 100 384" preserveAspectRatio="none" aria-hidden="true">' +
+    lines + '</svg>' + nodes + '</div>';
+  const full = '<div class="pkg-key">Select a package to highlight its direct imports.</div>' + graph;
+  let content = full;
+  if (current) {
+    const [name, , what, deps] = current;
+    content = '<div class="pkg-focus">' + pick(name, name, 'current') + '<div>' + what +
+      '<div class="pkg-deps">Imports ' + (deps.map(d => pick(d, d)).join('') || 'only the standard library') + '</div></div></div>' +
+      '<details class="pkg-more"><summary>Explore all nine packages</summary>' + full + '</details>';
   }
-  g += rect(24, 222, 18, 14, C.orange, 3) + tx(50, 234, 'this step', C.gray, 14) + rect(24, 246, 18, 14, C.panel, 3) + tx(50, 258, 'finished', C.gray, 14) +
-    '<rect x="24.5" y="270.5" width="17" height="13" rx="3" fill="none" stroke="' + C.dim + '" stroke-dasharray="3 3"/>' + tx(50, 282, 'later', C.gray, 14) +
-    tx(806, 366, 'every module but cmd/dendrite is in internal/', C.gray, 12, 'end');
-  const rows = PKGS.slice().reverse().map(p => [p[0] === 'cmd/dendrite' ? p[0] : 'internal/' + p[0], 'step' + (p[3].length > 1 ? 's ' : ' ') + p[3].join(' and '),
-    state(p) === 'now' ? 'this step' : state(p) === 'built' ? 'finished' : 'later']);
-  return { svg: svg(g, 376), table: table(['Module', 'Built in', 'After step ' + upto], rows) };
+  return { html: scene(content), items, selected: current ? null : 'entity',
+    table: table(['Package', 'Built in', 'Status', 'Direct project imports', 'Responsibility'], rows) };
 });
 
-// ---------------------------------------------------------------- why: the chain of reasons (start here)
-// Every module exists because of one need. The left branch makes runs
-// repeatable; the right branch puts the causes of latency into the model.
+// Two independent questions lead to the same working exchange.
 Book.draw('why', () => {
-  const L = 215, R = 615, W = 330, H = 52;
-  const node = (cx, y, label, o = {}) => box(cx - W / 2, y, W, H, label, Object.assign({ fill: C.panel, stroke: C.ice, size: 15 }, o));
-  let g = box(150, 10, 520, 46, 'Explain every result from the events that caused it', { fill: C.orange, color: C.ink, weight: '600', size: 16 });
-  g += arrow(330, 56, L, 89) + arrow(490, 56, R, 89);
-  g += node(L, 90, 'Same project, same answer\nso nothing may depend on the host', { stroke: C.mint });
-  g += node(R, 90, 'The causes are in the model\nso every delay has a source', { stroke: C.mint });
-  const left = [['Virtual time: the clock jumps', 'step 01 · model'], ['A heap in time, phase, sequence order', 'step 02 · engine'], ['One loop owns every change', 'step 03 · engine']];
-  const right = [['Cores and a bounded FIFO mailbox', 'step 04 · resources: work waits'], ['Links: transmission, then propagation', 'step 05 · network: distance'], ['Messages and calls with IDs', 'step 06 · calls: who answers whom']];
-  left.forEach(([a, b], i) => { const y = 170 + i * 72; g += arrow(L, y - 20, L, y - 1) + node(L, y, a + '\n' + b) });
-  g += line(R - W / 2, 116, R - W / 2 - 14, 116, C.gray, 2) + line(R - W / 2 - 14, 115, R - W / 2 - 14, 170 + 144 + H / 2, C.gray, 2);
-  right.forEach(([a, b], i) => { const y = 170 + i * 72; g += arrow(R - W / 2 - 14, y + H / 2, R - W / 2 - 1, y + H / 2) + node(R, y, a + '\n' + b) });
-  g += arrow(L, 366, L, 393) + arrow(R, 366, R, 393);
-  g += box(150, 394, 520, 50, 'Services, projects, runs and the command\nsteps 07–11 put the finished modules together', { fill: C.panel, stroke: C.gray, size: 15 });
-  const rows = [['Repeatable runs', 'Virtual time', '01'], ['Repeatable runs', 'A total order of events', '02'], ['Repeatable runs', 'One owner of all changes', '03'],
-    ['Causes in the model', 'Limited cores, a bounded mailbox', '04'], ['Causes in the model', 'Link delays', '05'], ['Causes in the model', 'Messages and calls with IDs', '06'],
-    ['Both', 'Composition: services, projects, runs, command', '07–11']];
-  return { svg: svg(g, 454), table: table(['Need', 'Answered by', 'Step'], rows) };
+  const branches = [
+    ['Can we repeat the run?', [
+      ['Virtual time', 'The clock jumps to each event. Sleeping would let a busy host change the timing.'],
+      ['An ordered heap', 'Time, phase and sequence break ties. Without that rule, a change to the queue could turn a timeout into a success.'],
+      ['One event loop', 'One loop makes every change. If services ran independently, the host could choose which one acted first.']
+    ]],
+    ['Where did the time go?', [
+      ['Cores and a FIFO mailbox', 'Limited cores make work wait. Without a queue, the model would miss the time a request spends waiting for a turn.'],
+      ['Transmission and propagation', 'A busy transmitter can delay a message before it travels. A fixed delay alone would hide that competition.'],
+      ['Messages and calls with IDs', 'Each reply names its request. Without that link we could attribute the delay to a different call.']
+    ]]
+  ];
+  const rows = [];
+  const columns = branches.map(([question, parts], col) =>
+    '<div><strong>' + question + '</strong>' + parts.map(([concept, explanation], i) => {
+      const n = col * 3 + i + 1, step = '0' + n, pkg = packages.find(p => p[1].includes(step))[0];
+      rows.push([question, concept, step + ' · ' + pkg]);
+      return '<details><summary><span>' + step + ' · ' + pkg + '</span>' + concept +
+        '</summary>' + explanation + ' <a href="#step-' + step + '">Open step ' + step + ' →</a></details>';
+    }).join('') + '</div>').join('');
+  rows.push(['Both', 'Services exchange a message', '07 · entity'], ['Planned', 'Projects, runs and the command line', '08–11']);
+  return { html: scene('<div class="why-head">Explain a result from the events that caused it</div>' +
+    '<div class="why-columns">' + columns + '</div><div class="why-end"><a href="#step-07">07 · Services</a> bring both together in the first exchange.' +
+    '<br/>Planned in steps 08–11 · projects, runs and the command line</div>'), table: table(['Question', 'Idea', 'Step'], rows) };
 });
 
-// ---------------------------------------------------------------- e1: the first message, as a timeline
-Book.draw('e1', () => lanes(['A', 'link A→B', 'B', 'link B→A'],
-  [[0, 0, .08, '', C.orange], [1, 0, 1, 'm1 travels', C.ice], [2, 1, 2, 'B works', C.mint], [3, 2, 3, 'm2 travels', C.ice], [0, 3, 4, 'A works', C.mint]],
-  4, 4, 'A sends m1 at 0 ms and settles it at 4 ms: two link trips and two 1 ms operations'));
+// The same four intervals drive the static overview and its replay.
+const journey = [
+  ['A sends m1', 'A starts the call. Sending is an event at 0 ms and takes no CPU time.'],
+  ['m1 travels', 'm1 travels from A to B. B receives it at 1 ms.'],
+  ['B works', 'B spends 1 ms on a core and sends the echo m2 at 2 ms.'],
+  ['m2 travels', 'm2 reaches A at 3 ms. It matches m1, but A still has to process it.'],
+  ['A works', 'A finishes at 4 ms. Two link trips and two operations took 1 ms each.']
+];
+Book.figure('e1', {
+  title: 'The first message', label: 'Trace', start: frames => frames.length - 1, pace: 1900,
+  build() {
+    const rows = journey.map(([name, text], i) => [ms(i), name, text]);
+    return journey.map(([name, note], k) => {
+      const service = (letter, active, status) => '<div class="endpoint' + (active ? ' hot' : '') +
+        '"><b>Service ' + letter + '</b><span>' + status + '</span></div>';
+      const route = '<div class="roundtrip">' +
+        service('A', k === 0 || k === 4, ['Send m1', 'Waiting', 'Waiting', 'Receive m2', 'Finish m2'][k]) +
+        '<div class="roads"><span class="' + (k === 1 ? 'outbound' : '') + '">m1 →</span>' +
+        '<span class="' + (k === 3 ? 'inbound' : '') + '">← m2</span></div>' +
+        service('B', k === 2, ['Idle', 'Receive m1', 'Echo m1', 'Idle', 'Idle'][k]) + '</div>';
+      const strip = journey.slice(1).map(([label], j) => seek(j + 1, j + 1 === k,
+        '<span>' + j + '–' + (j + 1) + ' ms</span><strong>' + label + '</strong>')).join('');
+      return frame(k, note, scene(route + '<div class="trip-edge">' + seek(0, k === 0, '◆ Send at 0 ms') +
+        '<b>' + (k === 4 ? 'Succeeded at 4 ms' : 'Pending at ' + ms(k)) + '</b></div><div class="trip-strip">' + strip + '</div>'),
+        { Clock: ms(k), Event: name, 'Call m1': k === 4 ? 'succeeded' : 'pending' }, { table: table(['Time', 'Event', 'Effect'], rows) });
+    });
+  }
+});
 
-// ---------------------------------------------------------------- wiring: the first message through the modules (step 07)
-// Each row is one hand-off between finished modules, in the order
-// entity.World makes them. Times match TestFirstMessage.
+// In this first model each service starts work as soon as the message arrives.
+Book.figure('clock', {
+  title: 'The clock jumps', fields: [['Propagation each way', ['1 ms', '3 ms']]],
+  build([prop]) {
+    const p = parseInt(prop, 10);
+    const plan = [
+      [0, 'A sends m1 to B'], [p, 'm1 arrives at B', 'B starts 1 ms of work.'],
+      [p + 1, 'B finishes m1', 'B sends the reply m2.'], [2 * p + 1, 'm2 arrives at A', 'A starts 1 ms of work.'],
+      [2 * p + 2, 'A finishes m2', 'The call succeeds. The queue is empty.']
+    ];
+    return Array.from({ length: plan.length + 1 }, (_, count) => {
+      const [now, ran, action] = plan[count - 1] || [0, 'Nothing yet'];
+      const next = plan[count], wait = next ? next[0] - now : 0;
+      const note = count ? 'At ' + ms(now) + ', ' + ran + '. ' + (action || 'The link takes ' + prop + '.') :
+        'One event waits at 0 ms. The loop can run it without advancing the clock.';
+      const body = '<div class="clock-face"><div>Virtual clock<b>' + ms(now) + '</b>' + count +
+        (count === 1 ? ' event' : ' events') + ' run · 0 s slept</div><div>Next event' + (next ? '<strong>' + ms(next[0]) + ' · ' + next[1] + '</strong>' +
+          (wait ? 'Jump forward ' + ms(wait) + ' without sleeping.' : 'Run at the current instant.') :
+          '<strong>Queue empty</strong>No more clock jumps.') + '</div></div>';
+      return frame(now, note, scene(body), { Clock: ms(now), 'Just ran': ran, 'Future events': next ? ms(next[0]) + ' ' + next[1] : 'none' },
+        { table: table(['Time', 'Event', 'Effect'], plan.map(([t, label, work]) => [ms(t), label, work || 'Send over a ' + prop + ' link.'])) });
+    });
+  }
+});
+
 const WIRING = [
-  ['0 ms', 'A', 'calls', 'Start: m1, call pending', 'calls', 'the workload starts a root call; no CPU'],
-  ['0 ms', 'calls', 'network', 'Send m1, A→B', 'network', 'the call opens only if the send is accepted'],
-  ['1 ms', 'network', 'B', 'deliver m1: a request', 'entity', 'a request asks for B’s cores'],
-  ['1–2 ms', 'B', 'B', 'Request, 1 ms, then echo', 'resources', 'B’s core works, then the handler runs'],
-  ['2 ms', 'B', 'network', 'Reply m2, B→A', 'calls, network', 'the answer names m1 and goes back'],
-  ['3 ms', 'network', 'A', 'deliver m2: an answer', 'entity', 'answers never reach a handler'],
-  ['3 ms', 'A', 'calls', 'Check m2: settles', 'calls', 'checked before any work is spent'],
-  ['3–4 ms', 'A', 'A', 'Continue, 1 ms', 'resources', 'answers go first and are never turned away'],
-  ['4 ms', 'A', 'calls', 'Settle: m1 succeeded', 'calls', 'the call ends once, after 4 ms']
+  ['0 ms', 'A', 'calls', 'Start m1', 'calls', 'A starts a root call without using a core'],
+  ['0 ms', 'calls', 'network', 'Send m1, A→B', 'network', 'The call opens only if the network accepts the send'],
+  ['1 ms', 'network', 'B', 'deliver m1: a request', 'entity', 'B receives a request and asks its CPU for a core'],
+  ['1–2 ms', 'B', 'B', 'Request, 1 ms, then echo', 'resources', 'B spends 1 ms on a core, then runs the echo handler'],
+  ['2 ms', 'B', 'network', 'Reply m2, B→A', 'calls, network', 'B sends m2 back to A with m1 as its correlation ID'],
+  ['3 ms', 'network', 'A', 'deliver m2: an answer', 'entity', 'A receives an answer. The echo handler only handles requests'],
+  ['3 ms', 'A', 'calls', 'Check: m2 matches m1', 'calls', 'm2 matches m1. The call stays pending while A processes the reply'],
+  ['3–4 ms', 'A', 'A', 'Continue, 1 ms', 'resources', 'A continues work it already accepted. A reply takes priority over new requests'],
+  ['4 ms', 'A', 'calls', 'Settle: m1 succeeded', 'calls', 'The table checks m2 again. The call is still pending, so it succeeds at 4 ms']
 ];
 Book.draw('wiring', () => ({
   svg: seq({ actors: ['B', 'network', 'A', 'calls'], rowH: 40, // B first, so its loop's label has room
@@ -93,44 +175,40 @@ Book.draw('wiring', () => ({
   table: table(['Time', 'Hand-off', 'Module', 'Why'], WIRING.map(([t, from, to, what, mod, why]) => [t, from === to ? from + ': ' + what : from + ' → ' + to + ': ' + what, mod, why]))
 }));
 
-// ---------------------------------------------------------------- clock: the clock jumps (step 02)
-// The first message as a hand-run event list. Each frame takes the earliest
-// event, moves the clock to its time and runs it.
-Book.figure('clock', {
-  title: 'The clock jumps',
-  fields: [['Propagation each way', ['1 ms', '3 ms']]],
-  start: () => 0,
-  build([prop]) {
-    const p = parseFloat(prop), frames = [];
-    const plan = [
-      [0, 'A sends m1 to B', [[p, 'm1 arrives at B']]],
-      [p, 'm1 arrives at B; B starts 1 ms of work', [[p + 1, 'B finishes m1']]],
-      [p + 1, 'B finishes m1 and sends the reply m2', [[2 * p + 1, 'm2 arrives at A']]],
-      [2 * p + 1, 'm2 arrives at A; A starts 1 ms of work', [[2 * p + 2, 'A finishes m2']]],
-      [2 * p + 2, 'A finishes m2: the call m1 is settled', []]
-    ];
-    let future = [[0, 'A sends m1 to B']], clock = 0, ran = 'nothing yet', events = 0;
-    const draw = () => {
-      let g = tx(24, 40, 'VIRTUAL CLOCK', C.gray, 13) + tx(24, 94, fmt(clock) + ' ms', C.orange, 52) +
-        tx(24, 134, 'events run: ' + events, C.gray, 14) + tx(24, 158, 'wall time waited: 0 s', C.gray, 14) +
-        tx(330, 40, 'FUTURE EVENTS, EARLIEST FIRST', C.gray, 13);
-      future.forEach(([t, what], i) => { g += rect(330, 56 + i * 44, 466, 36, i ? C.panel : C.hot) + tx(346, 80 + i * 44, fmt(t) + ' ms', i ? C.ice : C.orange, 15) + tx(430, 80 + i * 44, what, C.white, 15) });
-      if (!future.length) g += tx(330, 82, 'empty: the run is over', C.gray, 15);
-      return svg(g, 186);
-    };
-    frames.push(frame(0, 'Before the run: one event waits at 0 ms. The clock reads 0.', draw(), { Clock: '0 ms', 'Future events': future.map(f => fmt(f[0]) + ' ms ' + f[1]).join('; ') }));
-    for (const [t, what, next] of plan) {
-      future.shift(); clock = t; ran = what; events++;
-      future = future.concat(next).sort((a, b) => a[0] - b[0]);
-      const note = 'The clock jumps to ' + fmt(t) + ' ms. ' + what + (next.length ? ', which schedules "' + next[0][1] + '" at ' + fmt(next[0][0]) + ' ms.' : '. Nothing is left, so the run ends.');
-      frames.push(frame(t, note, draw(), { Clock: fmt(clock) + ' ms', 'Just ran': ran, 'Future events': future.map(f => fmt(f[0]) + ' ms ' + f[1]).join('; ') || 'none' }));
-    }
-    return frames;
+// Read the same files the learner has at this point. Never open deliver's solution.
+const handoffs = [
+  ['entity', 'World.Call', 'return w.Calls.Start', 1],
+  ['entity', 'Service.send', 'size := int64', 3],
+  ['resources', 'CPU.Request', 'c.arrived = append', 2],
+  ['entity', 'Echo', 'func Echo', 3],
+  ['entity', 'Service.Reply', 'm, err := s.world.Calls.Reply', 5],
+  ['entity', 'Service.send', 'r := w.services', 4],
+  ['calls', 'Table.Check', 'func (t *Table) Check', 7],
+  ['resources', 'CPU.Continue', 'c.ready = append', 2],
+  ['entity', 'Service.settle', 'v, err := w.Calls.Settle', 1]
+];
+const paths = {
+  entity: '07-services/_gaps/internal/entity/entity.go',
+  calls: '06-who-answers/_gaps/internal/calls/table.go',
+  resources: '04-work-waits/_gaps/internal/resources/cpu.go'
+};
+Book.figure('trace', {
+  kind: 'plate', title: 'Follow the first call into the code', label: 'Trace', pace: 3200,
+  jumps: [['1 · Send', () => 0], ['2 · Echo', () => 3], ['3 · Settle', () => 6]],
+  build() {
+    return WIRING.map(([at, , , action, , why], k) => {
+      const [pkg, decl, find, span] = handoffs[k], stage = Math.floor(k / 3);
+      const body = WIRING.map(([time, a, b, label], i) => seek(i, i === k,
+        '<span>' + time + '</span><b>' + (a === b ? a : a + ' → ' + b) + '</b><span>' + label + '</span>')).join('');
+      return frame(null, why + '.', scene('<div class="handoffs" data-stage="' + stage + '">' + body + '</div>'), null,
+        { label: at, stage, snippet: { file: paths[pkg], decl, find, href: 'source-' + pkg, span },
+          extra: 'Hand-off ' + (k + 1) + ' of 9 · ' + action + ' · ' + pkg + '.' + decl });
+    });
   }
 });
 
-// ---------------------------------------------------------------- tie: who goes first at 20 ms? (step 03)
-// A real binary heap, as container/heap keeps one, with the chosen ordering.
+// The same sift-down as the Go heap. The optional snapshots exclude the
+// outgoing event in the last slot and never change which child wins.
 const RULES = {
   'time only': (a, b) => a.at < b.at,
   'time, then phase': (a, b) => a.at !== b.at ? a.at < b.at : a.ph < b.ph,
@@ -141,7 +219,7 @@ function heapPush(h, e, less) {
   let j = h.length - 1;
   while (j > 0) { const i = (j - 1) >> 1; if (!less(h[j], h[i])) break;[h[i], h[j]] = [h[j], h[i]]; j = i }
 }
-function heapPop(h, less) {
+function heapPop(h, less, beforeSwap) {
   const n = h.length - 1;
   [h[0], h[n]] = [h[n], h[0]];
   let i = 0;
@@ -149,237 +227,301 @@ function heapPop(h, less) {
     const j1 = 2 * i + 1; if (j1 >= n) break;
     let j = j1; const j2 = j1 + 1; if (j2 < n && less(h[j2], h[j1])) j = j2;
     if (!less(h[j], h[i])) break;
+    if (beforeSwap) beforeSwap(h.slice(0, n), i, j);
     [h[i], h[j]] = [h[j], h[i]]; i = j;
   }
   return h.pop();
 }
 const PH = ['', 'scenario', 'expire', 'complete', 'arrive', 'admit', 'observe'];
+
+function decision(a, b, rule) {
+  if (a.at !== b.at) return ['time', ms(a.at) + ' comes before ' + ms(b.at) + '.'];
+  if (rule !== 'time only' && a.ph !== b.ph)
+    return ['phase', 'Same time. Phase ' + a.ph + ' (' + PH[a.ph] + ') runs before phase ' + b.ph + ' (' + PH[b.ph] + ').'];
+  if (rule === 'time, phase, then sequence')
+    return ['sequence', 'Same time and phase. #' + a.seq + ' was scheduled before #' + b.seq + '.'];
+  return ['tie', 'The selected rule leaves these events tied. Their positions in the heap decide the order.'];
+}
 Book.figure('tie', {
   title: 'Who goes first at 20 ms?',
-  fields: [['Order by', ['time, phase, then sequence', 'time, then phase', 'time only']], ['Scheduled first', ['the reply', 'the timeout']]],
-  build([rule, first]) {
-    const less = RULES[rule];
-    const tie = [{ at: 20, ph: 3, label: 'reply m2 completes' }, { at: 20, ph: 2, label: 'call m1 times out' }];
+  fields: [['Order by', ['time, phase, then sequence', 'time, then phase', 'time only']],
+    ['Scheduled first', ['the reply', 'the timeout']], ['Show', ['each pop', 'each pop and swap']]],
+  build([rule, first, detail]) {
+    const less = RULES[rule], h = [], out = [], frames = [];
+    const tie = [{ at: 20, ph: 3, label: 'm2 completion' }, { at: 20, ph: 2, label: 'm1 deadline' }];
     if (first === 'the timeout') tie.reverse();
-    const pushes = [{ at: 19, ph: 4, label: 'm5 arrives' }, ...tie, { at: 20, ph: 4, label: 'm7 arrives' }, { at: 20, ph: 4, label: 'm8 arrives' }];
-    pushes.forEach((e, i) => { e.seq = i + 1 });
-    const h = [], out = [], frames = [];
-    pushes.forEach(e => heapPush(h, e, less));
-    // The heap fills a 600-wide area: one slot per node on each level, so the
-    // third level's two nodes get 150 each. The run order sits to the right.
-    const node = (e, x, y, w, hot) => rect(x, y, w, 46, hot ? C.hot : C.panel) + tx(x + 8, y + 19, fmt(e.at) + ' ms · ' + PH[e.ph] + ' · #' + e.seq, hot ? C.orange : C.ice, 12) + tx(x + 8, y + 37, e.label, C.white, 13);
-    const draw = () => {
-      let g = tx(14, 24, 'THE HEAP · q[0] RUNS NEXT', C.gray, 12) + tx(628, 24, 'RUN ORDER', C.gray, 12);
-      const pos = i => { const lvl = Math.floor(Math.log2(i + 1)), k = i + 1 - 2 ** lvl, w = 600 / 2 ** lvl; return [10 + k * w + w / 2, 38 + lvl * 72] };
-      const width = i => i < 3 ? 210 : 144;
-      h.forEach((e, i) => { if (i) { const [x, y] = pos(i), [px, py] = pos((i - 1) >> 1); g += line(px, py + 46, x, y, C.dim, 2) } });
-      h.forEach((e, i) => { const [x, y] = pos(i); g += node(e, x - width(i) / 2, y, width(i), i === 0) });
-      if (!h.length) g += tx(14, 60, 'empty: every event has run', C.gray, 14);
-      out.forEach((e, i) => { g += tx(628, 52 + i * 28, (i + 1) + '. ' + e.label, e.ph === 2 ? C.mint : e.ph === 3 ? C.orange : C.white, 13) });
-      return svg(g, 260);
-    };
-    frames.push(frame(null, 'Five events were scheduled in this order: m5 at 19 ms, then ' + tie[0].label + ', ' + tie[1].label + ', m7 and m8, all at 20 ms. The heap keeps the next one at the top.', draw(), { Rule: rule }, { label: 'scheduled' }));
+    const pushes = [{ at: 19, ph: 4, label: 'm5 arrives' }, ...tie,
+      { at: 20, ph: 4, label: 'm7 arrives' }, { at: 20, ph: 4, label: 'm8 arrives' }];
+    const items = {};
+    pushes.forEach((e, i) => {
+      e.seq = i + 1;
+      heapPush(h, e, less);
+      items[e.seq] = { text: '<b>#' + e.seq + ' · ' + e.label + '</b> at ' + ms(e.at) +
+        ' · phase ' + e.ph + ' (' + PH[e.ph] + ') · scheduled ' + ['first', 'second', 'third', 'fourth', 'fifth'][i] };
+    });
+    function snapshot(q, note, swap) {
+      // The earlier child is a useful comparison with the root. When the rule
+      // is incomplete it can also show that the keys are indistinguishable.
+      const a = swap ? q[swap[1]] : q[0];
+      const b = swap ? q[swap[0]] : q[2] && less(q[2], q[1]) ? q[2] : q[1];
+      const [key, why] = b ? decision(a, b, rule) : ['', a ? 'One event left.' : 'All five events have run.'];
+      const node = e => pick(e.seq, '<b>' + e.label + '</b><span>' + ms(e.at) +
+        ' · ' + PH[e.ph] + ' · #' + e.seq + '</span>', e === a ? 'winner' : e === b ? 'other' : '');
+      const tree = '<div class="heap-tree"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
+        ['M50 17 L25 50', 'M50 17 L75 50', 'M25 50 L13 84', 'M25 50 L38 84'].slice(0, Math.max(0, q.length - 1))
+          .map(d => '<path d="' + d + '"/>').join('') + '</svg>' + q.map(node).join('') + '</div>';
+      const order = out.map((e, i) => pick(e.seq, (i + 1) + '. ' + e.label)).join('');
+      const cmp = [a, b].filter(Boolean).map(e => '<div><b>' + e.label + '</b>' +
+        [ms(e.at), e.ph + ' ' + PH[e.ph], '#' + e.seq].map((v, i) => '<span class="' +
+          (['time', 'phase', 'sequence'][i] === key ? 'decides' : i > rule.split(',').length - 1 ? 'unused' : '') + '">' + v + '</span>').join('') + '</div>').join('');
+      const body = '<div class="heap-view"><div><b>' + (swap ? 'Repair the heap' : 'Heap · root runs next') + '</b>' +
+        (q.length ? tree : '<div class="empty-heap">Empty heap</div>') + '</div><div><b>Run order</b>' + order + '</div></div>' +
+        '<div class="compare"><div><b>' + (swap ? 'Swap these' : 'Compare') + '</b><span>Time</span><span>Phase</span><span>Seq.</span></div>' +
+        cmp + '</div><div class="verdict">' + why + '</div>';
+      const state = { Rule: rule, Heap: list(q.map(e => e.label)), 'Run order': list(out.map(e => e.label)) };
+      frames.push(frame(null, note, scene(body), state, { items, label: swap ? 'swap' : out.length ? 'pop ' + out.length : 'scheduled',
+        table: table(['Run', 'Event', 'Time', 'Phase', 'Sequence'], pushes.map(e =>
+          [out.includes(e) ? out.indexOf(e) + 1 : 'waiting', e.label, ms(e.at), PH[e.ph], e.seq])) }));
+    }
+    snapshot(h, 'Select an event to inspect its key. The first pop removes m5 at 19 ms, leaving four events tied at 20 ms.');
     while (h.length) {
-      const e = heapPop(h, less); out.push(e);
-      const done = !h.length, timeoutFirst = out.findIndex(x => x.ph === 2) < out.findIndex(x => x.ph === 3);
-      const arrivals = out.filter(x => x.ph === 4 && x.at === 20).map(x => x.label.slice(0, 2)).join(', ');
-      let note = 'Pop ' + out.length + ': ' + e.label + ' at ' + fmt(e.at) + ' ms runs.';
-      if (done) note = (timeoutFirst ? 'The timeout ran first: the call ended as timed out, and the reply that completes after it is late. This is the rule.' : 'The reply ran first: the call succeeded after its deadline had already arrived. The rule says the timeout wins this tie.') +
-        (rule === 'time, phase, then sequence' ? ' m7 and m8 ran in the order they were scheduled, every time.' : ' Arrivals ran as ' + arrivals + ': with no sequence number the heap decides, and a change elsewhere can change it.');
-      frames.push(frame(null, note, draw(), { Rule: rule, 'Run order': out.map(x => x.label).join(' → ') }, { label: 'pop ' + out.length }));
+      const e = h[0];
+      out.push(e);
+      heapPop(h, less, detail === 'each pop and swap' ? (q, i, j) => {
+        snapshot(q, 'After removing ' + e.label + ', swap ' + q[i].label + ' with its earlier child, ' + q[j].label + '.', [i, j]);
+      } : null);
+      const winner = out.find(x => x.ph === 2 || x.ph === 3);
+      let note = 'Pop ' + out.length + ' · ' + e.label + ' at ' + ms(e.at) + '.';
+      if (e.ph === 2) note += winner === e ? ' The pending call times out.' : ' The call has already succeeded. The timer does nothing.';
+      if (e.ph === 3) note += winner === e ? ' The reply wins under this rule.' : ' The deadline already ended the call.';
+      if (!h.length) {
+        const arrivals = out.filter(x => x.ph === 4 && x.at === 20).map(x => x.label.slice(0, 2));
+        note = (winner.ph === 2 ? 'The deadline won. The reply was late.' : 'The reply won. This breaks the deadline rule.') +
+          ' Arrivals ran in order ' + arrivals.join(' → ') + (rule === 'time, phase, then sequence' ? ' because sequence broke the tie.' : ' because of the heap layout.');
+      }
+      snapshot(h, note);
     }
     return frames;
   }
 });
 
-// ---------------------------------------------------------------- mailbox: where does work wait? (step 04)
-// The admission rule of internal/resources, run by hand. Every request costs
-// 1 ms. At each instant: completions free cores (phase 3), arrivals join
-// (phase 4), then one admission hands out cores (phase 5): the mailbox oldest
-// first, then this instant's arrivals in order, which wait or are turned away.
-const ARRIVALS = {
-  'a burst of 6 at 0 ms': [6],
-  '3 every ms, from 0 to 3 ms': [3, 3, 3, 3],
-  '2 every ms, from 0 to 3 ms': [2, 2, 2, 2]
+// All jobs in this experiment need one millisecond. Keep a record after
+// completion so a reader can still select a job and reconstruct its wait.
+const burst = '6 at 0 ms', priority = '2 at 0 ms + 3 replies';
+const arrivals = {
+  [burst]: [6], '3 every ms, from 0 to 3 ms': [3, 3, 3, 3],
+  '2 every ms, from 0 to 3 ms': [2, 2, 2, 2], [priority]: [2]
 };
 Book.figure('mailbox', {
   title: 'Where does work wait?',
-  fields: [['Cores', ['2', '1', '4']], ['Mailbox places', ['2', '0', '4']], ['Requests arrive', Object.keys(ARRIVALS)]],
-  build([coresS, placesS, pattern]) {
-    const cores = +coresS, places = +placesS, frames = [];
-    const plan = ARRIVALS[pattern];
-    const total = plan.reduce((a, b) => a + b, 0);
-    let n = 0, running = [], mailbox = [], fates = [], started = 0, done = 0, turned = 0;
-    const waited = [];
-    const draw = t => {
-      let g = tx(24, 26, t == null ? 'NOTHING HAS ARRIVED' : 'ARRIVED AT ' + fmt(t) + ' MS', C.gray, 13) +
-        tx(316, 26, 'MAILBOX · ' + places + (places === 1 ? ' PLACE' : ' PLACES'), C.gray, 13) + tx(560, 26, 'CORES', C.gray, 13);
-      fates.forEach(([id, fate], i) => {
-        const col = fate === 'runs' ? C.mint : fate === 'waits' ? C.ice : C.red;
-        g += chip(24 + (i % 3) * 88, 40 + Math.floor(i / 3) * 36, id, col, 52) + tx(80 + (i % 3) * 88, 58 + Math.floor(i / 3) * 36, fate === 'turned away' ? '✕' : '', C.red, 14);
-      });
-      if (!fates.length && t != null) g += tx(24, 58, 'nothing new', C.gray, 14);
-      for (let i = 0; i < Math.max(places, 1); i++) {
-        if (!places) { g += tx(316, 58, 'no places: nothing may wait', C.gray, 14); break }
-        const y = 40 + i * 36;
-        g += mailbox[i] ? chip(316, y, mailbox[i].id + ' · since ' + fmt(mailbox[i].at) + ' ms', C.ice, 200)
-          : '<rect x="316.5" y="' + (y + .5) + '" width="199" height="25" rx="12" fill="none" stroke="' + C.dim + '" stroke-dasharray="4 4"/>';
+  fields: [['Cores', ['2', '1', '4']], ['Mailbox places', ['2', '0', '1', '4']], ['Requests arrive', Object.keys(arrivals)]],
+  presets: [['Priority example', ['1', '1', priority]], ['Original burst', ['2', '2', burst]]],
+  build([coreCount, capacity, pattern]) {
+    const jobs = [], cores = Array(+coreCount).fill(null), queue = [], frames = [];
+    const plan = arrivals[pattern], replies = pattern === priority ? 3 : 0;
+    const ids = group => list(group.map(j => j.id));
+    const status = j => j.rejected ? 'rejected' : j.done ? 'finished' : j.start != null ? 'running' : j.queued ? 'waiting' : 'arrived';
+    const wait = (j, t) => j.rejected ? 'no place' : ms((j.start ?? t) - j.at);
+    function snapshot(t, phase, note, incoming = []) {
+      const items = {}, rows = [];
+      for (const j of jobs) {
+        const times = j.rejected ? 'Rejected on arrival. No core or mailbox place was free.' : j.start != null ?
+          'Waited ' + wait(j, t) + '. Started on core ' + j.core + ' at ' + ms(j.start) + '. ' +
+          (j.done ? 'Finished at ' : 'Due at ') + ms(j.start + 1) + '.' : 'Waited ' + wait(j, t) + ' so far.';
+        items[j.id] = { text: '<b>' + j.id + ' · ' + (j.reply ? 'reply' : 'request') + '</b> arrived at ' + ms(j.at) + '. ' + times };
+        rows.push([j.id, ms(j.at), wait(j, t), j.start == null ? '–' : ms(j.start), j.done ? ms(j.start + 1) : '–', status(j)]);
       }
-      for (let i = 0; i < cores; i++) {
-        const y = 40 + i * 36, j = running[i];
-        g += j ? chip(560, y, j.id + ' · until ' + fmt(j.until) + ' ms', C.mint, 236) : box(560, y, 236, 26, 'idle', { fill: C.ink, stroke: C.dim, size: 14, rx: 13 });
-      }
-      g += tx(24, 212, 'started ' + started + ' · finished ' + done + ' · turned away ' + turned + ' · waiting ' + mailbox.length, C.white, 15);
-      g += chip(560, 194, 'runs', C.mint, 60) + chip(628, 194, 'waits', C.ice, 64) + chip(700, 194, 'away', C.red, 64);
-      return svg(g, 232);
-    };
-    const state = t => ({
-      Clock: t == null ? 'before the run' : fmt(t) + ' ms',
-      Cores: running.map(j => j.id + ' until ' + fmt(j.until) + ' ms').join(', ') + (running.length < cores ? (running.length ? ', ' : '') + (cores - running.length) + ' idle' : ''),
-      Mailbox: mailbox.map(j => j.id).join(', ') || 'empty',
-      'Turned away so far': turned
-    });
-    frames.push(frame(null, 'Before the run: ' + cores + (cores === 1 ? ' idle core' : ' idle cores') + ' and an empty mailbox with ' + places + (places === 1 ? ' place' : ' places') + '. ' + total + ' requests will arrive; each needs 1 ms of a core.', draw(null), state(null), { label: 'before' }));
-    for (let t = 0; ; t++) {
-      const finishing = running.filter(j => j.until === t);
-      running = running.filter(j => j.until !== t);
-      done += finishing.length;
-      const arrived = [];
-      for (let k = 0; k < (plan[t] || 0); k++) arrived.push({ id: 'r' + (++n), at: t });
-      if (!finishing.length && !arrived.length) {
-        if (!running.length && !mailbox.length && t >= plan.length) break;
-        continue;
-      }
-      const fromBox = [];
-      fates = [];
-      while (running.length < cores && mailbox.length) { const j = mailbox.shift(); j.until = t + 1; running.push(j); started++; fromBox.push(j); waited.push([j.id, t - j.at]) }
-      for (const j of arrived) {
-        if (running.length < cores) { j.until = t + 1; running.push(j); started++; fates.push([j.id, 'runs']) }
-        else if (mailbox.length < places) { mailbox.push(j); fates.push([j.id, 'waits']) }
-        else { turned++; fates.push([j.id, 'turned away']) }
-      }
-      const parts = [];
-      if (finishing.length) parts.push(finishing.map(j => j.id).join(' and ') + (finishing.length > 1 ? ' finish' : ' finishes') + ', freeing ' + (finishing.length > 1 ? 'their cores' : 'its core'));
-      if (fromBox.length) {
-        const same = fromBox.every(j => j.at === fromBox[0].at);
-        parts.push(same ? fromBox.map(j => j.id).join(' and ') + (fromBox.length > 1 ? ' leave' : ' leaves') + ' the mailbox first, after waiting ' + fmt(t - fromBox[0].at) + ' ms'
-          : fromBox.map(j => j.id + ' (waited ' + fmt(t - j.at) + ' ms)').join(' and ') + ' leave the mailbox first');
-      }
-      const ran = fates.filter(f => f[1] === 'runs').map(f => f[0]), wait = fates.filter(f => f[1] === 'waits').map(f => f[0]), away = fates.filter(f => f[1] === 'turned away').map(f => f[0]);
-      if (arrived.length) {
-        let s = arrived.length + ' arrive';
-        const bits = [];
-        if (ran.length) bits.push(ran.join(', ') + (ran.length > 1 ? ' run' : ' runs'));
-        if (wait.length) bits.push(wait.join(', ') + ' ' + (wait.length > 1 ? 'wait' : 'waits'));
-        if (away.length) bits.push(away.join(', ') + (away.length > 1 ? ' are' : ' is') + ' turned away: no core, no place');
-        parts.push(s + ': ' + bits.join('; '));
-      }
-      let note = 'At ' + fmt(t) + ' ms, ' + parts.join('. ') + '.';
-      if (!running.length && !mailbox.length) note += ' Everything that was admitted has finished.';
-      frames.push(frame(t, note.charAt(0).toUpperCase() + note.slice(1), draw(t), state(t)));
-      if (t > 20) break;
+      const started = jobs.filter(j => j.start != null).length;
+      const done = jobs.filter(j => j.done), rejected = jobs.filter(j => j.rejected);
+      const group = (name, body) => '<div><b>' + name + '</b>' + body + '</div>';
+      const chip = (j, text = '') => pick(j.id, '<b>' + j.id + '</b>' + text, status(j));
+      const slots = (array, title, render) => array.map((j, i) => j ? render(j, i) : '<span>' + title + '</span>').join('');
+      const places = Array.from({ length: +capacity }, (_, i) => queue[i]);
+      const phaseName = ['Before the run', '3 · Complete', '4 · Arrive', '5 · Admit'];
+      const stage = '<div class="phase-line"><b>' + (phase ? ms(t) : 'Ready') + '</b>' +
+        phaseName.slice(1).map((s, i) => '<span class="' + (phase === i + 1 ? 'current' : '') + '">' + s + '</span>').join('') + '</div>';
+      const board = '<div class="cpu-grid">' +
+        group(phase === 3 ? 'Decisions' : 'Arrivals', incoming.map(j =>
+          chip(j, ' · ' + (j.reply ? 'reply' : status(j)))).join('') || '<span>None</span>') +
+        group('FIFO · ' + queue.length + '/' + capacity, slots(places, 'Free place', j => chip(j, ' · since ' + ms(j.at))) || '<span>No places</span>') +
+        group('Cores', slots(cores, 'Idle', j => chip(j, ' · until ' + ms(j.start + 1)))) + '</div>';
+      const log = [done, rejected].map((group, i) => group.length ?
+        '<div class="job-log">' + (i ? 'Rejected' : 'Finished') + group.map(j => chip(j)).join('') + '</div>' : '').join('');
+      const counts = '<div class="cpu-counts">' + started + ' started · ' + done.length + ' finished · ' +
+        rejected.length + ' rejected · ' + queue.length + ' waiting</div>';
+      const state = { Clock: phase ? ms(t) : 'before the run', Phase: phaseName[phase], Cores: ids(cores.filter(Boolean)),
+        Mailbox: ids(queue), Finished: ids(done), Rejected: ids(rejected) };
+      frames.push(frame(t, note, scene(stage + board + counts + log), state, {
+        label: phase ? ms(t) + ' · ' + phaseName[phase].split(' · ')[1] : 'before', items,
+        table: rows.length ? table(['Job', 'Arrived', 'Wait', 'Started', 'Finished', 'Status'], rows) : ''
+      }));
     }
-    const last = frames[frames.length - 1];
-    const delays = waited.filter(w => w[1] > 0);
-    last.note += ' In all: ' + started + ' ran, ' + turned + ' turned away' + (delays.length ? ', and ' + delays.length + ' waited in the mailbox, the longest for ' + fmt(Math.max(...delays.map(w => w[1]))) + ' ms.' : ', and none waited.');
+    snapshot(0, 0, replies ? 'Two requests arrive together. A reply arrives at each of 1, 2 and 3 ms. Watch r2.' :
+      plan.reduce((a, b) => a + b) + ' requests will arrive. Each needs a core for 1 ms. Follow a job to see how long it waits.');
+    let n = 0;
+    for (let t = 0; t < plan.length || t <= replies || queue.length || cores.some(Boolean); t++) {
+      const finished = cores.filter(Boolean);
+      for (const j of finished) { j.done = true; cores[j.core - 1] = null }
+      if (finished.length) snapshot(t, 1, 'Finished ' + ids(finished) + '. The cores are free for admission.');
+      const incoming = Array.from({ length: plan[t] || 0 }, () => ({ id: 'r' + (++n), at: t }));
+      if (t > 0 && t <= replies) incoming.push({ id: 'c' + t, reply: true, at: t });
+      jobs.push(...incoming);
+      if (incoming.length) snapshot(t, 2, 'New work at ' + ms(t) + ' · ' + ids(incoming) + '. Admission waits for all arrivals at this instant.', incoming);
+      if (!queue.length && !incoming.length) continue;
+      const run = [], refused = [], waiting = [];
+      function start(j) {
+        const i = cores.indexOf(null);
+        j.start = t; j.core = i + 1; cores[i] = j; run.push(j);
+      }
+      // This workload supplies at most one continuation per instant.
+      for (const j of incoming) if (j.reply) start(j);
+      while (queue.length && cores.includes(null)) start(queue.shift());
+      for (const j of incoming) {
+        if (j.reply) continue;
+        if (cores.includes(null)) start(j);
+        else if (queue.length < +capacity) { queue.push(j); waiting.push(j); j.queued = true }
+        else { j.rejected = true; refused.push(j) }
+      }
+      const actions = ['Start ' + run.map(j => j.id + (j.queued ? ' after ' + wait(j, t) : '')).join(', ') + '.'];
+      if (waiting.length) actions.push('Queue ' + ids(waiting) + '.');
+      if (refused.length) actions.push('Reject ' + ids(refused) + '. No room to wait.');
+      if (run[0].reply && queue.length) actions.push('The reply has priority over ' + queue[0].id + '.');
+      snapshot(t, 3, actions.join(' '), incoming);
+    }
+    const waited = jobs.filter(j => j.queued);
+    frames.at(-1).note += waited.length ? ' ' + waited.length + ' waited. The longest wait was ' +
+      ms(Math.max(...waited.map(j => j.start - j.at))) + '.' : ' Nobody waited.';
     return frames;
   }
 });
 
-// ---------------------------------------------------------------- link: when does a message arrive? (step 05)
-// internal/network's plan for three 1,000 B messages sent at 0 ms: each
-// direction is one transmitter, start = max(sent, free), free = finish,
-// arrive = finish + propagation.
+// One scale for all the rows in a frame. A mark denotes an instant, a bar
+// denotes elapsed time. The short labels fit even at ten ticks on a phone.
+function timeline(rows, now, end, deadline) {
+  const pos = n => (100 * n / end) + '%';
+  const ticks = Array.from({ length: end + 1 }, (_, t) => '<span class="' + (now === t ? 'now' : '') + '">' + t + '</span>').join('');
+  const axis = '<div class="track"><b>Time · ms</b><div class="ticks">' + ticks + '</div></div>';
+  const bar = ([from, to, label, colour, short]) => {
+    if (to <= from) return '';
+    return '<span class="interval ' + colour + '" style="left:' + pos(from) + ';width:' + pos(to - from) + '">' +
+      '<span>' + label + '</span><i>' + (short || label) + '</i></span>';
+  };
+  return '<div class="time-chart" style="--now:' + pos(now) + ';--unit:' + pos(1) + '">' + axis +
+    rows.map(([name, spans, id]) => '<div class="track">' + (id ? pick(id, name) : '<b>' + name + '</b>') +
+      '<div class="rail">' + spans.map(bar).join('') +
+      (deadline != null ? '<span class="limit" style="left:' + pos(deadline) + '"></span>' : '') + '</div></div>').join('') + '</div>';
+}
+
 Book.figure('link', {
   title: 'When does a message arrive?',
   fields: [['Bandwidth', ['1,000,000 B/s', '500,000 B/s', 'unlimited']], ['Propagation', ['2 ms', '1 ms']], ['m3 goes', ['B to A', 'A to B']]],
   build([bw, prop, way]) {
-    const tx1 = bw === 'unlimited' ? 0 : 1000 / parseInt(bw.replace(/,/g, ''), 10) * 1000, p = parseFloat(prop);
-    const msgs = [['m1', 'A', 'B'], ['m2', 'A', 'B'], way === 'B to A' ? ['m3', 'B', 'A'] : ['m3', 'A', 'B']];
-    const free = {};
-    const hops = msgs.map(([id, from, to]) => {
-      const dir = from + '→' + to, start = Math.max(0, free[dir] || 0), finish = start + tx1;
+    const tx = bw === 'unlimited' ? 0 : 1000 / parseInt(bw.replace(/,/g, ''), 10) * 1000, p = parseInt(prop, 10);
+    const free = { 'A→B': 0, 'B→A': 0 }, items = {};
+    const hops = ['A→B', 'A→B', way === 'B to A' ? 'B→A' : 'A→B'].map((dir, i) => {
+      const id = 'm' + (i + 1), start = free[dir], finish = start + tx, arrive = finish + p;
       free[dir] = finish;
-      return { id, from, to, dir, start, finish, arrive: finish + p };
+      items[id] = { text: '<b>' + id + ' · ' + dir + '</b> &nbsp; ' + ms(start) + ' waiting + ' + ms(tx) +
+        ' transmitting + ' + ms(p) + ' travelling. Arrival at <b>' + ms(arrive) + '</b>.' };
+      return { id, dir, start, finish, arrive };
     });
+    const grid = table(['Message', 'Wait', 'Transmit', 'Propagate', 'Arrival'], hops.map(h =>
+      [h.id + ' ' + h.dir, ms(h.start), ms(tx), ms(p), ms(h.arrive)]));
     const end = Math.max(...hops.map(h => h.arrive));
-    const names = hops.map(h => h.id + ' ' + h.dir);
-    const spans = hops.flatMap((h, i) => [[i, 0, h.start, 'waits', C.gray], [i, h.start, h.finish, 'on the wire', C.orange], [i, h.finish, h.arrive, 'travels', C.ice]]);
-    const times = [...new Set([0, ...hops.flatMap(h => [h.start, h.finish, h.arrive])])].sort((a, b) => a - b);
-    const caption = 'each message is 1,000 B, and all three are sent at 0 ms';
-    const state = t => Object.fromEntries(hops.map(h => [h.id + ' ' + h.dir,
-      h.arrive <= t ? 'arrived at ' + fmt(h.arrive) + ' ms' : h.finish <= t ? 'travelling, arrives at ' + fmt(h.arrive) + ' ms' : h.start <= t ? 'on the wire until ' + fmt(h.finish) + ' ms' : 'waiting for the ' + h.dir + ' transmitter']));
+    const times = [...new Set(hops.flatMap(h => [h.start, h.finish, h.arrive]))].sort((a, b) => a - b);
+    const rows = Object.keys(free).map(dir => [dir + ' wire', hops.filter(h => h.dir === dir).map(h =>
+      [h.start, h.finish, h.id, 'send'])]);
+    for (const h of hops) rows.push([h.id + ' ' + h.dir,
+      [[0, h.start, 'Wait', 'wait', 'W'], [h.start, h.finish, 'Send', 'send', 'S'], [h.finish, h.arrive, 'Travel', 'travel', 'T']], h.id]);
     return times.map(t => {
-      const bits = [];
-      if (t === 0) {
-        bits.push('All three are handed to the link at 0 ms');
-        if (!tx1) bits.push('With unlimited bandwidth nothing waits: every message goes straight to travelling');
-        else for (const h of hops) {
-          if (h.start > 0) bits.push(h.id + ' waits: the ' + h.dir + ' transmitter is busy until ' + fmt(h.start) + ' ms');
-          else bits.push(h.id + ' goes onto the ' + h.dir + ' wire at once' + (h.dir === 'B→A' ? ': that direction has a transmitter of its own' : ''));
-        }
-      } else {
-        for (const h of hops) {
-          if (h.finish === t && tx1) bits.push(h.id + "'s last byte is on the wire, so the " + h.dir + ' transmitter is free again');
-          if (h.start === t && t > 0) bits.push(h.id + ' starts at once, while the message ahead of it is still travelling');
-          if (h.arrive === t) bits.push(h.id + ' arrives at ' + h.to);
-        }
+      const events = [], state = {};
+      for (const h of hops) {
+        const { id, dir, start, finish, arrive } = h;
+        state[id + ' ' + dir] = t < start ? 'waiting until ' + ms(start) : t < finish ? 'transmitting until ' + ms(finish) :
+          t < arrive ? 'travelling until ' + ms(arrive) : 'arrived at ' + ms(arrive);
+        if (tx && t === finish) events.push(id + ' releases the ' + dir + ' wire.');
+        if (tx && t === start) events.push(id + ' starts transmitting ' + dir + '.');
+        if (t === arrive) events.push(id + ' arrives at ' + dir.at(-1) + '.');
       }
-      let note = (t ? 'At ' + fmt(t) + ' ms, ' : '') + bits.join('. ') + '.';
-      if (t === end) note += ' Arrivals: ' + hops.map(h => h.id + ' at ' + fmt(h.arrive) + ' ms').join(', ') + '.';
-      return frame(t, note, lanes(names, spans, t, end, caption), state(t));
+      const note = t === end ? 'Arrivals · ' + hops.map(h => h.id + ' at ' + ms(h.arrive)).join(', ') + '.' :
+        !tx ? 'Unlimited bandwidth makes transmission instantaneous. All three messages start travelling at once.' :
+        'At ' + ms(t) + ', ' + events.join(' ');
+      const caption = '<div class="track-head"><b>Link reservations · ' + ms(t) + '</b><span>3 × 1,000 B sent at 0 ms</span></div>';
+      const key = '<div class="track-key"><b>W</b> Wait <b>S</b> Send <b>T</b> Travel · Select a message</div>';
+      return frame(t, note, scene(caption + timeline(rows, t, end) + key), state, { items, selected: 'm2', table: grid });
     });
   }
 });
 
-// ---------------------------------------------------------------- deadline: who ends the call? (step 06)
-// A calls B over 1 ms links, and spends 1 ms processing an answer. At one
-// instant the phases run in order: the deadline (2), then completions (3),
-// then arrivals (4). The calls package's rules decide every frame.
+// One frame per instant. Within it, resolve expiry, completions and arrivals
+// in that order. Each frame owns a snapshot of the call and its elapsed work.
 Book.figure('deadline', {
-  title: 'Who ends the call?',
-  fields: [['Timeout', ['10 ms', '5 ms', '4 ms', '3 ms', '2 ms']], ["B's work", ['1 ms', '2 ms', '3 ms']], ['B answers', ['once', 'never', 'twice']]],
-  build([timeoutS, workS, answers]) {
-    const D = parseInt(timeoutS, 10), w = parseInt(workS, 10);
-    const sent = 1 + w, R = sent + 1, S = R + 1;
-    const replies = answers === 'never' ? [] : answers === 'once' ? [['m2', sent, R]] : [['m2', sent, R], ['m3', sent + 1, R + 1]];
-    // Run the rules: deadline first at an instant, then completions, then arrivals.
-    let status = 'pending', ended = null, processing = null;
-    const events = {};
-    const say = (t, text) => (events[t] = events[t] || []).push(text);
-    const times = [...new Set([0, 1, sent, D, ...replies.flatMap(r => [r[1], r[2], r[2] + 1])])].sort((a, b) => a - b);
+  title: 'Who ends the call?', range: { field: 0, min: 2, initial: 10 },
+  fields: [['Timeout', Array.from({ length: 9 }, (_, i) => ms(i + 2))],
+    ["B's work", ['1 ms', '2 ms', '3 ms']], ['B answers', ['once', 'never', 'twice']]],
+  presets: [['Success', ['5 ms', '1 ms', 'once'], true], ['Completion tie', ['4 ms', '1 ms', 'once'], true],
+    ['Arrival tie', ['3 ms', '1 ms', 'once'], true], ['No answer', ['5 ms', '1 ms', 'never'], true],
+    ['Duplicate', ['10 ms', '1 ms', 'twice'], true]],
+  build([timeout, work, answers]) {
+    const deadline = parseInt(timeout, 10), sent = 1 + parseInt(work, 10);
+    const replies = answers === 'never' ? [] : answers === 'twice' ? [sent, sent + 1] : [sent];
+    const end = Math.max(deadline, sent, ...replies.map(t => t + 1));
+    const times = [...new Set([0, 1, sent, deadline, ...replies.flatMap(t => [t, t + 1, t + 2])])].sort((a, b) => a - b);
+    const frames = [], log = [];
+    let status = 'pending', ended, started, wasted = 0;
     for (const t of times) {
-      if (t === 0) say(t, 'A sends m1 to B and starts the call, with its deadline at ' + D + ' ms');
-      if (t === 1) say(t, 'm1 arrives at B, which works on it for ' + w + ' ms');
-      if (t === D && status === 'pending') { status = 'timed out'; ended = D; say(t, 'the deadline comes first at this instant: the call is still pending, so it times out and A gives up') }
-      if (processing && processing.until === t) {
-        if (status === 'pending') { status = 'succeeded'; ended = t; say(t, 'A finishes processing ' + processing.id + ', which ends the call: succeeded after ' + t + ' ms') }
-        else say(t, 'A finishes processing ' + processing.id + ', but the call already ' + (ended === t ? 'timed out at this very instant' : status === 'timed out' ? 'timed out at ' + ended + ' ms' : 'succeeded') + ': that work was wasted');
-        processing = null;
+      const events = [];
+      function record(phase, text) {
+        log.push([ms(t), phase, text]);
+        events.push([phase, text]);
       }
-      for (const [id, at, arr] of replies) {
-        if (at === t) say(t, 'B sends ' + id + (id === 'm3' ? ', a second answer to m1' : ', its answer to m1'));
-        if (arr === t) {
-          if (status === 'pending') { processing = { id, until: t + 1 }; say(t, id + ' arrives at A and answers a pending call, so A starts processing it') }
-          else say(t, id + ' arrives, ' + (status === 'timed out' ? 'late' : 'a duplicate') + ': A drops it at once, and spends nothing on it');
+      if (t === deadline && !ended) {
+        status = 'timed out'; ended = t;
+        record('2 · Expire', 'The deadline ends m1. A gives up.');
+      }
+      if (started != null && t === started + 1) {
+        if (!ended) {
+          status = 'succeeded'; ended = t;
+          record('3 · Complete', 'A finishes m2 while m1 is pending. The call succeeds.');
+        } else {
+          wasted = 1;
+          record('3 · Complete', 'A finishes m2 too late. Its 1 ms of work was wasted.');
         }
       }
-      if (answers === 'never' && t === sent) say(t, 'B finishes, and sends no answer');
+      if (t === sent && !replies.length) record('3 · Complete', 'B finishes m1 without answering.');
+      replies.forEach((at, i) => {
+        if (at === t) record('3 · Complete', i ? 'B sends a second answer, m3.' : 'B finishes m1 and sends m2.');
+      });
+      if (t === 0) record('4 · Arrive', 'A sends m1 with a deadline at ' + timeout + '.');
+      if (t === 1) record('4 · Arrive', 'B receives m1 and starts ' + work + ' of work.');
+      replies.forEach((at, i) => {
+        if (at + 1 !== t) return;
+        if (!ended) {
+          started = t;
+          record('4 · Arrive', 'm2 matches m1. A starts processing it. The call is still pending.');
+        } else record('4 · Arrive', 'A drops m' + (i + 2) + (status === 'timed out' ? ' as late.' : ' as a duplicate.') + ' No CPU time is used.');
+      });
+      if (!events.length) continue;
+      const span = (a, b, label, style, short) => [a, Math.min(t, b), label, style, short];
+      const rows = [
+        ['A → B', [span(0, 1, 'm1', 'travel')]],
+        ['B works', [span(1, sent, 'm1', 'work')]],
+        ['B → A', replies.map((at, i) => span(at, at + 1, 'm' + (i + 2), i ? 'wait' : 'travel'))],
+        ['A works', started == null ? [] : [span(started, started + 1, wasted ? 'Lost' : 'm2', wasted ? 'lost' : 'work', wasted ? '×' : 'm2')]],
+        ['Call open', [span(0, ended || t, '', 'open')]]
+      ];
+      const result = status + (ended ? ' at ' + ms(ended) : '');
+      const head = '<div class="track-head"><b class="' + (wasted || status === 'timed out' ? 'failure' : ended ? 'success' : '') +
+        '">m1 · ' + result + '</b><span class="deadline-label">┆ Deadline ' + timeout + '</span></div>';
+      const details = '<div class="race"><b>At ' + ms(t) + '</b>' + events.map(([phase, text]) =>
+        '<div><b>' + phase + '</b><span>' + text + '</span></div>').join('') + '</div>';
+      const state = { 'The call': result, Deadline: timeout, 'A spent': ms(started == null ? 0 : Math.min(t - started, 1)), 'Wasted CPU time': ms(wasted) };
+      const note = 'At ' + ms(t) + ' · ' + events.map(e => e[1]).join(' ');
+      frames.push(frame(t, note, scene(head + timeline(rows, t, end, deadline) + details +
+        '<div class="cpu-counts">A spent ' + state['A spent'] + ' · Wasted ' + ms(wasted) + ' · Links 1 ms each way</div>'),
+        state, { table: table(['Time', 'Phase', 'Event'], log) }));
     }
-    const shown = times.filter(t => events[t]), end = shown[shown.length - 1];
-    const spans = [[1, 0, 1, 'm1', C.ice], [2, 1, sent, 'B works', C.mint]];
-    for (const [id, at, arr] of replies) spans.push([3, at, arr, id, id === 'm2' ? C.ice : C.gray]);
-    const first = replies[0];
-    if (first && first[2] < D) spans.push([0, first[2], first[2] + 1, first[2] + 1 < D ? 'A works' : 'wasted', first[2] + 1 < D ? C.mint : C.red]);
-    spans.push([4, 0, ended, 'pending', C.orange]);
-    const caption = 'links 1 ms each way · A spends 1 ms on an answer · deadline at ' + D + ' ms';
-    let st = 'pending';
-    return shown.map(t => {
-      if (ended != null && t >= ended) st = status + ' at ' + ended + ' ms';
-      let note = (t ? 'At ' + fmt(t) + ' ms, ' : '') + events[t].join('. ') + '.';
-      if (t === end && t !== ended) note += ' The call ' + status + ' at ' + ended + ' ms.';
-      return frame(t, note, lanes(['A', 'link A→B', 'B', 'link B→A', 'the call'], spans, t, end, caption), { 'The call': st, Deadline: D + ' ms' });
-    });
+    return frames;
   }
 });
 })();

@@ -190,7 +190,9 @@ func (s *Service) Fail(req calls.Message, reason string) error {
 // payload's.
 func (s *Service) send(m calls.Message) error {
 	w := s.world
-	_, err := w.Network.Send(m.From, m.To, int64(len(m.Payload)), m.ID+" arrives at "+m.To, func() error {
+	size := int64(len(m.Payload))
+	label := m.ID + " arrives at " + m.To
+	_, err := w.Network.Send(m.From, m.To, size, label, func() error {
 		r := w.services[m.To]
 		r.stats.Received++
 		w.logf(m.Trace, "%s arrives at %s", m.ID, r.Name)
@@ -208,7 +210,7 @@ func (s *Service) send(m calls.Message) error {
 // it has had its cost, s serves it; if the mailbox is full, s refuses it.
 // An answer is checked first. If it can no longer end its call, it is
 // dropped, and costs nothing. Otherwise it goes before every request, is
-// never turned away, and settles its call once processed.
+// never turned away, and can settle its call if still pending at completion.
 func (w *World) deliver(s *Service, m calls.Message) error {
 	if m.Kind == calls.Request {
 		return s.cpu.Request(resources.Job{Label: m.ID, Cost: s.cfg.Cost,

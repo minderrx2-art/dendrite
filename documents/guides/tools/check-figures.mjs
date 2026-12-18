@@ -5,7 +5,7 @@
 //   node guides/tools/check-figures.mjs m1-native-path     # one guide
 //
 // For each figure it tries every combination of its fields (up to 400), builds
-// the frames, and checks that each frame has a note and well-formed SVG with no
+// the frames, and checks that each frame has a note and well-formed SVG or HTML with no
 // NaN or undefined in it. Snippets must point at real declarations.
 // It also checks every concept in ../glossary.js: a title, a why and a body of
 // well-formed HTML, nested terms that exist, and spec and step links that resolve.
@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { checkNativeFigures } from './check-native-figures.mjs';
 
 const guides = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const targets = process.argv.slice(2).map(a => a.replace(/^\/+|\/+$/g, '').replace(/^guides\//, ''));
@@ -33,6 +34,16 @@ function wellFormed(svg) {
 }
 function badValues(s) {
   if (/NaN|undefined|Infinity/.test(s)) return (s.match(/.{0,40}(NaN|undefined|Infinity).{0,20}/) || [''])[0];
+  return '';
+}
+function checkDrawing(body, items) {
+  if (typeof body !== 'string' || !/^<(?:svg\b|div class="scene">)/.test(body)) return 'missing SVG or scene';
+  const error = wellFormed(body) || badValues(body);
+  if (error) return error;
+  for (const [, id] of body.matchAll(/data-pick="([^"]+)"/g)) {
+    const text = items?.[id]?.text;
+    if (!text || wellFormed(text) || badValues(text)) return 'missing or malformed information for ' + id;
+  }
   return '';
 }
 function* combos(fields, limit = 400) {
@@ -76,9 +87,15 @@ for (const g of fs.readdirSync(guides)) {
         if (fs.existsSync(f)) vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
     } catch (err) { fail(where, 'loading failed: ' + err.message); continue }
     const B = ctx.Book;
+    if (g === 'm1-native-path') {
+      try { checkNativeFigures(B) } catch (err) { fail(where, err.stack) }
+    }
     for (const [key, def] of Object.entries(B.figures)) {
       const name = where + ' figure ' + key;
       if (!def.title || typeof def.build !== 'function') { fail(name, 'needs a title and a build function'); continue }
+      for (const [label, values] of def.presets || []) {
+        if (values.length !== def.fields.length || values.some((value, i) => !def.fields[i][1].includes(value))) fail(name, 'invalid preset ' + label);
+      }
       for (const values of combos(def.fields || [])) {
         let frames;
         try { frames = def.build(values) } catch (err) { fail(name, 'build(' + JSON.stringify(values) + ') threw ' + err.stack.split('\n').slice(0, 3).join(' | ')); break }
@@ -87,9 +104,12 @@ for (const g of fs.readdirSync(guides)) {
         frames.forEach((f, i) => {
           if (bad) return;
           const at = ' (' + JSON.stringify(values) + ', frame ' + (i + 1) + ')';
+          const error = checkDrawing(f.body, f.items);
+          const targets = Array.from(f.body.matchAll(/data-seek="(.*?)"/g), m => Number(m[1]));
+          if (targets.some(n => !Number.isInteger(n) || !frames[n])) bad = 'invalid frame target' + at;
+          if (f.selected && !f.items?.[f.selected]) bad = 'missing initial selection' + at;
           if (typeof f.note !== 'string' || !f.note.trim()) bad = 'missing note' + at;
-          else if (typeof f.body !== 'string' || !f.body.startsWith('<svg')) bad = 'body is not an SVG string' + at;
-          else if (wellFormed(f.body)) bad = wellFormed(f.body) + at;
+          else if (error) bad = error + at;
           else if (badValues(f.body + f.note + JSON.stringify(f.state || {}) + (f.label || '') + (f.extra || ''))) bad = 'contains ' + badValues(f.body + f.note + JSON.stringify(f.state || {}) + (f.label || '') + (f.extra || '')) + at;
           else if (f.snippet) { try { B.snippetLines(f.snippet) } catch (err) { bad = 'snippet: ' + err.message + at } }
           else if (f.table && wellFormed(f.table)) bad = 'table: ' + wellFormed(f.table) + at;
@@ -103,9 +123,8 @@ for (const g of fs.readdirSync(guides)) {
       try {
         let out = fn({ dataset: {} });
         if (typeof out === 'string') out = { svg: out };
-        if (!out.svg || !out.svg.startsWith('<svg')) fail(name, 'did not return SVG');
-        else if (wellFormed(out.svg)) fail(name, wellFormed(out.svg));
-        else if (badValues(out.svg)) fail(name, 'contains ' + badValues(out.svg));
+        const error = checkDrawing(out.html || out.svg, out.items);
+        if (error) fail(name, error);
         else if (out.table && wellFormed(out.table)) fail(name, 'table: ' + wellFormed(out.table));
         checked++;
       } catch (err) { fail(name, 'threw ' + err.message) }

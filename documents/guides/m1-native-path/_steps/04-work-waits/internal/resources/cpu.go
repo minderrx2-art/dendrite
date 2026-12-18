@@ -111,7 +111,8 @@ func (c *CPU) wake() error {
 	if c.admitting {
 		return nil
 	}
-	err := c.eng.Schedule(c.eng.Now(), engine.PhaseAdmit, c.name+" admits", func() error {
+	label := c.name + " admits"
+	err := c.eng.Schedule(c.eng.Now(), engine.PhaseAdmit, label, func() error {
 		c.admitting = false
 		arrived := c.arrived
 		c.arrived = nil
@@ -169,7 +170,8 @@ func (c *CPU) admit(arrived []Job) error {
 func (c *CPU) start(j Job) error {
 	c.busy++
 	c.stats.Started++
-	return c.eng.After(j.Cost, engine.PhaseComplete, c.name+" finishes "+j.Label, func() error {
+	label := c.name + " finishes " + j.Label
+	return c.eng.After(j.Cost, engine.PhaseComplete, label, func() error {
 		return c.finish(j)
 	})
 }

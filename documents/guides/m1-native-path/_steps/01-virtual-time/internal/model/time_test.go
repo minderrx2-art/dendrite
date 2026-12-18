@@ -27,7 +27,7 @@ func TestParseDuration(t *testing.T) {
 			t.Errorf("ParseDuration(%q) = %v, %v; want %v", in, got, err, want)
 		}
 	}
-	for _, in := range []string{"5", "", "-1ms", "5 parsecs"} {
+	for _, in := range []string{"5", "0", "+0", "-0", "", "-1ms", "-0.1ns", "5 parsecs"} {
 		if _, err := ParseDuration(in); err == nil {
 			t.Errorf("ParseDuration(%q) accepted it; a project needs a non-negative number with a unit", in)
 		}
@@ -35,7 +35,14 @@ func TestParseDuration(t *testing.T) {
 }
 
 func TestFormat(t *testing.T) {
-	cases := map[Time]string{0: "0 ms", 4 * time.Millisecond: "4 ms", 1500 * time.Microsecond: "1.5 ms", 1: "0.000001 ms", -2 * time.Millisecond: "-2 ms"}
+	cases := map[Time]string{
+		0:                       "0 ms",
+		4 * time.Millisecond:    "4 ms",
+		1500 * time.Microsecond: "1.5 ms",
+		1:                       "0.000001 ms",
+		-2 * time.Millisecond:   "-2 ms",
+		math.MinInt64:           "-9223372036854.775808 ms",
+	}
 	for in, want := range cases {
 		if got := Format(in); got != want {
 			t.Errorf("Format(%d ns) = %q, want %q", int64(in), got, want)

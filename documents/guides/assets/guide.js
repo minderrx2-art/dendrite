@@ -487,7 +487,10 @@ function renderListings() {
         ranges = ranges.slice().sort((a, b) => a[0] - b[0]);
         code = ranges.map(([a, b]) => lines.slice(a - 1, b).join('\n')).join('\n\n// …\n\n');
         const whole = !pre.dataset.decl && !pre.dataset.lines;
-        label = (pre.dataset.label ? pre.dataset.label + ' · ' : '') + (detour ? 'Go detour · _detours/' : '') + shownPath + (gap ? ' · with your gap' : '') + ' · ' + (whole ? 'whole file, ' + last + ' lines' : ranges.map(([a, b]) => a === b ? 'line ' + a : 'lines ' + a + '–' + b).join(', '));
+        const scope = whole
+          ? (gap ? 'whole file with your gap' : 'whole file') + ', ' + last + ' lines'
+          : 'extract · ' + ranges.map(([a, b]) => a === b ? 'line ' + a : 'lines ' + a + '–' + b).join(', ');
+        label = (pre.dataset.label ? pre.dataset.label + ' · ' : '') + (detour ? 'Go detour · _detours/' : '') + shownPath + ' · ' + scope;
       } else {
         code = pre.textContent.replace(/^\n+/, '').replace(/\s+$/, '');
         label = pre.dataset.label || 'Sketch';
@@ -529,6 +532,23 @@ function renderRuns() {
   }
 }
 
+// A selection survives stepping. A new experiment clears it. Native buttons
+// also let keyboard and touch readers inspect a mark without hovering.
+function showItem(root, items, key) {
+  const panel = $('.readout', root);
+  if (!panel) return;
+  const item = items?.[key];
+  panel.hidden = !item;
+  panel.innerHTML = item ? item.text : '';
+  for (const b of all('[data-pick]', root)) {
+    b.setAttribute('aria-pressed', String(b.dataset.pick === key));
+    b.classList.toggle('related', !!item?.related?.includes(b.dataset.pick));
+  }
+  for (const edge of all('[data-from]', root)) {
+    edge.classList.toggle('related', edge.dataset.from === key);
+  }
+}
+
 function renderDraws() {
   for (const el of all('[data-draw]')) {
     const fn = Book.draws[el.dataset.draw];
@@ -538,8 +558,20 @@ function renderDraws() {
       out = fn(el);
     } catch (err) { out = svg(tx(20, 40, err.message, C.red, 15), 70); console.error(err) }
     if (typeof out === 'string') out = { svg: out };
-    const holder = document.createElement('div'); holder.className = 'scroller'; holder.innerHTML = out.svg;
-    const s = holder.querySelector('svg'); if (s && el.dataset.alt) s.setAttribute('aria-label', el.dataset.alt);
+    const holder = document.createElement('div'); holder.className = 'scroller'; holder.innerHTML = out.html || out.svg;
+    const s = holder.querySelector('svg');
+    if (out.html) {
+      holder.setAttribute('role', 'group');
+      if (el.dataset.alt) holder.setAttribute('aria-label', el.dataset.alt);
+    } else if (s && el.dataset.alt) s.setAttribute('aria-label', el.dataset.alt);
+    if (out.items) {
+      holder.insertAdjacentHTML('beforeend', '<div class="readout" aria-live="polite"></div>');
+      holder.addEventListener('click', e => {
+        const hit = e.target.closest('[data-pick]');
+        if (hit) showItem(holder, out.items, hit.dataset.pick);
+      });
+      showItem(holder, out.items, out.selected);
+    }
     const cap = $('figcaption', el);
     el.insertBefore(holder, cap || null);
     if (out.table) {
@@ -557,29 +589,45 @@ function attachFigure(el) {
   if (!def) { el.innerHTML = '<p style="padding:16px">Missing figure "' + esc(key) + '" in figures.js</p>'; return }
   const plate = def.kind === 'plate';
   el.classList.add('lab'); if (plate) el.classList.add('story');
-  const label = plate ? 'Plate ' + (++counters.plate) : 'LAB ' + String(++counters.lab).padStart(2, '0');
+  const label = def.label || (plate ? 'Plate ' + (++counters.plate) : 'LAB ' + String(++counters.lab).padStart(2, '0'));
   const fields = def.fields || [];
+  const presets = def.presets || [];
   el.innerHTML = '<div class="labtop"><b>' + esc(def.title) + '</b><small>' + label + '</small></div>' +
-    '<div class="fields">' + fields.map(([lab, opts]) => '<label>' + esc(lab) + ' <select>' + opts.map(v => '<option>' + esc(v) + '</option>').join('') + '</select></label>').join('') +
+    '<div class="fields">' + fields.map(([lab, opts], i) => i === def.range?.field
+      ? '<label>' + esc(lab) + ' <input type="range" min="' + def.range.min + '" max="' + (def.range.min + opts.length - 1) + '" value="' + def.range.initial + '"><output></output></label>'
+      : '<label>' + esc(lab) + ' <select>' + opts.map(v => '<option>' + esc(v) + '</option>').join('') + '</select></label>').join('') +
     (def.jumps || []).map(([name], i) => '<button class="jump" data-i="' + i + '">' + esc(name) + '</button>').join('') + '</div>' +
-    '<div class="viz" tabindex="0"></div><div class="summary" aria-live="polite"></div>' +
-    '<div class="controls"><button class="play">▶ Play</button><button class="prev">Back</button><button class="next">Step</button><button class="reset">Reset</button>' +
+    (presets.length ? '<div class="fields">' + presets.map(([name], i) =>
+      '<button class="preset" data-i="' + i + '">' + esc(name) + '</button>').join('') + '</div>' : '') +
+    '<div class="playback"><div class="controls"><button class="play">▶ Play</button><button class="prev">Back</button><button class="next">Step</button><button class="reset">Reset</button>' +
     '<select class="speed" aria-label="Playback speed"><option>0.5×</option><option selected>1×</option><option>2×</option><option>4×</option></select><span class="count"></span></div>' +
-    '<div class="scrub"><input type="range" min="0" value="0" aria-label="Walk through the figure"><output></output></div>' +
+    '<div class="scrub"><input type="range" min="0" value="0" aria-label="Walk through the figure"><output></output></div></div>' +
+    '<div class="viz" tabindex="0" role="group" aria-label="' + esc(def.title) + '"></div>' +
+    '<div class="readout" aria-live="polite" hidden></div><div class="summary" aria-live="polite"></div>' +
     (plate ? '<div class="snippet"></div><div class="additional"></div>' : '') +
     '<details class="inspect" hidden><summary>Inspect state</summary><dl></dl></details>' +
     '<details class="tableview" hidden><summary>Table view</summary><div class="scroll"></div></details>';
-  const find = s => $(s, el), play = find('.play'), slider = find('input[type=range]'), speed = find('.speed'), inputs = all('.fields select', el);
-  let timer = null, frames = [], idx = 0;
+  const find = s => $(s, el), play = find('.play'), slider = find('.scrub input'), speed = find('.speed'), inputs = all('.fields select, .fields input', el);
+  const viz = find('.viz');
+  let timer = null, frames = [], idx = 0, selected = null;
   const unit = def.unit || 'ms';
   function render() {
     const f = frames[idx];
-    find('.viz').innerHTML = f.body;
-    const graphic = find('.viz svg'); if (graphic) graphic.setAttribute('aria-label', def.title + ': ' + f.note);
+    const focused = viz.contains(document.activeElement) ? document.activeElement.dataset : null;
+    viz.innerHTML = f.body;
+    const graphic = find('.viz > svg'); if (graphic) graphic.setAttribute('aria-label', def.title + ': ' + f.note);
+    showItem(el, f.items, selected || f.selected);
+    if (f.stage != null) all('.jump', el).forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.i === f.stage)));
+    if (focused && (focused.seek || focused.pick)) {
+      const target = all('button', viz).find(b => focused.seek ? b.dataset.seek === focused.seek : b.dataset.pick === focused.pick);
+      (target || viz).focus({ preventScroll: true });
+    }
     find('.summary').textContent = f.note;
     find('.count').textContent = (idx + 1) + ' / ' + frames.length;
     slider.value = idx;
-    find('output').textContent = f.label != null ? f.label : f.time == null ? 'Step ' + (idx + 1) : fmt(f.time) + ' ' + unit;
+    const at = f.label != null ? f.label : f.time == null ? 'Step ' + (idx + 1) : fmt(f.time) + ' ' + unit;
+    find('.scrub output').textContent = at;
+    slider.setAttribute('aria-valuetext', at);
     const st = f.state && Object.keys(f.state).length ? f.state : null, ins = find('.inspect');
     ins.hidden = !st;
     if (st) find('dl').innerHTML = Object.entries(st).map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>').join('');
@@ -589,8 +637,19 @@ function attachFigure(el) {
       if (f.snippet) {
         try {
           const s = snippetLines(f.snippet);
-          sn.innerHTML = '<a href="#' + esc(f.snippet.href || def.listing || 'listing') + '" title="See the listing">' + esc(s.file) + ' ↗</a><pre>' +
+          const path = s.file.replace(/^\d\d-[^/]+\/(?:_gaps\/)?/, '');
+          sn.innerHTML = '<a href="#' + esc(f.snippet.href || def.listing || 'listing') + '" title="See the listing">' + esc(path) + ' · line ' + s.from + ' ↗</a><pre>' +
             s.lines.map((t, j) => '<span class="ln">' + (s.from + j) + '</span>' + highlight(t)).join('\n') + '</pre>';
+          const link = $('a', sn);
+          link.onclick = e => {
+            if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+            stop();
+            const target = document.getElementById(link.hash.slice(1));
+            if (!target?.matches('details.programText')) return;
+            target.open = true;
+            const pre = $('pre', target);
+            pre.scrollTop = Math.max(0, s.from - 4) * parseFloat(getComputedStyle(pre).lineHeight);
+          };
         } catch (err) { sn.textContent = err.message; console.error(err) }
       } else sn.innerHTML = '';
       find('.additional').textContent = f.extra || '';
@@ -603,12 +662,19 @@ function attachFigure(el) {
     play.textContent = idx === frames.length - 1 ? 'Replay' : '▶ Play';
   }
   function jump(to) { stop(); idx = Math.max(0, Math.min(frames.length - 1, to)); render(); stop() }
-  const read = () => inputs.map((s, i) => fields[i][1][s.selectedIndex]);
-  function rebuild(keep) {
-    try { frames = def.build(read()) } catch (err) { console.error(err); frames = [frame(null, 'This figure failed: ' + err.message, svg(tx(20, 40, err.message, C.red), 70))] }
+  function rebuild(finish = false) {
+    selected = null;
+    const values = inputs.map((s, i) => {
+      if (i !== def.range?.field) return s.value;
+      const value = fields[i][1][+s.value - def.range.min];
+      s.nextElementSibling.textContent = value;
+      s.setAttribute('aria-valuetext', value);
+      return value;
+    });
+    try { frames = def.build(values) } catch (err) { console.error(err); frames = [frame(null, 'This figure failed: ' + err.message, svg(tx(20, 40, err.message, C.red), 70))] }
     if (!frames.length) frames = [frame(null, 'Nothing to show for these settings.', svg('', 40))];
     slider.max = frames.length - 1;
-    jump(keep ? Math.min(idx, frames.length - 1) : (def.start ? def.start(frames) : 0));
+    jump(finish ? frames.length - 1 : (def.start ? def.start(frames) : 0));
   }
   const delay = () => (def.pace || (plate ? 2000 : Math.max(22, Math.min(1100, 14500 / frames.length)))) / parseFloat(speed.value);
   function tick() {
@@ -618,15 +684,44 @@ function attachFigure(el) {
   }
   play.onclick = () => { if (timer) { stop(); return } activeStop(); activeStop = stop; if (idx === frames.length - 1) jump(0); tick() };
   find('.next').onclick = () => jump(idx + 1); find('.prev').onclick = () => jump(idx - 1);
-  find('.reset').onclick = () => jump(0);
+  find('.reset').onclick = () => { selected = null; jump(0) };
   slider.oninput = () => jump(+slider.value);
-  for (const s of inputs) s.onchange = () => rebuild(false);
+  inputs.forEach((s, i) => {
+    if (i === def.range?.field) s.oninput = () => rebuild(true);
+    else s.onchange = () => rebuild(idx === frames.length - 1);
+  });
+  all('.preset', el).forEach(b => b.onclick = () => {
+    const [, values, finish] = presets[+b.dataset.i];
+    inputs.forEach((s, i) => { s.value = i === def.range?.field ? def.range.min + fields[i][1].indexOf(values[i]) : values[i] });
+    rebuild(finish);
+  });
+  viz.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.seek != null) jump(+b.dataset.seek);
+    if (b.dataset.pick) {
+      stop();
+      selected = b.dataset.pick;
+      showItem(el, frames[idx].items, selected);
+    }
+  });
   all('.jump', el).forEach(b => b.onclick = () => { const k = def.jumps[+b.dataset.i][1](frames); if (k >= 0) jump(k) });
   find('.viz').addEventListener('keydown', e => {
     if (e.key === 'ArrowRight') { e.preventDefault(); jump(idx + 1) }
     if (e.key === 'ArrowLeft') { e.preventDefault(); jump(idx - 1) }
   });
-  rebuild(false);
+  // A printed lab needs a complete run even if the reader has not pressed Play.
+  let printIndex;
+  addEventListener('beforeprint', () => {
+    if (printIndex != null) return;
+    printIndex = idx;
+    jump(frames.length - 1);
+  });
+  addEventListener('afterprint', () => {
+    if (printIndex != null) jump(printIndex);
+    printIndex = null;
+  });
+  rebuild();
 }
 
 function setupTooltips() {

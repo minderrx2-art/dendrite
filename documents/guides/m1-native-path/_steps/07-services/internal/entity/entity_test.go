@@ -55,11 +55,10 @@ func (x *world) link(a, b string, latency time.Duration) {
 	}
 }
 
-// call has from send to an echo request at the instant at, as a workload
-// does.
+// call schedules an echo request in the arrival phase, just like a workload.
 func (x *world) call(at time.Duration, from, to string, timeout time.Duration) {
 	x.t.Helper()
-	err := x.w.Engine.Schedule(at, engine.PhaseScenario, from+" calls "+to, func() error {
+	err := x.w.Engine.Schedule(at, engine.PhaseArrive, from+" calls "+to, func() error {
 		_, err := x.w.Call(calls.Ask{From: from, To: to, Op: "echo", Payload: hello, Timeout: timeout})
 		return err
 	})
@@ -139,6 +138,25 @@ func TestLongerLinksTakeLonger(t *testing.T) {
 	x.expectEnded("With 3 ms links, the two crossings take 6 ms and the work 2 ms.", "m1 succeeded after 8 ms")
 }
 
+func TestReplyReservesLinkBeforeNewWorkload(t *testing.T) {
+	x := newWorld(t)
+	x.add(entity.Defaults(), "A", "B")
+	// Each direction can transmit one copy of hello per millisecond.
+	link := network.Config{Latency: ms, Bandwidth: 1000 * int64(len(hello))}
+	if err := x.w.Connect("A", "B", link); err != nil {
+		t.Fatal(err)
+	}
+	x.call(0, "A", "B", 7*ms)
+	x.call(3*ms, "B", "A", time.Second)
+	x.run(10 * ms)
+
+	// At 3 ms both sends need B's transmitter. The reply (complete)
+	// goes first, even though we scheduled the workload (arrive) first.
+	x.expectEnded("B's reply must take the wire from 3 to 4 ms, before the new request. "+
+		"If the workload runs in the scenario phase, the reply loses a millisecond and misses its deadline.",
+		"m1 succeeded after 6 ms", "m3 succeeded after 7 ms")
+}
+
 func TestNoWorkloadNoMessages(t *testing.T) {
 	x := newWorld(t)
 	x.add(entity.Defaults(), "A", "B")
@@ -154,10 +172,12 @@ func TestOnlyNeighboursCanBeCalled(t *testing.T) {
 	x.add(entity.Defaults(), "A", "B", "C")
 	x.link("A", "B", ms)
 	var err error
-	x.w.Engine.Schedule(0, engine.PhaseScenario, "A calls C", func() error {
+	if scheduleErr := x.w.Engine.Schedule(0, engine.PhaseArrive, "A calls C", func() error {
 		_, err = x.w.Call(calls.Ask{From: "A", To: "C", Op: "echo", Payload: hello, Timeout: time.Second})
 		return nil
-	})
+	}); scheduleErr != nil {
+		t.Fatal(scheduleErr)
+	}
 	x.run(10 * ms)
 	if !errors.Is(err, network.ErrNotNeighbour) {
 		t.Errorf("A calls C, with no link between them: err = %v, want ErrNotNeighbour", err)
@@ -305,8 +325,11 @@ func ExampleWorld() {
 	w.Add("A", "compute", entity.Defaults())
 	w.Add("B", "compute", entity.Defaults())
 	w.Connect("A", "B", network.Config{Latency: time.Millisecond})
-	w.Engine.Schedule(0, engine.PhaseScenario, "workload", func() error {
-		_, err := w.Call(calls.Ask{From: "A", To: "B", Op: "echo", Payload: `{"text":"hello"}`, Timeout: time.Second})
+	w.Engine.Schedule(0, engine.PhaseArrive, "workload", func() error {
+		_, err := w.Call(calls.Ask{
+			From: "A", To: "B", Op: "echo",
+			Payload: `{"text":"hello"}`, Timeout: time.Second,
+		})
 		return err
 	})
 	w.Engine.Run(context.Background(), 10*time.Millisecond)
