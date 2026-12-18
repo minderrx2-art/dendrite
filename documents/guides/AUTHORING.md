@@ -45,6 +45,8 @@ documents/
 
 The reference repository after step N is steps 01 to N copied over each other in order. A step folder holds only the files that step adds or changes, each at its path in the reader's repository.
 
+A step that adds a module dependency, as the native path's step 08 adds `go.yaml.in/yaml/v3`, puts its new `go.mod` and `go.sum` in its folder and tells the reader to run the same `go get` with an exact version. Ask the user before the download. Fetch it once into the module cache; after that every check runs offline as usual. Prefer the standard library: add a module only where writing its job would teach nothing the guide is about.
+
 - **Adding** a file: put it in the step folder.
 - **Changing** a file from an earlier step: put the whole new version in the step folder. The page shows only what changed, normally the changed declarations by `data-decl`, and says "replace `X` in `path` with:".
 - **Removing** a file is not supported. Design the steps so it is never needed.

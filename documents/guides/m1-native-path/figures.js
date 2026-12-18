@@ -9,7 +9,8 @@ const pick = (id, label, cls = '') => '<button class="' + cls + '" data-pick="' 
 const seek = (i, active, body) => '<button data-seek="' + i + '" aria-pressed="' + active + '">' + body + '</button>';
 
 // The package map uses the same direct imports for its lines, inspector and table.
-// The last three packages describe the planned structure of the project.
+// Packages built after the last written step would show as planned.
+const WRITTEN = '13';
 const packages = [
   ['model', ['01'], 'Represent time and check duration arithmetic.', []],
   ['engine', ['02', '03'], 'Order events and advance the virtual clock.', ['model']],
@@ -18,8 +19,8 @@ const packages = [
   ['calls', ['06'], 'Match replies to pending calls and enforce deadlines.', ['engine', 'model']],
   ['entity', ['07'], 'Connect the services, their CPUs, links and calls.', ['resources', 'network', 'calls', 'engine', 'model']],
   ['project', ['08'], 'Read and validate the saved project.', ['model']],
-  ['run', ['09'], 'Build the world and collect the results.', ['project', 'entity']],
-  ['cmd/dendrite', ['10', '11'], 'Run a project from a terminal.', ['run']]
+  ['run', ['09'], 'Build the world and collect the results.', ['project', 'entity', 'calls', 'network', 'engine', 'model']],
+  ['cmd/dendrite', ['10', '11'], 'Run a project from a terminal.', ['run', 'project', 'model']]
 ];
 const uses = {
   model: 'time arithmetic', engine: 'scheduling', network: 'message delivery',
@@ -32,12 +33,14 @@ const positions = {
 // Extra paths round the outside keep the longer imports clear of intervening nodes.
 const routes = {
   'entity-engine': 'H 22 V 272 H 43', 'entity-model': 'H 98 V 340 H 57',
-  'calls-model': 'V 339 H 57', 'network-model': 'V 339', 'project-model': 'V 339 H 57'
+  'calls-model': 'V 339 H 57', 'network-model': 'V 339', 'project-model': 'V 339 H 57',
+  'run-calls': 'H 82 V 204', 'run-network': 'H 70 V 204 H 57', 'run-engine': 'H 22 V 272 H 43', 'run-model': 'H 98 V 340 H 57',
+  'cmd/dendrite-project': 'H 12 V 136', 'cmd/dendrite-model': 'H 2 V 340 H 57'
 };
 Book.draw('where', el => {
   const upto = el.dataset.upto || '13';
   const current = packages.find(([, steps]) => steps.includes(upto));
-  const status = steps => steps[0] > '07' ? 'planned' : steps.includes(upto) ? 'current' : steps[0] > upto ? 'later' : 'built';
+  const status = steps => steps[0] > WRITTEN ? 'planned' : steps.includes(upto) ? 'current' : steps[0] > upto ? 'later' : 'built';
   const stepText = steps => (steps.length > 1 ? 'Steps ' : 'Step ') + steps.join(' and ');
   const path = name => name === 'cmd/dendrite' ? name : 'internal/' + name;
   const items = {}, rows = [];
@@ -45,7 +48,7 @@ Book.draw('where', el => {
   for (const [name, steps, what, deps] of packages) {
     const [x, y] = positions[name], state = status(steps);
     const parents = packages.filter(p => p[3].includes(name)).map(p => p[0]);
-    const links = steps.map(s => s > '07' ? s : '<a href="#step-' + s + '">' + s + '</a>').join(' and ');
+    const links = steps.map(s => s > WRITTEN ? s : '<a href="#step-' + s + '">' + s + '</a>').join(' and ');
     items[name] = {
       related: deps,
       text: '<strong>' + path(name) + '</strong> · ' + (steps.length > 1 ? 'Steps ' : 'Step ') + links +
@@ -98,10 +101,11 @@ Book.draw('why', () => {
       return '<details><summary><span>' + step + ' · ' + pkg + '</span>' + concept +
         '</summary>' + explanation + ' <a href="#step-' + step + '">Open step ' + step + ' →</a></details>';
     }).join('') + '</div>').join('');
-  rows.push(['Both', 'Services exchange a message', '07 · entity'], ['Planned', 'Projects, runs and the command line', '08–11']);
+  rows.push(['Both', 'Services exchange a message', '07 · entity'], ['Then', 'Projects, runs and the command line', '08–11 · project, run, cmd/dendrite'],
+    ['Evidence', 'A burst of 5,000 and the acceptance tests', '12–13']);
   return { html: scene('<div class="why-head">Explain a result from the events that caused it</div>' +
     '<div class="why-columns">' + columns + '</div><div class="why-end"><a href="#step-07">07 · Services</a> bring both together in the first exchange.' +
-    '<br/>Planned in steps 08–11 · projects, runs and the command line</div>'), table: table(['Question', 'Idea', 'Step'], rows) };
+    '<br/><a href="#step-08">08–11</a> · a project file, runs and the command line · <a href="#step-12">12–13</a> · the evidence</div>'), table: table(['Question', 'Idea', 'Step'], rows) };
 });
 
 // The same four intervals drive the static overview and its replay.
@@ -522,6 +526,258 @@ Book.figure('deadline', {
         state, { table: table(['Time', 'Phase', 'Event'], log) }));
     }
     return frames;
+  }
+});
+// The same edits and messages as TestEachMistakeIsNamed and
+// TestUnlinkedWorkloadIsValid in project_test.go. Lines count from 1.
+const PAIR = `version: 1
+run: {mode: fixed, duration: 10ms, seed: 42, speed: 1}
+entities:
+  - {id: A, type: compute}
+  - {id: B, type: compute}
+links:
+  - {id: ab, from: A, to: B, latency: 1ms}
+workloads:
+  - {at: 0ms, from: A, to: B, op: echo, payload: {text: hello}}
+scenario: []
+assertions:
+  - {entity: B, at: 4ms, property: status, expected: running}`;
+const B_LINE = '  - {id: B, type: compute}\n';
+const MISTAKES = {
+  'None': [[], [], '', '', 'The minimal pair from the specification. Every key is known, every name resolves and every instant fits in the run.'],
+  'Misspelt field': [[['latency: 1ms', 'latncy: 1ms']], [7], 'read', 'line 7: field latncy not found in type project.Link',
+    'A link has no field called latncy. Reading stops before the checker can guess what was meant.'],
+  'Bare number': [[['latency: 1ms', 'latency: 1']], [7], 'read', 'line 7: duration "1" needs a unit, such as 0ms or 5ms',
+    'Go would read a bare 1 as one nanosecond. Duration\u2019s UnmarshalYAML refuses it instead.'],
+  'Repeated key': [[['latency: 1ms', 'latency: 1ms, latency: 2ms']], [7], 'read', 'line 7: mapping key "latency" already defined at line 7',
+    'Which latency was meant? The decoder refuses to choose.'],
+  'Duplicate entity': [[[B_LINE, B_LINE + B_LINE]], [6], 'check', 'entities[2].id: "B" is already an entity',
+    'The file reads cleanly. The checker finds two services with one name, so a link to B could mean either.'],
+  'Unknown entity': [[['to: B, op', 'to: C, op']], [9], 'check', 'workloads[0].to: unknown entity "C"',
+    'No entity is called C, so the request has nowhere to go.'],
+  'Late assertion': [[['at: 4ms', 'at: 12ms']], [12], 'check', 'assertions[0].at: 12 ms is after the run ends at 10 ms',
+    'A run of 10 ms never reaches 12 ms, so this assertion could never be checked.'],
+  'Unlinked workload': [[[B_LINE, B_LINE + '  - {id: C, type: compute}\n'], ['to: B, op', 'to: C, op']], [6, 10], '', '',
+    'Every name exists, so the project is valid. A and C have no link, so the network will refuse the send at 0 ms. The run counts that as a result.']
+};
+Book.figure('project', {
+  title: 'Will this project run?', start: frames => frames.length - 1, pace: 1700,
+  fields: [['Mistake', Object.keys(MISTAKES)]],
+  presets: [['Reading fails', ['Bare number'], true], ['Checking fails', ['Unknown entity'], true], ['Valid, then refused', ['Unlinked workload'], true]],
+  build([choice]) {
+    const [edits, marks, stage, message, why] = MISTAKES[choice];
+    let src = PAIR;
+    for (const [from, to] of edits) src = src.replace(from, to);
+    const lines = src.split('\n');
+    const file = '<ol class="yaml-file">' + lines.map((text, i) => '<li class="' +
+      (marks.includes(i + 1) ? (stage ? 'bad' : 'changed') : '') + '"><code>' + esc(text) + '</code></li>').join('') + '</ol>';
+    const ok = '<b class="pass">✓</b>', no = '<b class="fail">✗</b>', skip = '<b class="notrun">–</b>';
+    const results = [
+      [stage === 'read' ? no : ok, '1 · Read', stage === 'read' ? message : 'Every key is a known field and every value has the right kind.'],
+      [stage === 'read' ? skip : stage === 'check' ? no : ok, '2 · Check', stage === 'read' ? 'Not reached. A file that cannot be read is not checked.' :
+        stage === 'check' ? message : 'Every name is valid and unique, every reference resolves, every instant fits in the run.'],
+      [stage ? no : ok, 'Result', stage ? 'Exit status 2. Nothing runs.' : 'Valid. The run can start.']
+    ];
+    const rows = results.map(([mark, name, text]) => [name, mark === ok ? 'passes' : mark === no ? 'fails' : 'not reached', text]);
+    return results.map((_, k) => {
+      const stages = '<div class="stages">' + results.map(([mark, name, text], i) =>
+        '<div class="' + (i === k ? 'now' : i > k ? 'later' : '') + '">' + mark + '<b>' + name + '</b>' +
+        (i <= k ? '<span>' + esc(text) + '</span>' : '') + '</div>').join('') + '</div>';
+      const note = k < 2 ? results[k][1] + ': ' + results[k][2] : results[2][2] + ' ' + why;
+      return frame(null, note, scene('<div class="loader">' + file + stages + '</div>'),
+        { Mistake: choice, Stage: results[k][1], Outcome: results[k][2] },
+        { label: results[k][1], table: table(['Stage', 'Outcome', 'Message'], rows) });
+    });
+  }
+});
+// The first message by phase. Values follow TestAssertionSeesTheWholeInstant
+// in run_test.go, which runs the real project.
+const PAIR_EVENTS = [
+  [0, 4, 'The workload sends m1. Call m1 opens.'],
+  [1, 4, 'm1 arrives at B.'], [1, 5, 'B starts on m1.'],
+  [2, 3, 'B finishes m1 and sends m2.'],
+  [3, 4, 'm2 arrives at A. It matches m1, which stays pending.'], [3, 5, 'A starts on m2.'],
+  [4, 3, 'A finishes m2. Call m1 succeeds.']
+];
+const EXPECT = { succeeded: '1', pending: '0', status: 'running' };
+Book.figure('observe', {
+  title: 'What does a check at this instant see?', range: { field: 0, min: 0, initial: 4 },
+  fields: [['Check at', Array.from({ length: 7 }, (_, i) => ms(i))], ['Property', ['succeeded', 'pending', 'status']],
+    ['The check runs', ['last at its instant', 'first at its instant']]],
+  presets: [['Arrived, not settled', ['3 ms', 'succeeded', 'last at its instant'], true],
+    ['Settled', ['4 ms', 'succeeded', 'last at its instant'], true], ['Checked too early', ['4 ms', 'succeeded', 'first at its instant'], true]],
+  build([when, property, order]) {
+    const t = parseInt(when, 10), last = order === 'last at its instant';
+    const steps = PAIR_EVENTS.filter(e => e[0] === t).map(([, phase, text]) => ({ phase, text }));
+    const check = { phase: last ? 6 : 0, check: true };
+    const plan = last ? [...steps, check] : [check, ...steps];
+    const observed = done => {
+      if (property === 'status') return 'running';
+      const opened = t > 0 || done.some(e => e.text.startsWith('The workload'));
+      const settled = t > 4 || done.some(e => e.text.includes('succeeds'));
+      return String(property === 'succeeded' ? +settled : +(opened && !settled));
+    };
+    const rows = [['A → B', [[0, Math.min(t, 1), 'm1', 'travel']]], ['B works', [[1, Math.min(t, 2), 'm1', 'work']]],
+      ['B → A', [[2, Math.min(t, 3), 'm2', 'travel']]], ['A works', [[3, Math.min(t, 4), 'm2', 'work']]],
+      ['Call m1', [[0, Math.min(t, 4), t < 4 ? 'pending' : 'succeeded', 'open']]]];
+    const label = property === 'status' ? 'A’s status' : 'A’s ' + property + ' calls';
+    return plan.map((step, k) => {
+      const done = plan.slice(0, k + 1).filter(e => !e.check);
+      const seen = observed(done);
+      const name = p => p === 0 ? 'Before any phase' : p + ' · ' + PH[p][0].toUpperCase() + PH[p].slice(1);
+      const list = '<div class="race"><b>At ' + ms(t) + '</b>' + plan.map((e, i) =>
+        '<div class="' + (i === k ? 'now' : i > k ? 'later' : '') + '"><b>' + (e.check ? (last ? '6 · Observe' : 'First') : name(e.phase)) +
+        '</b><span>' + (e.check ? 'The check reads ' + label + '.' : e.text) + '</span></div>').join('') + '</div>';
+      const verdict = seen === EXPECT[property] ? 'held' : 'fails: expected ' + EXPECT[property];
+      const read = step.check ? '<div class="check-read"><b class="' + (seen === EXPECT[property] ? 'success' : 'failure') + '">' +
+        label + ' = ' + seen + '</b> · ' + verdict + '</div>' : '';
+      const note = step.check ? 'At ' + ms(t) + ' the check reads ' + label + ' = ' + seen + ', and ' + verdict + '.' :
+        'At ' + ms(t) + ', ' + name(step.phase).toLowerCase() + ': ' + step.text;
+      return frame(t, note, scene('<div class="track-head"><b>The first message · ' + ms(t) + '</b><span>The check expects ' +
+        EXPECT[property] + '</span></div>' + timeline(rows, t, 6) + list + read),
+        { Instant: ms(t), Step: step.check ? 'the check' : name(step.phase), Observed: step.check ? seen : '–' },
+        { label: ms(t) + ' · ' + (k + 1) + ' of ' + plan.length, table: table(['Order', 'Phase', 'What happens'],
+          plan.map((e, i) => [String(i + 1), e.check ? 'check' : name(e.phase), e.check ? 'reads ' + label + ': ' + observed(plan.slice(0, i + 1).filter(x => !x.check)) : e.text])) });
+    });
+  }
+});
+// What a command can produce, and the exit code it gets. The cases and codes
+// follow TestExitCodes in cmd/dendrite/cli_test.go; the rungs follow exitCode.
+const OUTCOMES = {
+  'Passed': ['passed', 'nil', 'dendrite test examples/pair'],
+  'An assertion failed': ['failed', 'nil', 'dendrite test examples/early'],
+  'Invalid project': ['none', 'project.yaml: workloads[0].to: unknown entity "C"', 'dendrite validate examples/broken'],
+  'Engine limit': ['none', 'A calls B ×300000 at 0 ms: engine: limit reached: 500000 pending events', 'dendrite test on a burst of 300,000'],
+  'Interrupted': ['interrupted', 'context canceled', 'Ctrl-C during a run'],
+  'Interrupted after a failed assertion': ['interrupted', 'context canceled', 'Ctrl-C after an assertion failed']
+};
+const RUNGS = [
+  ['Interrupted?', 'The report’s status is interrupted.', 'The run was not interrupted.', 130, 'An interrupted run proves nothing.', ([s]) => s === 'interrupted'],
+  ['Cannot run?', 'The error wraps project.ErrInvalid.', 'Nothing says the project cannot run.', 2, 'Fix the project or the command line.', ([, e]) => e.startsWith('project.yaml')],
+  ['Any other error?', 'err is not nil.', 'err is nil.', 3, 'Dendrite itself failed, so there are no results.', ([, e]) => e !== 'nil'],
+  ['An assertion failed?', 'The report’s status is failed.', 'The status is not failed.', 1, 'The run is sound, and the system it models missed a goal.', ([s]) => s === 'failed'],
+  ['Otherwise', 'Nothing went wrong.', '', 0, 'Success.', () => true]
+];
+Book.figure('exits', {
+  title: 'Which exit code does a script see?', start: frames => frames.length - 1, pace: 1400,
+  fields: [['What happened', Object.keys(OUTCOMES)]],
+  presets: [['Assertion failed', ['An assertion failed'], true], ['Invalid project', ['Invalid project'], true],
+    ['Ctrl-C after a failure', ['Interrupted after a failed assertion'], true]],
+  build([what]) {
+    const out = OUTCOMES[what];
+    const stop = RUNGS.findIndex(r => r[5](out));
+    const code = RUNGS[stop][3];
+    const produced = '<div class="produced"><b>What the command produced</b><div class="pairs"><span>Report status</span><code>' +
+      esc(out[0]) + '</code><span>Error</span><code>' + esc(out[1]) + '</code></div><p>' + esc(out[2]) + '</p></div>';
+    const rows = RUNGS.slice(0, stop + 1).map(([q, yes, no, c], i) => [q, i === stop ? 'yes → exit ' + c : 'no', i === stop ? yes : no]);
+    return RUNGS.slice(0, stop + 1).map((_, k) => {
+      const ladder = '<div class="stages">' + RUNGS.map(([q, yes, no, c], i) => {
+        const mark = i > k || i > stop ? '<b class="notrun">–</b>' : i === stop ? '<b class="fail">→</b>' : '<b class="pass">no</b>';
+        return '<div class="' + (i === k ? 'now' : i > k ? 'later' : '') + '">' + mark + '<b>' + q + '</b>' +
+          (i <= k ? '<span>' + esc(i === stop ? yes + ' Exit ' + c + '.' : no) + '</span>' : '') + '</div>';
+      }).join('') + '</div>';
+      const done = k === stop;
+      const result = done ? '<div class="check-read"><b class="' + (code === 0 ? 'success' : 'failure') + '">exit ' + code + '</b> · ' +
+        esc(RUNGS[stop][4]) + (code === 0 ? ' A script’s <code>&amp;&amp;</code> runs the next command.' :
+        ' A script’s <code>&amp;&amp;</code> stops here, and CI marks the job failed.') + '</div>' : '';
+      const note = done ? 'Exit ' + code + '. ' + RUNGS[stop][4] : RUNGS[k][0] + ' No. ' + RUNGS[k][2];
+      return frame(null, note, scene('<div class="loader">' + produced + ladder + '</div>' + result),
+        { 'What happened': what, Question: RUNGS[k][0], Exit: done ? String(code) : '–' },
+        { label: done ? 'exit ' + code : RUNGS[k][0], table: table(['Question', 'Answer', 'Test'], rows) });
+    });
+  }
+});
+// Ctrl-C during the burst row, as TestCtrlCStopsTheRun drives it. The quoted
+// lines are checked against interrupt.go and interrupt_test.go.
+const HANDSHAKE = 'dendrite: interrupted; stopping at the next event, Ctrl-C again to quit at once';
+const STOPPED = 'interrupted after 0 ms: 0 of 5000 calls succeeded, 5000 in flight at most';
+const CTRLC = [
+  [0, 'You press Ctrl-C', 'The terminal asks the operating system to send SIGINT, signal 2, to the process.'],
+  [2, 'Inside the burst row', 'The loop is running one event: the row that sends 5,000 requests. It is writing a line to stdout, which is full, so it waits.'],
+  [0, 'SIGINT arrives', 'Go’s runtime catches it and puts it on the sigs channel, as signal.Notify asked.'],
+  [1, 'Stop, cancel, say so', 'signal.Stop lets a second Ctrl-C end the process. cancel() marks ctx as done. Then stderr: ' + HANDSHAKE],
+  [2, 'The event finishes', 'The loop never noticed. It finishes the row: all 5,000 requests are sent, and their calls are open.'],
+  [2, 'The check between events', 'Before the next event the loop reads ctx.Err(), finds it cancelled and returns.'],
+  [2, 'Every open call is ended', 'Run calls Interrupt on the table of calls: 5,000 lines such as “A ends m1: interrupted after 0 ms”.'],
+  [2, 'The report so far', 'stdout: ' + STOPPED + '. stderr: dendrite: interrupted, so nothing was proved.'],
+  [2, 'Exit 130', 'exitCode sees the interrupted status first. main calls stop, then os.Exit(130).']
+];
+const LANES = ['Outside the program', 'Signal goroutine', 'Main goroutine · the loop'];
+Book.figure('ctrlc', {
+  kind: 'plate', title: 'What happens on Ctrl-C', label: 'Ctrl-C', pace: 2600,
+  jumps: [['1 · The signal', () => 0], ['2 · The cancel', () => 3], ['3 · The stop', () => 5]],
+  build() {
+    const rows = CTRLC.map(([lane, what, text]) => [what, LANES[lane], text]);
+    return CTRLC.map(([lane, what, text], k) => {
+      const grid = '<div class="lanes"><div class="lane-heads">' + LANES.map((l, i) => '<b class="' + (i === lane ? 'now' : '') + '">' + l + '</b>').join('') + '</div>' +
+        CTRLC.map(([l, w, t], i) => '<div class="lane-row ' + (i === k ? 'now' : i > k ? 'later' : '') + '" style="--lane:' + (l + 1) + ';--row:' + (i + 2) + '"><b>' + esc(w) + '</b>' +
+          (i <= k ? '<span>' + esc(t) + '</span>' : '') + '<small>' + LANES[l] + '</small></div>').join('') + '</div>';
+      return frame(null, what + '. ' + text, scene(grid),
+        { Step: (k + 1) + ' of ' + CTRLC.length, Goroutine: LANES[lane], 'Touches the world': lane === 2 && k >= 4 ? 'yes' : 'no' },
+        { label: (k + 1) + ' · ' + what, table: table(['Step', 'Where', 'What happens'], rows) });
+    });
+  }
+});
+// A's calls at each instant: pending, succeeded, failed, timed out. The
+// same rows as the instants table in examples_test.go.
+const BURST_ROWS = [
+  ['burst', '0ms', 5000, 0, 0, 0], ['burst', '1ms', 5000, 0, 0, 0], ['burst', '2ms', 5000, 0, 0, 0],
+  ['burst', '3ms', 4999, 0, 1, 0], ['burst', '1999ms', 3003, 0, 1997, 0], ['burst', '2000ms', 0, 0, 1997, 3003],
+  ['roomy', '0ms', 5000, 0, 0, 0], ['roomy', '1ms', 5000, 0, 0, 0], ['roomy', '4ms', 4999, 1, 0, 0],
+  ['roomy', '1999ms', 3004, 1996, 0, 0], ['roomy', '2000ms', 0, 1996, 0, 3004]
+];
+const BURST_SEEN = {};
+for (const [dir, at, pending, succeeded, failed, timedout] of BURST_ROWS) (BURST_SEEN[dir] ||= {})[at] = { pending, succeeded, failed, timedout };
+// The 5,000-request burst, instant by instant. A's counts follow
+// TestCallsOverTime in examples_test.go; the result reads each example's
+// recorded report.
+const BURSTS = {
+  '100 places (the default)': ['burst', [
+    ['0ms', 'The burst row is one event. It sends 5,000 requests, and 5,000 calls open: every one is in flight.'],
+    ['1ms', 'All 5,000 requests reach B. One takes B’s core and 100 wait in its mailbox. B turns the other 4,899 away at once, each with a failure answer.'],
+    ['2ms', 'The 4,899 failure answers reach A. A has one core and spends 1 ms on every answer, failures included, so they wait their turn.'],
+    ['3ms', 'A finishes its first answer: a failure. B’s first reply arrives now, behind thousands of failures in A’s queue.'],
+    ['1999ms', 'A has worked through 1,997 failures, one per millisecond. B’s 101 replies are still waiting behind the rest.'],
+    ['2000ms', 'The deadline. Every call still open times out, the 101 that B answered among them. A goes on working through answers nobody waits for until 5,002 ms.']
+  ]],
+  '6,000 places': ['roomy', [
+    ['0ms', 'The same burst: 5,000 calls in flight.'],
+    ['1ms', 'All 5,000 reach B, and B keeps every one: one on its core and 4,999 waiting. Nothing is turned away.'],
+    ['4ms', 'B finished the first request at 2 ms. Its reply reached A at 3 ms, and A finishes it now: the first success.'],
+    ['1999ms', 'B serves one request per millisecond, and A finishes each reply 2 ms after B: 1,996 successes so far.'],
+    ['2000ms', 'The deadline ends the 3,004 calls still open. B goes on working until 5,001 ms, and its 3,003 later replies are dropped when they reach A.']
+  ]]
+};
+const BURST_RECORDS = { burst: 'go run ./cmd/dendrite test examples/burst --json', roomy: 'go run ./cmd/dendrite test examples/roomy --json' };
+const OUTCOME_KEYS = [['Pending', 'pending'], ['Succeeded', 'succeeded'], ['Failed', 'failed'], ['Timed out', 'timedout']];
+Book.figure('burst', {
+  title: 'Where do 5,000 calls go?', start: frames => frames.length - 1, pace: 2400,
+  fields: [['B’s mailbox', Object.keys(BURSTS)]],
+  presets: [['Default mailbox', ['100 places (the default)'], true], ['Room for all', ['6,000 places'], true]],
+  build([mailbox]) {
+    const [dir, moments] = BURSTS[mailbox];
+    const rep = Book.record(BURST_RECORDS[dir]);
+    const n = v => Number(v).toLocaleString('en-US');
+    const steps = moments.map(([at, note]) => ({ at, note, counts: null }));
+    // Counts at each instant, as the Go test observes them.
+    const seen = BURST_SEEN[dir];
+    for (const st of steps) st.counts = seen[st.at];
+    const c = rep.calls;
+    steps.push({ at: 'end', counts: { pending: c.incomplete, succeeded: c.succeeded, failed: c.failed, timedout: c.timed_out },
+      note: 'The run ends at ' + n(rep.ended_ns / 1e6) + ' ms. ' + n(c.succeeded) + ' succeeded, ' + n(c.failed) + ' failed and ' +
+        n(c.timed_out) + ' timed out; ' + n(c.wasted) + ' answers were processed after their calls had ended. Peak in flight: ' + n(c.peak_in_flight) + '.' });
+    const rows = steps.map(st => [st.at === 'end' ? 'End' : ms(parseInt(st.at, 10)), ...OUTCOME_KEYS.map(([, k]) => n(st.counts[k]))]);
+    return steps.map((st, k) => {
+      const when = st.at === 'end' ? 'the end' : ms(parseInt(st.at, 10));
+      const bar = '<div class="callbar">' + OUTCOME_KEYS.map(([label, key]) => st.counts[key] ?
+        '<span class="' + key + '" style="width:' + (st.counts[key] / 50) + '%" title="' + label + ' ' + n(st.counts[key]) + '"></span>' : '').join('') + '</div>';
+      const key = '<div class="callkey">' + OUTCOME_KEYS.map(([label, k]) => '<span class="' + k + '"><i></i>' + label + ' <b>' + n(st.counts[k]) + '</b></span>').join('') + '</div>';
+      const extra = st.at === 'end' ? '<div class="check-read">Peak in flight <b>' + n(c.peak_in_flight) + '</b> · wasted <b>' + n(c.wasted) + '</b> · assertion “A has 5000 pending at 0 ms” ' +
+        (rep.assertions[0].passed ? 'held' : 'failed') + '</div>' : '';
+      const state = Object.fromEntries([['Instant', when], ...OUTCOME_KEYS.map(([label, key]) => [label, n(st.counts[key])])]);
+      return frame(null, st.note, scene('<div class="track-head"><b>A’s 5,000 calls · ' + when + '</b><span>B’s mailbox: ' + mailbox + '</span></div>' + bar + key + extra),
+        state, { label: st.at === 'end' ? 'End' : when, table: table(['Instant', ...OUTCOME_KEYS.map(([l]) => l)], rows) });
+    });
   }
 });
 })();

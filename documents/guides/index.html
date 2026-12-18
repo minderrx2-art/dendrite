@@ -13,14 +13,14 @@
 <div class="coverBook">
   <div class="eyebrow"><i></i> DENDRITE · BUILD GUIDES</div>
   <h1>Build Dendrite, <i>one milestone</i> at a time</h1>
-  <p>Learn how a distributed systems simulator works by building one in Go. The first seven steps are ready. Each ends with a test you can run in your own repository.</p>
+  <p>Learn how a distributed systems simulator works by building one in Go. The first guide is complete: thirteen steps, each ending with a test you can run in your own repository.</p>
   <div class="heroLinks"><a href="m1-native-path/index.html">Start with the native path →</a><a href="../spec/dendrite.html">Read the specification</a></div>
 </div>
 
 <section id="guides" class="chapter" data-title="The guides">
 <h2 id="the-guides">The guides, in order</h2>
 <div class="shelf guides">
-<a class="volume" href="m1-native-path/index.html"><em>Guide 1</em><b>The native path</b><span>Build a clock, an event loop, a mailbox and a network. Follow a request to another service and back, then use Go tests to explain why it took 4 ms and what happens if its deadline comes first.</span><i>Steps 01–07 available</i></a>
+<a class="volume" href="m1-native-path/index.html"><em>Guide 1</em><b>The native path</b><span>Build a clock, an event loop, a mailbox and a network. Follow a request to another service and back, explain why it took 4 ms, then load it from a project file, run it from the command line and push 5,000 requests through it.</span><i>Steps 01–13 available</i></a>
 <div class="volume planned"><em>Guide 2</em><b>The isolation trial</b><span>The guest SDK, staged effects, running a handler as WebAssembly and stopping one that misbehaves. Ends with an experiment showing that a misbehaving handler cannot harm the rest. Needs a Linux environment for its sandboxing part.</span><i>Planned</i></div>
 <div class="volume planned"><em>Guide 3</em><b>The application path</b><span>Client, load balancer, cache and database, and a cache-aside handler. Ends with a cold read and a warm one through the cache, under both routing policies.</span><i>Planned</i></div>
 <div class="volume planned"><em>Guide 4</em><b>The failure laboratory</b><span>Crashes and restarts, partitions, saturation, durable queues with leases, workloads and assertions. Ends with three experiments: a database outage, a service pushed past its capacity, and a crashed worker whose job is recovered.</span><i>Planned</i></div>

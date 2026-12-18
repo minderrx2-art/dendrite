@@ -26,20 +26,24 @@ const T = Book.term;
 T('exit-code', {
   title: 'Exit code',
   why: `A script or CI job cannot read your messages. When a program ends, the one thing they can rely on is a small number.`,
-  body: `Every process hands the operating system an exit code when it ends. 0 means success and anything else is some kind of failure. The shell keeps the last one in <code>$?</code>, and <code>&amp;&amp;</code> runs the next command only after a 0. Dendrite gives each code one meaning: 0 passed, 1 an assertion failed, 2 your command or project is wrong, 3 Dendrite itself failed, and 130 the run was interrupted by a <a data-term="signal">signal</a>.`,
+  body: `Every process hands the operating system an exit code when it ends. 0 means success and anything else is some kind of failure. The shell keeps the last one in <code>$?</code>, and <code>&amp;&amp;</code> runs the next command only after a 0. Dendrite gives each code one meaning: 0 passed, 1 an assertion failed, 2 your command or project is wrong, 3 Dendrite itself failed, and 130 the run was interrupted by a <a data-term="signal">signal</a>. Interruption is checked first: a run stopped after an assertion failed still exits 130, because it proved nothing.`,
+  step: 'm1-native-path#step-10',
   spec: ['api-cli', 'CLI']
 });
 T('stdout-stderr', {
   title: 'stdout and stderr',
   why: `Results and complaints have different readers: results go to another program, complaints to a person. Mixing them corrupts the results.`,
-  body: `Every process starts with two output streams. <b>stdout</b> carries results and <b>stderr</b> carries diagnostics. <code>dendrite test pair --json &gt; result.json</code> redirects only stdout, so the file is always valid JSON while errors still reach the screen. Asking for help is a result, so help goes to stdout; every error goes to stderr.`,
+  body: `Every process starts with two output streams. <b>stdout</b> carries results and <b>stderr</b> carries diagnostics. <code>dendrite test examples/pair --json &gt; result.json</code> redirects only stdout, so the file is always valid JSON while errors still reach the screen. Asking for help is a result, so help goes to stdout; every error goes to stderr.`,
+  step: 'm1-native-path#step-10',
   spec: ['api-cli', 'CLI']
 });
 T('signal', {
   title: 'Signal',
   why: `A running program needs a way to be interrupted from outside, for example when you press Ctrl-C.`,
-  body: `A signal is a short notice the operating system delivers to a process. Ctrl-C sends <b>SIGINT</b>, signal 2. Unless the program catches it, the process dies and the shell reports <a data-term="exit-code">exit code</a> 128 + 2 = 130. Dendrite will catch it, stop at a safe point and still exit with 130, because an interrupted test must never be reported as passed.`,
-  spec: ['api-cli', 'CLI']
+  body: `A signal is a short notice the operating system delivers to a process. Ctrl-C sends <b>SIGINT</b>, signal 2. Unless the program catches it, the process dies and the shell reports <a data-term="exit-code">exit code</a> 128 + 2 = 130. Dendrite catches the first one: a goroutine of its own receives it and cancels the run's <a data-term="cancellation">context</a>, the run stops before its next <a data-term="event">event</a> and reports what it did, and the command exits 130, because an interrupted test must never be reported as passed. Catching it also restores the default, so a second Ctrl-C ends the process at once.`,
+  step: 'm1-native-path#step-11',
+  spec: ['api-cli', 'CLI'],
+  go: 'm1-native-path#detour-signals'
 });
 T('go-module', {
   title: 'Go module',
@@ -206,6 +210,12 @@ T('horizon', {
   body: `The horizon is the virtual instant a run stops at, such as a test's duration. Events due exactly at the horizon still run, so an assertion at the end of a 10 ms test sees what happened at 10 ms. If nothing is due, the clock moves straight to the horizon, because nothing happening is a result too.`,
   step: 'm1-native-path#step-03',
   spec: ['engine-ordering', 'Ordering']
+});
+T('data-race', {
+  title: 'Data race',
+  why: `Two goroutines that change the same value without coordinating can each see the other's half-finished work. The result depends on timing, so the bug comes and goes between runs.`,
+  body: `A data race is two <a data-term="goroutine">goroutines</a> using the same memory at the same time, at least one of them writing, with nothing to order them. Suppose Ctrl-C's goroutine ended open calls itself while the loop was settling one: both would change the same table of calls at once. Dendrite avoids this with <a data-term="one-owner">one owner</a>: the signal goroutine only cancels a context, which is safe from any goroutine, and the loop does the rest. <code>go test -race</code> watches memory as the tests run and fails any test where it sees a race.`,
+  step: 'm1-native-path#step-11'
 });
 T('cancellation', {
   title: 'Cancellation',
@@ -426,6 +436,68 @@ T('workload', {
   step: 'm1-native-path#step-07',
   spec: ['engine-workloads-and-pacing', 'Workloads and pacing']
 });
+T('project', {
+  title: 'Project',
+  why: `An experiment typed into Go code needs a recompile to change one number, and two runs that differ by one value are hard to compare.`,
+  body: `A project is a folder holding <code>project.yaml</code>: the services, the <a data-term="link">links</a> between them, the <a data-term="workload">workloads</a> that start calls, and the assertions to check. Loading reads the file strictly, then checks every name, reference and instant before the first <a data-term="event">event</a>. Change one line, such as a link's latency from <code>1ms</code> to <code>3ms</code>, and the first message settles at 8 ms instead of 4 ms.`,
+  step: 'm1-native-path#step-08',
+  spec: ['api-project-bundle', 'Project bundle']
+});
+T('diagnostic', {
+  title: 'Diagnostic',
+  why: `Reporting one mistake at a time turns a project with five mistakes into five failed attempts.`,
+  body: `A diagnostic names one problem and where it is: a path such as <code>workloads[0].to</code>, or a line number when the YAML decoder found it. Loading collects every diagnostic it can before giving up. The command prints them all to <a data-term="stdout-stderr">stderr</a> and exits with <a data-term="exit-code">exit code</a> 2, and the run never starts, so nothing is spoiled halfway.`,
+  step: 'm1-native-path#step-08',
+  spec: ['api-http-interface-outline', 'HTTP interface outline']
+});
+T('strict-decoding', {
+  title: 'Strict decoding',
+  why: `A misspelt key is easy to miss. A decoder that ignores it leaves the default in place, and the run quietly answers a different question.`,
+  body: `A strict decoder refuses a key that no field is declared for, a key written twice and a value of the wrong kind, such as text where a number belongs. Dendrite's loader turns on <code>KnownFields</code>, so <code>config: {mailbx: 6000}</code> is an error naming its line, not a service that keeps its default mailbox of 100.`,
+  step: 'm1-native-path#step-08',
+  go: 'm1-native-path#detour-tags'
+});
+T('run', {
+  title: 'Run',
+  why: `A world of services is a model. Something must build it from a project, decide when to stop and say whether the experiment passed, without the model knowing about files or verdicts.`,
+  body: `A run builds the world a <a data-term="project">project</a> describes, schedules its <a data-term="workload">workloads</a> in the arrive <a data-term="phase">phase</a> and its <a data-term="assertion">assertions</a> in the observe phase, then runs the engine to the project's end. Outcomes of the model, such as a refused send or a timeout, are counted. A failure of the simulator, such as hitting the <a data-term="host-limit">limit on pending events</a>, stops the run with an error. The result is a <a data-term="report">report</a>.`,
+  step: 'm1-native-path#step-09',
+  spec: ['workspace-interaction-details', 'Interaction details']
+});
+T('report', {
+  title: 'Report',
+  why: `A run that only prints a log leaves you to count outcomes by hand, and a script cannot tell whether the experiment passed.`,
+  body: `A report says how a run ended (passed, failed or interrupted), how far it got, what happened to its calls and what each assertion saw. For the first message: 1 call started, 1 succeeded, at most 1 in flight, and B running at 4 ms. Calls still pending when a run reaches its end are counted as incomplete, apart from successes and failures. Times are virtual nanoseconds, so <code>dendrite test --json</code> prints numbers a script can compare.`,
+  step: 'm1-native-path#step-09',
+  spec: ['metrics-measurement-rules', 'Measurement rules']
+});
+T('assertion', {
+  title: 'Assertion',
+  why: `An experiment needs a verdict. Reading a log to decide whether a call succeeded in time does not scale, and cannot fail a script.`,
+  body: `An assertion states what should be true of one entity at one instant, such as "A has 1 succeeded call at 4 ms". It runs in the observe <a data-term="phase">phase</a>, the last of its instant, so it sees everything that happened then: at 4 ms the first message's call has just succeeded, and at 3 ms it has not, though the reply has arrived. An assertion the run never reached counts as not passed, so an interrupted run never passes.`,
+  step: 'm1-native-path#step-09',
+  spec: ['metrics-measurement-rules', 'Measurement rules']
+});
+T('in-flight', {
+  title: 'In flight',
+  why: `Every open call costs the simulator memory: a row in the table of calls and a deadline waiting in the event queue. Knowing the most calls ever open at once tells you whether a run fits on your machine.`,
+  body: `A root call is in flight from the moment it is accepted until it ends, whether it is crossing a link, waiting in a <a data-term="mailbox">mailbox</a> or being processed. It is not the same as being worked on: when A sends 5,000 requests to B at once, all 5,000 are in flight at 0 ms, though B, with one core, works on one at a time. In a steady flow, in flight ≈ completions per second × time each call takes: 5,000 calls a second that each take 100 ms keep about 500 in flight. A <a data-term="burst">burst</a> reaches its peak at once.`,
+  step: 'm1-native-path#step-12',
+  spec: ['load-what-to-measure', 'What to measure']
+});
+T('burst', {
+  title: 'Burst',
+  why: `Load that arrives all at once behaves differently from the same load spread out, and a burst is the quickest way to put thousands of calls in flight.`,
+  body: `A burst is a <a data-term="workload">workload</a> row that sends many requests at the same instant, such as <code>burst: 5000</code>. Here the row is one <a data-term="event">event</a> that sends its requests in order, each its own call with its own ID. All of them reach the receiver together, so a receiver with one core and room for 100 waiting turns most of them away at once. The specification lets a big row run in batches of at most 256, with a check for cancellation between batches.`,
+  step: 'm1-native-path#step-12',
+  spec: ['load-workload-editor-and-project-rows', 'Workload editor and project rows']
+});
+T('acceptance-test', {
+  title: 'Acceptance test',
+  why: `Tests of each package can all pass while the program is still wrong: a flag read wrongly, an error printed to the wrong stream, Ctrl-C never caught. Something must check the promises themselves, the way a user meets them.`,
+  body: `An acceptance test runs the finished program as its users do and checks what they would see. Dendrite's build the command once with <code>go build</code>, run it on project files, and read its <a data-term="exit-code">exit code</a> and <a data-term="stdout-stderr">streams</a>: for example, that the first message's call succeeds at 4 ms, that a burst of 5,000 requests puts 5,000 calls <a data-term="in-flight">in flight</a>, and that Ctrl-C exits 130. They are slower than package tests and say less about where a fault is, so there are few of them, one for each promise.`,
+  step: 'm1-native-path#step-13'
+});
 // ---------------------------------------------------------------- Go itself (the Go detours)
 T('type-alias', {
   title: 'Type alias',
@@ -522,5 +594,23 @@ T('func-type', {
   why: `Some behaviour is chosen by name when the program runs, such as a service's handler. Go functions are values, so a map can hold them.`,
   body: `<code>type Handler func(s *Service, req calls.Message) error</code> names a signature. Every function with that signature is a Handler: it can be stored in a map or a field and called like any function. Its <a data-term="zero-value">zero value</a> is nil, and calling nil panics. A one-method <a data-term="interface">interface</a> does the same job and suits behaviour that keeps state in fields. A method on the function type, like <code>net/http</code>'s <code>HandlerFunc</code>, makes every such function satisfy the interface.`,
   go: 'm1-native-path#detour-handlers'
+});
+T('struct-tag', {
+  title: 'Struct tags',
+  why: `Go field names follow Go's rules, such as <code>Latency</code> with a capital letter so that it is exported. In the file the key is <code>latency</code>. Something must connect the two.`,
+  body: `A tag is a string literal after a field, such as <code>yaml:"latency"</code> in backquotes. The compiler stores it and ignores it. Encoders and decoders read it at run time to find each field's key. <code>yaml:"-"</code> means a field never comes from the file, as with a workload's encoded payload. Without a tag, the YAML decoder uses the field's name in lower case.`,
+  go: 'm1-native-path#detour-tags'
+});
+T('embedding', {
+  title: 'Embedding',
+  why: `Sometimes a type should be another type with one thing changed, such as a buffer that also notices a line. Copying every method by hand would be tedious and fragile.`,
+  body: `Naming a type as a field without a field name, as in <code>struct { bytes.Buffer; line string }</code>, embeds it. Every method of the embedded type can be called on the outer one. Declaring a method with the same name replaces that one, and the outer method can still reach the embedded original as <code>w.Buffer.Write</code>. The run's tests use this for a log that cancels the run when it sees a line.`,
+  go: 'm1-native-path#detour-writers'
+});
+T('flag-package', {
+  title: 'The flag package',
+  why: `A command needs options, such as <code>--json</code>, and parsing them by hand for every program would be repetitive and inconsistent.`,
+  body: `Go's <code>flag</code> package declares options and parses them: <code>fs.Bool("json", false, "…")</code>, then <code>fs.Parse(args)</code>. It accepts <code>-json</code> and <code>--json</code> alike and rejects flags it does not know. It stops at the first argument that is not a flag, so in <code>test examples/pair --json</code> the <code>--json</code> is left over as a second argument, unread. Dendrite reads its arguments by hand so the flag may come after the project directory, as the specification writes it.`,
+  go: 'm1-native-path#detour-flags'
 });
 })();

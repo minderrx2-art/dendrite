@@ -16,14 +16,14 @@
 <div class="coverBook">
   <div class="eyebrow"><i></i> DENDRITE BUILD GUIDE · MILESTONE 1 OF 4</div>
   <h1>The <i>native</i> path</h1>
-  <p>Build a distributed systems simulator in Go. In seven steps you’ll make two services exchange a message, trace where each millisecond went and discover how a reply can arrive in time yet still miss its deadline.</p>
+  <p>Build a distributed systems simulator in Go. In thirteen steps you’ll make two services exchange a message, trace where each millisecond went, discover how a reply can arrive in time yet still miss its deadline, and finish with a command that runs a project file, reports what it proved and survives a burst of 5,000 requests.</p>
   <div class="heroLinks"><a href="#start">Start here ↓</a><a href="#step-01">Go to step 01</a></div>
 </div>
 
 <section id="start" class="chapter" data-title="Start here">
-<h2 id="what-m1-is">What you can build today</h2>
+<h2 id="what-m1-is">What you will build</h2>
 <p>By <a href="#step-07-first">step 07</a> you can run the <a href="../../spec/dendrite.html#experiments-e1-first-message">first-message experiment</a> with <code>go test ./internal/entity</code>. One Go process simulates both services and their network. You control how busy they are, how long a message takes to cross and how long the caller will wait.</p>
-<p>The <a href="../../design/12-roadmap/README.md">full milestone</a> also includes loading a saved project, running it from the command line and measuring a burst of 5,000 requests. Those steps are still to come. Everything on this page runs with Go and its standard library.</p>
+<p>By <a href="#step-13">step 13</a> you have the whole of the native path, the first <a href="../../design/12-roadmap/README.md">milestone</a>. <code>dendrite test examples/pair --json</code> reads a project file, runs it and prints a report a script can read, with an exit code that says how it went. Ctrl-C stops a run cleanly, and a burst of 5,000 requests shows how many calls a run holds at once. Everything runs with Go and its standard library, plus one module for reading YAML from <a href="#step-08-dependency">step 08</a>.</p>
 <p>Start with a prediction. A sends an echo request to B at 0 ms. Their <a data-term="link">link</a> takes 1 ms each way, and each service spends 1 ms handling the message it receives. When does A know it succeeded?</p>
 <p>We’ll call the request m1 and its reply m2. The letter tells you what you’re following and the number tells you the order. Later, r3 is the third request and c1 the first <a data-term="continuation">continuation</a>.</p>
 <figure class="lab" data-figure="e1"></figure>
@@ -53,10 +53,10 @@
 <tr><td>4</td><td><code>network</code></td><td>05</td><td>Links between services</td><td>Distance can be tested with no services at all</td></tr>
 <tr><td>5</td><td><code>calls</code></td><td>06</td><td>Messages, pending calls and deadlines</td><td>Who answers whom, apart from how long it takes</td></tr>
 <tr><td>6</td><td><code>entity</code></td><td>07</td><td>Services and the echo</td><td>The first module that puts others together</td></tr>
-<tr><td>7 · planned</td><td><code>project</code></td><td>08</td><td>Reading and checking a project folder</td><td>Knows files, not simulation</td></tr>
-<tr><td>8 · planned</td><td><code>run</code></td><td>09</td><td>A run built from a project: workloads, assertions, a report</td><td>Knows projects and services, not terminals</td></tr>
-<tr><td>9 · planned</td><td><code>cmd/dendrite</code></td><td>10–11</td><td>The command line, exit codes and Ctrl-C</td><td>Knows terminals and nothing else</td></tr>
-<tr><td>10 · planned</td><td>none</td><td>12–13</td><td>A 5,000-request burst and the acceptance tests</td><td>Evidence only: examples and tests, no module changes</td></tr>
+<tr><td>7</td><td><code>project</code></td><td>08</td><td>Reading and checking a project folder</td><td>Knows files, not simulation</td></tr>
+<tr><td>8</td><td><code>run</code></td><td>09</td><td>A run built from a project: workloads, assertions, a report</td><td>Knows projects and services, not terminals</td></tr>
+<tr><td>9</td><td><code>cmd/dendrite</code></td><td>10–11</td><td>The command line, exit codes and Ctrl-C</td><td>Knows terminals and nothing else</td></tr>
+<tr><td>10</td><td>none</td><td>12–13</td><td>A 5,000-request burst and the acceptance tests</td><td>Evidence only: examples and tests, no module changes</td></tr>
 </tbody></table></div>
 <figure class="chartbox where" data-draw="where" data-upto="13" data-alt="Package explorer. Select a package for its direct imports, users and build steps.">
 <figcaption><b>How the packages fit together.</b> Select a package to see what it uses and who uses it. All except <code>cmd/dendrite</code> live in <code>internal/</code>. Notice how <code>engine</code> knows nothing about services, and <code>model</code> imports only the standard library. Each step opens with its own part of this map.</figcaption>
@@ -75,8 +75,8 @@
 <li><strong>Each step ends with a check.</strong> Run the commands and compare your output with the captured output on the page. Then tick the box at the end of the step; the sidebar remembers it in this browser.</li>
 </ul>
 <p>Your repository is the folder that holds <code>documents/</code>, the root of this project. You will add a Go module there. <code>documents/</code> has a module of its own, so the two never mix: <code>go test ./...</code> at the root skips it.</p>
-<p>If you get stuck, compare with the reference. From <code>documents/</code>, this writes the reference repository as it stands after any step, here step 07:</p>
-<pre class="commands">go run ./guides/tools/guidegen assemble m1 -through 07 -out /tmp/m1-after-07</pre>
+<p>If you get stuck, compare with the reference. From <code>documents/</code>, this writes the reference repository as it stands after any step, here the last:</p>
+<pre class="commands">go run ./guides/tools/guidegen assemble m1 -through 13 -out /tmp/m1-after-13</pre>
 <p>You need Go 1.26 or later (<code>go version</code> tells you), a terminal and an editor. You should be able to read basic Go: functions, structs, slices, maps and methods. Everything else is explained where it is first used.</p>
 <p>Go detours, in the order you meet them. Their programs are in <code>documents/guides/m1-native-path/_detours</code>, a module of their own, so you can run and change them without touching your repository: change to that folder and run, say, <code>go run ./slices</code>.</p>
 <ul class="detourlist" data-detour-list></ul>
@@ -980,7 +980,500 @@ mkdir -p internal/model</pre>
 <p><a href="../../spec/dendrite.html#entities">Entity contracts</a> give every service's defaults: one core, a mailbox of 100 and 1 ms per operation, answers included, with no CPU cost to emit a scheduled request. <a href="../../spec/dendrite.html#entities-compute">Compute</a> echoes the original payload once, and its answers never reach the handler. <a href="../../spec/dendrite.html#kernel-entities">Entities</a> describes the registry, and the <a href="../../spec/dendrite.html#experiments-e1-first-message">first-message experiment</a> is the timeline <code>TestFirstMessage</code> checks: one success after 4 ms, no third message, 8 ms with 3 ms links, nothing without the workload, and a refused send to an unconnected service.</p>
 <p><em>Simplified for now:</em> a service here has no status, generation or stores of its own; later guides add stores, and the fourth adds crashes, restarts and generations. A handler is a Go function, not the specification's <code>Behaviour</code> interface with its context and staged effects. Names are checked only for being empty or taken; the full naming rule comes with the project file in step 08. A message's size on the wire is its payload's length, and the envelope's fields are free. The specification gives each service separate limits for cores and for requests in progress; as in step 04, this guide has only cores. The registry holds only handlers; the specification's also holds each type's configuration schema, which the project file will need. The first message's workload belongs to A, a compute service, as in the specification's own example; the client type, which counts offered, rejected and timed-out calls, comes in the third guide.</p>
 </div>
-<p class="runnote">You’ve completed all seven published steps. For one more experiment, keep the same network and shorten the first call’s deadline from 7 ms to 6 ms in <code>TestReplyReservesLinkBeforeNewWorkload</code>. Predict which assertion will fail, run the focused test again, then restore 7 ms and run <code>go test ./...</code>.</p>
+<p class="runnote">Part 6 is finished: the entity module is done, and no later step changes it. Before moving on, try one more experiment. Keep the same network and shorten the first call’s deadline from 7 ms to 6 ms in <code>TestReplyReservesLinkBeforeNewWorkload</code>. Predict which assertion will fail, run the focused test again, then restore 7 ms and run <code>go test ./...</code>.</p>
+</section>
+
+<!-- ================================================================ step 08 · part 7 · project -->
+<section id="step-08" class="chapter step" data-step="08-projects" data-part="Part 7 · project" data-title="Projects">
+<span class="stepno">Part 7 · project · Step 08</span>
+<h2 id="step-08-q">How does a folder become an experiment?</h2>
+<figure class="chartbox where" data-draw="where" data-upto="08" data-alt="The project package uses only model."></figure>
+<p>So far every experiment has been Go code. <code>TestFirstMessage</code> builds two services, links them and schedules a workload, and trying a 3 ms link means editing a test. This part moves the experiment into a file, a <a data-term="project">project</a>, which the command in Part 9 will run. The new module reads that file and checks it. It knows files and names, and nothing about simulation: it imports only <code>model</code>, for durations.</p>
+
+<h3 id="step-08-why-file">Why a file at all?</h3>
+<p>An experiment asks a question twice with one thing changed. Did the call slow down because the link got longer, or because B got busier? To answer that, two runs must differ in exactly one value, and you must be able to see which one. In a file the difference is one line in a diff: <code>latency: 1ms</code> became <code>latency: 3ms</code>. A file also lets someone who doesn't write Go ask the question.</p>
+<p>The specification saves a project as a folder holding <code>project.yaml</code>. This is its minimal pair, the first message as a file:</p>
+<pre class="listing" data-src="08-projects/examples/pair/project.yaml"></pre>
+<p>Read it from the top: version 1 of the format, a fixed run of 10 ms, two compute services, one link with 1 ms of latency, A calling B at 0 ms with the payload <code>{"text":"hello"}</code>, no scenario, and one assertion that B is running at 4 ms. Every duration carries its unit, <code>0ms</code> included, as <a href="#step-01-units">step 01</a> asked.</p>
+
+<h3 id="step-08-why-before">Why check everything before the first event?</h3>
+<p>Suppose a workload names a service <code>C</code> that does not exist. A loader that checks each value only when the run first needs it finds out when the workload fires, perhaps 9 s into a 10 s run, after the run has produced numbers that look like results. A mistake that is never noticed is worse: a wrong answer that looks right.</p>
+<div class="scroll table" tabindex="0"><table class="versus">
+<thead><tr><th>When to check</th><th>What it costs</th></tr></thead>
+<tbody>
+<tr><td>When the run first uses each value</td><td>A mistake surfaces partway through, after other results were produced. A value the run never uses is never checked</td></tr>
+<tr><td>Before running, stopping at the first problem</td><td>Five mistakes take five attempts to find</td></tr>
+<tr class="chosen"><td>Before running, reporting every problem and where it is ✓</td><td>Two passes over the file before anything runs: read it, then check it</td></tr>
+</tbody></table></div>
+<p>So loading has two stages. <strong>Reading</strong> turns YAML into Go structs and refuses anything it cannot represent: a key with no field, a key written twice, text where a number belongs, a duration without a unit. <strong>Checking</strong> then walks the structs and collects every <a data-term="diagnostic">diagnostic</a> it can find: a name used twice, a reference to a service that does not exist, an instant after the run ends. Each one says where it is. The command will print them all and exit with <a data-term="exit-code">exit code</a> 2 before the first event.</p>
+
+<h3 id="step-08-why-strict">Why refuse a field it does not know?</h3>
+<p>Most YAML and JSON decoders skip keys they have no field for. That suits a web API that gains fields over time, and it is dangerous for an experiment. Suppose you give B more room and misspell the key: <code>config: {mailbx: 6000}</code>. A lenient decoder drops it. B keeps its default of 100 waiting places, and the run answers a different question from the one you asked, without a warning. A <a data-term="strict-decoding">strict decoder</a> refuses the file and names the line.</p>
+<p>Pick a mistake and step through the two stages to see which one catches it. The last choice is a trap: the file is fine.</p>
+<figure class="lab" data-figure="project"></figure>
+<details class="checkpoint"><summary>Predict: A calls C, and C exists but has no link to A. Is the project invalid?</summary>
+<div><p>No. Every name in it exists, so loading succeeds. Whether two services can reach each other is a fact about the simulated network, and the first-message experiment expects that send to be refused while the project runs, as step 07's <code>TestOnlyNeighboursCanBeCalled</code> showed. A project is invalid only when it cannot run as written. A refused send is a result, and the run in Part 8 will count it. <code>TestUnlinkedWorkloadIsValid</code> checks the loader's half.</p></div>
+</details>
+
+<h3 id="step-08-dependency">One dependency</h3>
+<p>Everything so far uses Go's standard library, which has no YAML package. A YAML parser is large and full of corner cases, from anchors to multi-line strings, and none of that is what this guide is about. So this step adds one module, the maintained YAML decoder for Go:</p>
+<pre class="commands">go get go.yaml.in/yaml/v3@v3.0.6</pre>
+<p><code>go get</code> downloads the module and records it. <code>go.mod</code> gains a <code>require</code> line, and a new file, <code>go.sum</code>, holds checksums, so every later build uses exactly the bytes you downloaded:</p>
+<pre class="listing" data-src="08-projects/go.mod"></pre>
+<p>Until a package imports it, <code>go get</code> marks the line <code>// indirect</code>. Once you have added the package below, run <code>go mod tidy</code>: it drops the comment, and your file matches this one.</p>
+
+<h3 id="step-08-shape">What does the file become?</h3>
+<p>Create the package and the example folder. Each part of the file becomes a struct, and each field's <a data-term="struct-tag">tag</a> gives its key in the YAML.</p>
+<pre class="commands">mkdir -p internal/project examples/pair</pre>
+<pre class="listing" data-src="08-projects/internal/project/project.go" data-decl="Project,Link"></pre>
+<p>The minimal pair's link reads into a <code>Link</code> with the ID <code>ab</code>, from A to B, with a latency of 1 ms. A key such as <code>latncy</code> has no field to go into, and the decoder is told to treat that as an error.</p>
+<p>Some settings are optional: a service's configuration, a workload's timeout and its burst size. Each is a pointer, so the loader can tell a value that was not written, <code>nil</code>, from one written as 0. As a plain <code>int</code>, a written <code>cores: 0</code> would look exactly like a missing one and quietly become the default. As a pointer it is reported.</p>
+<pre class="listing" data-src="08-projects/internal/project/project.go" data-decl="Config"></pre>
+<details class="detour" id="detour-tags"><summary><small>Go detour</small><b>Struct tags and decoding</b><span>json:"latency" · unknown fields · UnmarshalJSON · *int for "not written"</span></summary>
+<div class="detour-body">
+<p>The loader leans on four features of Go's decoders. YAML needs a module, but <code>encoding/json</code> in the standard library works the same way, so this program decodes a link written as JSON:</p>
+<pre class="listing" data-src="detours/tags/main.go"></pre>
+<pre class="run" data-detour data-cmd="go run ./tags"></pre>
+<ul>
+<li><strong>A tag names the field in the file.</strong> <code>json:"latency"</code>, in backquotes after <code>Latency</code>, tells the decoder which key fills it. The compiler stores the tag and ignores it; the decoder reads it while the program runs. <code>project.go</code> writes <code>yaml:"latency"</code> in the same place.</li>
+<li><strong>By default an unknown key is dropped.</strong> The second line misspells <code>latency</code>. The decoder says nothing, and the link ends up with no latency at all. The third line turns on <code>DisallowUnknownFields</code>, the JSON twin of the loader's <code>KnownFields(true)</code>, and the same input is refused.</li>
+<li><strong>A method can take over decoding.</strong> <code>Duration</code> has <code>UnmarshalJSON</code>, so the decoder hands it the raw value instead of filling a number itself. Nothing registers it: having the method is enough, as with any <a data-term="interface">interface</a>. The fourth line is refused for its missing unit, as <code>(*Duration).UnmarshalYAML</code> refuses one.</li>
+<li><strong>A pointer says whether a value was written.</strong> <code>Cores</code> is an <code>*int</code>. Left out, it stays nil and prints <code>not written</code>. Written as 0, it points at a 0. A plain <code>int</code> holds 0 either way, so a written 0 could never be refused.</li>
+</ul>
+</div>
+</details>
+
+<h3 id="step-08-durations">How does <code>1ms</code> become a number?</h3>
+<p>The decoder knows strings and numbers, but not durations. A type takes over its own decoding by having an <code>UnmarshalYAML</code> method. The decoder checks every value it fills for that method, much as <code>fmt</code> checks for <code>String</code>.</p>
+<pre class="listing" data-src="08-projects/internal/project/project.go" data-decl="Duration,(*Duration).UnmarshalYAML"></pre>
+<p>It hands the text to step 01's <code>model.ParseDuration</code>, so <code>1ms</code> becomes 1,000,000 nanoseconds and a bare <code>1</code> is refused. The error comes back as a <code>*yaml.TypeError</code> on purpose. The decoder collects errors of that type and keeps going through the file, while any other error stops it at once. That is how one read reports a misspelt field on line 7 and a bare number on line 12 together, as <code>TestEveryUnreadableValueIsReported</code> checks.</p>
+
+<h3 id="step-08-load">Reading, then checking</h3>
+<pre class="listing" data-src="08-projects/internal/project/project.go" data-decl="Load"></pre>
+<p>A missing <code>project.yaml</code> becomes a diagnostic like any other, because the folder you named is not a project. A file that exists but cannot be read is a different kind of problem: something is wrong with the machine, not the project. It comes back as a plain error, and Part 9 gives the two different exit codes.</p>
+<p><code>Load</code> takes an <code>fs.FS</code>, Go's interface for a read-only tree of files, rather than a path. The command will pass <code>os.DirFS(dir)</code>, the real folder. The tests pass an <code>fstest.MapFS</code>, a folder held in memory, so each test writes its own project in a few lines and never touches the disk.</p>
+<p>Checking is one pass in file order. A problem is added to a list rather than returned, so one pass finds them all:</p>
+<pre class="listing" data-src="08-projects/internal/project/project.go" data-decl="(*checker).addf,(*checker).entity"></pre>
+<p>Every check names where it looked, such as <code>workloads[0].to</code>, and every message says what would be valid. Entities come first in the file, and the checker remembers their IDs, so each link, workload and assertion can be checked against them. Durations were parsed while reading, so an instant after the end is a comparison of two numbers. Each workload's payload is encoded as JSON here, once. <code>encoding/json</code> sorts a map's keys, so the same payload always gives the same bytes, and the same size on the wire.</p>
+<p>Create <code>internal/project/project.go</code> with the whole file:</p>
+<pre class="listing" data-src="08-projects/internal/project/project.go" data-full data-summary="Show internal/project/project.go · whole file"></pre>
+<p>Then save the minimal pair above as <code>examples/pair/project.yaml</code>. The example at the end of the tests reads it from disk.</p>
+
+<h3 id="step-08-tests">The tests</h3>
+<p>Each test writes a project in memory, usually the minimal pair with one edit, and expects exact diagnostics. <code>TestEachMistakeIsNamed</code> reads as a catalogue of what the loader refuses, and the lab above uses the same edits and messages.</p>
+<pre class="listing" data-src="08-projects/internal/project/project_test.go" data-full data-summary="Show internal/project/project_test.go · the loader's tests"></pre>
+<p>The file ends with <code>ExampleLoad</code>, which reads <code>examples/pair</code> from disk and prints it as the loader understood it. Its <code>// Output:</code> block is the minimal pair again, with every duration now a number, shown in milliseconds:</p>
+<pre class="listing" data-src="08-projects/internal/project/project_test.go" data-decl="ExampleLoad"></pre>
+<pre class="run" data-cmd="go test ./internal/project"></pre>
+
+<h3 id="step-08-check">Check it</h3>
+<pre class="run" data-cmd="go test ./..."></pre>
+<div class="recap"><small>The project module is finished</small>
+<ul>
+<li><code>project.Load(fsys)</code> reads <code>project.yaml</code> from a folder and returns a <code>*Project</code>, or an <code>*Error</code> listing every <code>Diagnostic</code>. <code>errors.Is(err, project.ErrInvalid)</code> tells an invalid project apart from a folder that could not be read.</li>
+<li>Reading is strict: unknown fields, repeated keys, values of the wrong kind and durations without units are refused with their line. Checking reports every problem with its path, in file order.</li>
+<li>Optional settings are pointers, nil when not written. Each workload's payload is encoded once, as JSON with sorted keys, in <code>Workload.JSON</code>.</li>
+</ul>
+</div>
+<div class="callout"><small>In the specification</small>
+<p>The <a href="../../spec/dendrite.html#api-project-bundle">project bundle</a> gives the minimal pair, the naming rule, the six entity types and the rule to reject unknown versions, fields, duplicate keys and invalid references before running. <a href="../../spec/dendrite.html#load-workload-editor-and-project-rows">Workload rows</a> describe a burst, and <a href="../../spec/dendrite.html#kernel-async-3">deadline budgets</a> give every call a default timeout of 1 s. The <a href="../../spec/dendrite.html#api-http-interface-outline">HTTP interface</a> says what a diagnostic carries.</p>
+<p><em>Simplified for now:</em> a project folder may also hold Go programs for its services and a layout file for the editor; this loader reads only <code>project.yaml</code>, and guest programs arrive in the second guide, <em>The isolation trial</em>. The specification leaves each type's configuration to a schema in the registry; <code>cores</code>, <code>mailbox</code> and <code>cost</code> are this guide's names. Only fixed runs are read: a continuous run needs a clock paced to the wall clock, which belongs to the browser workspace, beyond these four guides. Seed and speed are read and not used, because nothing is random yet and every run goes as fast as it can. Assertions here are point checks of five properties; the specification's windowed metrics, with operators and minimum samples, arrive in the fourth guide, <em>The failure laboratory</em>. Diagnostics carry a path, or a line when the decoder gives one; the specification adds a code and a column. One link per pair of services is this guide's rule, because the network in step 05 has one link per pair.</p>
+</div>
+<p class="runnote">Part 7 is finished: a project folder is read and checked, and no later step changes the module. Part 8 runs one.</p>
+</section>
+
+<!-- ================================================================ step 09 · part 8 · run -->
+<section id="step-09" class="chapter step" data-step="09-runs" data-part="Part 8 · run" data-title="Runs">
+<span class="stepno">Part 8 · run · Step 09</span>
+<h2 id="step-09-q">What does a run produce?</h2>
+<figure class="chartbox where" data-draw="where" data-upto="09" data-alt="The run package uses project, entity, calls, network, engine and model."></figure>
+<p>A checked project is still only a description. This part turns it into a world of services, runs the world to the project's end and writes down what happened in a <a data-term="report">report</a>. The command in Part 9 will print the report. The tests here read it directly.</p>
+
+<h3 id="step-09-why-run">Why a run apart from the world?</h3>
+<p>Step 07's world is the model: services, links and calls on one engine. It doesn't know where it came from or when to stop, and nothing in it decides whether an experiment passed. A <a data-term="run">run</a> is one experiment on a world. It builds the world from a project, schedules the project's workloads and assertions, runs the engine to the project's end and collects the results. Keeping that out of <code>entity</code> keeps the model free of files and verdicts. Keeping it out of the command means the tests, the command and any later server run a project in exactly the same way.</p>
+
+<h3 id="step-09-why-results">Which failures are results?</h3>
+<p>A run can go wrong in two very different ways. Sometimes the <em>system you modelled</em> misbehaves: a service is overloaded, a call times out, a send has no link to travel over. That is what you ran the experiment to find out, so it belongs in the report. Sometimes <em>the simulator</em> can't go on: the engine reaches its <a data-term="host-limit">limit</a> on pending events, or a handler has a bug. Then the numbers so far mean nothing, and the run must stop with an error.</p>
+<div class="scroll table" tabindex="0"><table class="versus">
+<thead><tr><th>Rule</th><th>What it costs</th></tr></thead>
+<tbody>
+<tr><td>Every failure stops the run</td><td>One refused send ends the experiment, so you can never measure how often sends are refused</td></tr>
+<tr><td>Nothing stops the run</td><td>A broken run reports numbers that look like results</td></tr>
+<tr class="chosen"><td>Outcomes of the model are counted, failures of the simulator stop the run ✓</td><td>Each kind of failure needs a decision about which side it is on</td></tr>
+</tbody></table></div>
+<p>So <code>Run</code> counts a send the network refuses, <code>network.ErrNotNeighbour</code>, and carries on. Overloads and timeouts were already outcomes of calls in steps 06 and 07. Any other error from an event stops the engine, and <code>Run</code> returns it. Part 9 gives the two kinds different <a data-term="exit-code">exit codes</a>.</p>
+
+<h3 id="step-09-why-observe">When does an assertion look?</h3>
+<p>The minimal pair asserts that B is running at 4 ms. Suppose it asserted instead that A's call has succeeded by 4 ms. Two things happen at 4 ms: A finishes processing m2, and the assertion checks. If the check ran first, it would see a pending call and fail, even though the call succeeds within the same instant. An <a data-term="assertion">assertion</a> is a statement about an instant, so it must see the whole instant. That is what the observe <a data-term="phase">phase</a>, the last of the six, is for, and <code>Run</code> schedules every check there.</p>
+<p>Move the check through the first message. At 3 ms the reply has arrived, but A has not processed it, so nothing has succeeded. At 4 ms the check sees the success, unless you make it run first.</p>
+<figure class="lab" data-figure="observe"></figure>
+<details class="checkpoint"><summary>Predict: an assertion that A has 1 pending call at 0 ms. Does it hold?</summary>
+<div><p>Yes. The workload sends m1 in the arrive phase at 0 ms, and the check runs in the observe phase of the same instant, so the call is already open. <code>TestAssertionSeesTheWholeInstant</code> checks this row, and every other row the lab shows, against a real run.</p></div>
+</details>
+
+<h3 id="step-09-report">What goes in a report?</h3>
+<p>Create the package. A report says how the run ended, how far it got, what happened to its calls and what each assertion saw.</p>
+<pre class="commands">mkdir -p internal/run</pre>
+<pre class="listing" data-src="09-runs/internal/run/run.go" data-decl="Report,Calls,Result"></pre>
+<p>Each field has a JSON tag, because Part 9 prints the report as JSON for scripts. Times are virtual nanoseconds, so a script never has to read <code>4 ms</code>. <code>Ended</code> differs from <code>Duration</code> only when a run stops early. <code>Incomplete</code> counts calls still pending when the run reached its end. Run the first message for only 3 ms and its call never settles, which is neither a success nor a failure. <code>Samples</code> is 1 once an assertion has been checked, and 0 if the run stopped before its instant. An assertion that was never checked never passes.</p>
+
+<h3 id="step-09-build">From project to world</h3>
+<p>Building follows the file: services, then links, then workloads, then assertions. Each service starts from the defaults, and the project replaces only the settings it wrote:</p>
+<pre class="listing" data-src="09-runs/internal/run/run.go" data-decl="config"></pre>
+<p>The loader accepts all six types the specification names, but step 07's registry has only <code>compute</code>. <code>build</code> turns the registry's <code>ErrType</code> into a diagnostic that wraps <code>project.ErrInvalid</code>. A project with a <code>cache</code> is refused before the first event, like any other mistake in the file. <code>Check</code> runs <code>build</code> alone, so the command can validate a project without running it:</p>
+<pre class="listing" data-src="09-runs/internal/run/run.go" data-decl="Check"></pre>
+<p>A workload row becomes one event in the arrive phase, which makes the row's calls in order, each with its own ID. A row with <code>burst: 5000</code> is still one event, and makes 5,000 calls.</p>
+<pre class="listing" data-src="09-runs/internal/run/run.go" data-decl="(*runner).workload"></pre>
+<p>Here is the rule from above, in code: a refused send is counted, logged and skipped, and any other error is returned, which stops the engine. An assertion becomes one event in the observe phase. It reads the property and records what it saw:</p>
+<pre class="listing" data-src="09-runs/internal/run/run.go" data-decl="(*runner).observe"></pre>
+<p>Every service is running, because nothing in this guide can stop one. The counting properties walk the call table and count the entity's root calls in one state, at that moment.</p>
+
+<h3 id="step-09-stop">Running to the end, or stopping early</h3>
+<pre class="listing" data-src="09-runs/internal/run/run.go" data-decl="Run"></pre>
+<p><code>Engine.Run</code> runs every event up to and including the project's duration, then stops with the clock at that instant. It checks <code>ctx</code> before every event, as step 03 built it, so cancelling <code>ctx</code> stops a run between two events, never inside one. <code>Run</code> then ends every pending call as interrupted, with step 06's <code>Interrupt</code>, and returns the report so far, marked interrupted, together with <code>ctx</code>'s error. An interrupted run proves nothing, so it never passes, whatever its assertions saw before it stopped. Part 9 connects <code>ctx</code> to Ctrl-C.</p>
+<p><code>Run</code> writes its log to an <code>io.Writer</code>. The command will pass the terminal, and the tests pass a buffer in memory.</p>
+<details class="detour" id="detour-writers"><summary><small>Go detour</small><b>io.Writer and embedding</b><span>io.Writer · bytes.Buffer · io.Discard · embedded fields · replacing one method</span></summary>
+<div class="detour-body">
+<p><code>Run</code> takes its log as an <code>io.Writer</code>, the one-method <a data-term="interface">interface</a> behind almost all output in Go. The run's tests also build a writer of their own that stops a run when it sees a line. Here is the same pattern, cut down:</p>
+<pre class="listing" data-src="detours/writers/main.go"></pre>
+<pre class="run" data-detour data-cmd="go run ./writers"></pre>
+<ul>
+<li><strong>One method makes a writer.</strong> <code>io.Writer</code> asks only for <code>Write([]byte) (int, error)</code>. The terminal (<code>os.Stdout</code>), a buffer in memory (<code>*bytes.Buffer</code>) and <code>io.Discard</code> all have it, so <code>logf</code> writes to each without knowing which it has. The command will pass <code>os.Stdout</code> to <code>Run</code>, and the tests pass a buffer.</li>
+<li><strong>Pass the buffer by pointer.</strong> <code>logf(&amp;buf, …)</code>: <code>Write</code> has a <a data-term="pointer-receiver">pointer receiver</a>, because it grows the buffer, so <code>*bytes.Buffer</code> is the writer and <code>bytes.Buffer</code> is not.</li>
+<li><strong>An embedded field brings its methods.</strong> <code>watcher</code> names <code>bytes.Buffer</code> with no field name. <code>w.Len()</code> works on it although <code>watcher</code> never declares <code>Len</code>: the 22 bytes are the logged line. See <a data-term="embedding">embedding</a>.</li>
+<li><strong>Declaring a method replaces the embedded one.</strong> <code>watcher.Write</code> notices the line, then calls <code>w.Buffer.Write</code> to store it, which is how <code>stopAt</code> in the run's tests cancels the run when it sees <code>m2 arrives at A</code>.</li>
+</ul>
+</div>
+</details>
+<p>Create <code>internal/run/run.go</code> with the whole file:</p>
+<pre class="listing" data-src="09-runs/internal/run/run.go" data-full data-summary="Show internal/run/run.go · whole file"></pre>
+
+<h3 id="step-09-tests">The tests</h3>
+<p>The tests load a project from memory and run it. One of them stops a run at a known instant. Its log writer cancels the context when it sees <code>m2 arrives at A</code>, so the engine stops before its next event, at 3 ms, while m1 is still pending.</p>
+<pre class="listing" data-src="09-runs/internal/run/run_test.go" data-full data-summary="Show internal/run/run_test.go · the run's tests"></pre>
+<p>The file ends with the first message again, now read from <code>examples/pair</code> and run by <code>Run</code>. Its log is the timeline from the start of this guide, followed by the assertion at 4 ms:</p>
+<pre class="listing" data-src="09-runs/internal/run/run_test.go" data-decl="ExampleRun"></pre>
+
+<h3 id="step-09-check">Check it</h3>
+<pre class="run" data-cmd="go test ./..."></pre>
+<div class="recap"><small>The run module is finished</small>
+<ul>
+<li><code>run.Run(ctx, project, log)</code> builds the world a project describes, runs it to the project's end and returns a <code>Report</code>: status, how far it got, what happened to the calls and what each assertion saw. Its JSON is the shape the command will print.</li>
+<li>The status is <code>passed</code> or <code>failed</code> when the run reaches its end, and <code>interrupted</code> when <code>ctx</code> is cancelled. An interrupted run returns its report so far with <code>ctx</code>'s error and never passes.</li>
+<li>A type with no handler yet is an error wrapping <code>project.ErrInvalid</code>, from <code>Run</code> or from <code>run.Check(project)</code>, which builds without running. A refused send is counted, not an error. Any other error means the simulator could not go on.</li>
+<li>Workload rows run in the arrive phase, bursts in order with one ID per request. Assertions run in the observe phase and see their whole instant.</li>
+</ul>
+</div>
+<div class="callout"><small>In the specification</small>
+<p>The <a href="../../spec/dendrite.html#workspace-interaction-details">proposed packages</a> give <code>internal/run</code> the same job: validate, build, initialise, run, dispose. The <a href="../../spec/dendrite.html#metrics-measurement-rules">measurement rules</a> keep incomplete calls apart from settled ones and fail an assertion that has too few samples, here an assertion that was never reached. <a href="../../spec/dendrite.html#kernel-world-3">Resource ownership on exit</a> closes unresolved calls when a run stops and records how far an interrupted run got. The <a href="../../spec/dendrite.html#load-capacity-and-correctness">capacity rules</a> separate a simulated rejection from the host running out of room.</p>
+<p><em>Simplified for now:</em> a report here has counts but no latency distribution, per-service metrics or kept traces; the fourth guide, <em>The failure laboratory</em>, adds windowed metrics and fuller reports. The specification also puts the resolved project, its revision and the limits in each report; this one has the duration and the seed. Every service's status is <code>running</code>, because no service can stop until crashes arrive in the fourth guide. A workload row makes all its calls in one event; the specification also allows batches of at most 256, with a check for cancellation between batches.</p>
+</div>
+<p class="runnote">Part 8 is finished: a project can be run and reported on, and no later step changes the module. Part 9 puts a command in front of it.</p>
+</section>
+
+<!-- ================================================================ step 10 · part 9 · cmd/dendrite -->
+<section id="step-10" class="chapter step" data-step="10-command" data-part="Part 9 · cmd/dendrite" data-title="The command">
+<span class="stepno">Part 9 · cmd/dendrite · Step 10</span>
+<h2 id="step-10-q">How does Dendrite talk to scripts?</h2>
+<figure class="chartbox where" data-draw="where" data-upto="10" data-alt="cmd/dendrite uses run, project and model."></figure>
+<p>So far only Go tests can run a project. This part builds the program a person types and a script calls: <code>dendrite validate DIR</code>, <code>dendrite run DIR</code> and <code>dendrite test DIR --json</code>. All the work is done already, by <code>project</code> and <code>run</code>. What is left is the conversation: what the command prints, where it prints it, and the one number it leaves behind.</p>
+
+<h3 id="step-10-why-codes">Why exit codes?</h3>
+<p>A script or a CI job cannot read <code>failed after 10 ms</code>. When a process ends, the one thing they can rely on is its <a data-term="exit-code">exit code</a>: 0 means success, and the shell's <code>&amp;&amp;</code> runs the next command only after a 0. A single "something failed" code is not enough. When an experiment fails, you change the model. When the project file is wrong, you fix the file. When Dendrite breaks, you report it or give it more room. A script can only react differently if the codes differ.</p>
+<div class="scroll table" tabindex="0"><table class="versus">
+<thead><tr><th>Rule</th><th>What it costs</th></tr></thead>
+<tbody>
+<tr><td>Print the verdict, always exit 0</td><td>CI turns green on every run, including the ones that failed</td></tr>
+<tr><td>Exit 0 or 1</td><td>A script cannot tell a failed experiment from a typo in the project</td></tr>
+<tr class="chosen"><td>One code for each kind of outcome ✓</td><td>The codes become a contract: changing one later breaks every script that reads it</td></tr>
+</tbody></table></div>
+<p>The specification gives each code one meaning:</p>
+<div class="scroll table" tabindex="0"><table>
+<thead><tr><th>Code</th><th>Meaning</th><th>Example in this step</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>Success</td><td><code>test examples/pair</code>: B is running at 4 ms</td></tr>
+<tr><td>1</td><td>The run reached its end, and an assertion failed</td><td><code>test examples/early</code>: A's call has not succeeded at 3 ms</td></tr>
+<tr><td>2</td><td>Bad usage, or a project that cannot run</td><td><code>validate examples/broken</code>: a workload calls a service that does not exist</td></tr>
+<tr><td>3</td><td>Dendrite itself failed</td><td>A burst too big for the engine's <a data-term="host-limit">limit on pending events</a></td></tr>
+<tr><td>130</td><td>Interrupted</td><td>Ctrl-C during a run, a <a data-term="signal">signal</a>: 128 + 2. Never reported as passed</td></tr>
+</tbody></table></div>
+
+<h3 id="step-10-why-streams">Why two output streams?</h3>
+<p>Results and complaints have different readers. Results go to a program, and complaints go to a person. Every process has two output streams for this, <a data-term="stdout-stderr">stdout and stderr</a>. <code>dendrite test examples/pair --json &gt; result.json</code> redirects only stdout, so the file holds one JSON report and nothing else, while a mistake in the project still reaches the screen. The rule is strict: a command that fails leaves stdout empty and explains itself on stderr. The tests check both.</p>
+
+<h3 id="step-10-why-order">Which code wins?</h3>
+<p>Sometimes two codes apply at once. Press Ctrl-C at 5 ms during <code>examples/early</code>: its assertion has already failed at 3 ms, and the run has stopped. Is that 1 or 130? An interrupted run proves nothing. The calls it cut short might have failed, or succeeded, or timed out, so its verdict can't be trusted, and it exits 130. Interruption has a second trap. When <code>ctx</code> is cancelled, <code>Run</code> returns the report so far, marked interrupted, <em>and</em> <code>ctx</code>'s error. A command that checks for errors first calls that a failure of Dendrite, exit 3.</p>
+<p>So the order of the questions decides the code. Choose what happened and follow the questions in order:</p>
+<figure class="lab" data-figure="exits"></figure>
+<details class="checkpoint"><summary>Predict: a project names a service of type <code>cache</code>, which this guide cannot build yet. Which code?</summary>
+<div><p>2. The loader accepts the type, because the specification names it, but <code>run.Check</code> refuses it before the first event with an error that wraps <code>project.ErrInvalid</code>. Nothing ran, so nothing failed: the project cannot run here, which is a reason to fix the project, not a failure of Dendrite.</p></div>
+</details>
+
+<h3 id="step-10-commands">The commands</h3>
+<p>Create the package. <code>main</code> does one thing: it calls <code>cli</code> and exits with the code <code>cli</code> returns.</p>
+<pre class="commands">mkdir -p cmd/dendrite</pre>
+<pre class="listing" data-src="10-command/cmd/dendrite/main.go"></pre>
+<p>Everything else is in <code>cli</code>, which takes the arguments, both streams and a <a data-term="context">context</a> as parameters. A test can call it with two buffers and read what each stream got, without starting a process. The context is <code>context.Background()</code> for now, which is never cancelled. Step 11 connects it to Ctrl-C.</p>
+<pre class="listing" data-src="10-command/cmd/dendrite/cli.go" data-decl="cli"></pre>
+<p>Every path through <code>cli</code> ends in one <code>return</code>, so every outcome gets its code from one place: <code>exitCode</code>, which you will write. Before that, <code>cli</code> reads the command line. Go has a package for that, but it can't read the line the way the specification writes it:</p>
+<pre class="listing" data-src="10-command/cmd/dendrite/cli.go" data-decl="parseArgs"></pre>
+<details class="detour" id="detour-flags"><summary><small>Go detour</small><b>The flag package</b><span>flag.NewFlagSet · Bool · Parse · Args · stopping at the first non-flag</span></summary>
+<div class="detour-body">
+<p>Most Go commands read their options with the standard <a data-term="flag-package"><code>flag</code> package</a>. It would read Dendrite's <code>--json</code> correctly only when it comes first. Here are four command lines, read by <code>flag</code>:</p>
+<pre class="listing" data-src="detours/flags/main.go"></pre>
+<pre class="run" data-detour data-cmd="go run ./flags"></pre>
+<ul>
+<li><strong>Declaring a flag gives you a pointer.</strong> <code>fs.Bool</code> returns a <code>*bool</code> that <code>Parse</code> fills in. Its value is only meaningful after <code>Parse</code>.</li>
+<li><strong>One dash or two.</strong> <code>-json</code> and <code>--json</code> are the same flag, the first two lines. <code>parseArgs</code> accepts both for the same reason.</li>
+<li><strong>Flags stop at the first non-flag.</strong> On the third line, <code>examples/pair</code> ends the flags, so <code>--json</code> is left over as a second argument and <code>json</code> stays false. That is the order the specification writes, <code>dendrite test DIR --json</code>, which is why <code>parseArgs</code> reads the arguments by hand.</li>
+<li><strong>An unknown flag is an error.</strong> The last line. <code>parseArgs</code> refuses unknown flags too, and <code>cli</code> turns that into exit 2.</li>
+</ul>
+</div>
+</details>
+<p>With the command line read, <code>execute</code> does the work. It loads the project from the directory with <code>os.DirFS</code>, the same <code>fs.FS</code> the loader's tests fill from memory:</p>
+<pre class="listing" data-src="10-command/cmd/dendrite/cli.go" data-decl="execute"></pre>
+<p><code>validate</code> loads the project and builds it without running it. <code>run</code> passes stdout as the log, so every event is printed as it happens, then one line for the run. <code>test</code> prints only results: one line for each assertion, then the same line for the run, or the whole report as JSON. An interrupted run still prints what it has, because the report so far shows how far it got.</p>
+<p>When something went wrong, <code>explain</code> tells the person on stderr. A project's problems get a line each, starting with the file's path, as a compiler's do, so an editor can jump to the file:</p>
+<pre class="listing" data-src="10-command/cmd/dendrite/cli.go" data-decl="explain"></pre>
+<p>Create <code>cmd/dendrite/cli.go</code> with the whole file:</p>
+<pre class="listing" data-src="10-command/cmd/dendrite/cli.go" data-full data-summary="Show cmd/dendrite/cli.go · whole file"></pre>
+<p>Two more examples sit beside <code>examples/pair</code>. Each changes one thing in the minimal pair, and a comment at the top says what. <code>examples/early</code> asserts the success too early:</p>
+<pre class="listing" data-src="10-command/examples/early/project.yaml"></pre>
+<p><code>examples/broken</code> has two mistakes, and both are reported:</p>
+<pre class="listing" data-src="10-command/examples/broken/project.yaml"></pre>
+
+<div class="exercise" id="step-10-turn"><small>★ Your turn</small>
+<h3 id="step-10-exitcode">Write <code>exitCode</code></h3>
+<p>Create <code>cmd/dendrite/exit.go</code> with the exit codes and an empty <code>exitCode</code>, then fill in its body: given what a command produced, return the code a script reads. About ten lines. The order of the questions is the whole decision.</p>
+<pre class="listing" data-src="10-command/_gaps/cmd/dendrite/exit.go"></pre>
+<p>Add the tests, run them and watch them fail. <code>TestExitCodes</code> gives <code>exitCode</code> each thing a command can produce. The others run <code>cli</code> on the examples, as a script would, and check the code and what each stream got.</p>
+<pre class="listing" data-src="10-command/cmd/dendrite/cli_test.go" data-full data-summary="Show cmd/dendrite/cli_test.go · the command's tests"></pre>
+<pre class="run" data-cmd="go test ./cmd/dendrite" data-gaps></pre>
+<p>In <code>TestExitCodes</code> every case fails except the two that should exit 0, and each message names the rule it checks. The tests that run a project fail too, because every command now exits 0. <code>TestUsage</code> passes: <code>cli</code> returns <code>exitUsage</code> itself for a bad command line, before any project is loaded.</p>
+<details><summary>Hint 1 · the shape</summary><p>One <code>switch</code> with no condition, its cases in the order of the lab's questions, and <code>return exitOK</code> after it. Each case reads either <code>rep.Status</code> or <code>err</code>, never both.</p></details>
+<details><summary>Hint 2 · common mistakes</summary><p>Checking <code>err != nil</code> first turns every interrupted run into exit 3, because <code>Run</code> returns <code>ctx</code>'s error with the interrupted report: the <code>interrupted</code> case in <code>TestExitCodes</code> fails. Comparing <code>err == project.ErrInvalid</code> misses every real project error, because the loader returns a <code>*project.Error</code> that wraps the sentinel: the <code>invalid project</code> case gets 3. Reading only the report gives 0 for an engine failure, whose report is empty: the <code>engine limit</code> case. Counting failed assertions before the status makes the <code>interrupted after a failed assertion</code> case exit 1.</p></details>
+<details><summary>Hint 3 · the invalid project</summary><p><code>case errors.Is(err, project.ErrInvalid): return exitUsage</code>. <code>errors.Is</code> follows each error's <code>Unwrap</code> until it finds the sentinel, as the <a data-term="error-value">error values</a> detour shows. It also returns false for a nil error, so this case can come before <code>err != nil</code>.</p></details>
+<details><summary>Solution, and why it works</summary>
+<pre class="listing" data-src="10-command/cmd/dendrite/exit.go" data-decl="exitCode"></pre>
+<p>Each question rules out the ones after it. An interrupted run has a status and an error, so its status is read first. Once interruption is ruled out, any error means there are no results: either the project could not run, which the user fixes, or Dendrite failed, which the user reports. Only then can the report's status be trusted, and a run that reached its end failed or passed. A report with no status, from <code>validate</code>, falls through to 0.</p>
+<p>When would you do it differently? A program with many kinds of failure might attach the code to the error itself, as a type such as <code>exitError{code int}</code>, so whoever detects a failure also chooses its code. That spreads the codes through the program. Five codes with one meaning each fit in one function that a reader can check at a glance.</p>
+</details>
+</div>
+
+<h3 id="step-10-check">Check it</h3>
+<pre class="run" data-cmd="go test ./..."></pre>
+<p>Now use the command as a person would. A broken project explains itself on stderr, with every problem it has:</p>
+<pre class="run" data-cmd="go run ./cmd/dendrite validate examples/broken"></pre>
+<p>The last line, <code>exit status 2</code>, is printed by <code>go run</code>, which reports the code your program returned. A built binary prints only its own lines. <code>echo $?</code> shows the code. <code>run</code> prints the first message's timeline, now read from a file, then one line for the run:</p>
+<pre class="run" data-cmd="go run ./cmd/dendrite run examples/pair"></pre>
+<p><code>test</code> prints only what the run proved. The assertion at 3 ms fails, so the command exits 1 although the call succeeded:</p>
+<pre class="run" data-cmd="go run ./cmd/dendrite test examples/early"></pre>
+<p>With <code>--json</code>, stdout is one report a script can parse. Times are virtual nanoseconds: 4,000,000 is 4 ms.</p>
+<pre class="run" data-cmd="go run ./cmd/dendrite test examples/pair --json"></pre>
+<div class="callout"><small>In the specification</small>
+<p>The <a href="../../spec/dendrite.html#api-cli">CLI section</a> defines the three commands, the five exit codes and the rule that diagnostics go to stderr. It adds the rule that step 11 completes: never report an interrupted test as passed.</p>
+<p><em>Simplified for now:</em> <code>validate</code> checks the project and builds the world, but there is no guest code to compile until the second guide, <em>The isolation trial</em>. The specification's <code>run</code> paces a run to the wall clock and runs until it is stopped; here every project has a fixed end, and <code>run</code> goes as fast as <code>test</code>, ignoring the project's <code>speed</code>. Pacing belongs to the browser workspace, which these guides leave out. A report has counts, not the specification's full results; the fourth guide, <em>The failure laboratory</em>, adds windowed metrics.</p>
+</div>
+<p class="runnote">Part 9 continues in step 11. The command works, but Ctrl-C still kills the process outright: no report, no exit 130.</p>
+</section>
+
+<!-- ================================================================ step 11 · part 9 · cmd/dendrite -->
+<section id="step-11" class="chapter step" data-step="11-interrupt" data-part="Part 9 · cmd/dendrite" data-title="Ctrl-C">
+<span class="stepno">Part 9 · cmd/dendrite · Step 11</span>
+<h2 id="step-11-q">What happens on Ctrl-C?</h2>
+<figure class="chartbox where" data-draw="where" data-upto="11" data-alt="cmd/dendrite, finished in this step, uses run, project and model."></figure>
+<p>A run can take a while, and you may want it to stop. Right now Ctrl-C works, in a way: it kills the process. This step makes Ctrl-C stop a run cleanly, so the command still reports what the run did and exits 130. That finishes the command.</p>
+
+<h3 id="step-11-why">Why not just let Ctrl-C kill it?</h3>
+<p>Ctrl-C makes the terminal send the process a <a data-term="signal">signal</a>, SIGINT. A program that does not catch it is killed where it stands. For Dendrite that loses everything the run knew. <code>test --json</code> writes its report only when the run ends, so a script reading stdout gets nothing. <code>run</code> stops in the middle of its log, perhaps halfway through a line. The calls still open are never ended, so nothing says how many there were. The shell does show 130, but only because the operating system reports a process killed by signal 2 that way.</p>
+<div class="scroll table" tabindex="0"><table class="versus">
+<thead><tr><th>On Ctrl-C</th><th>What it costs</th></tr></thead>
+<tbody>
+<tr><td>Let the default kill the process</td><td>No report, a log cut off anywhere, open calls never counted</td></tr>
+<tr><td>Catch it and call <code>os.Exit(130)</code></td><td>The same, and the exit can come halfway through an event</td></tr>
+<tr class="chosen"><td>Catch it, cancel the run's context, stop before the next event ✓</td><td>The run stops only between events, so a long event delays it; a second Ctrl-C quits at once</td></tr>
+</tbody></table></div>
+
+<h3 id="step-11-why-cancel">Why does the handler only cancel?</h3>
+<p>Go delivers a caught signal on a channel, and something must be waiting on that channel while the loop runs. That something is a second <a data-term="goroutine">goroutine</a>. It runs at the same time as the loop, so it must not touch the world. If it ended the open calls itself, it could do so while the loop was settling one of them: two goroutines changing the same table at once, a <a data-term="data-race">data race</a>. Step 03 gave the world <a data-term="one-owner">one owner</a>, the loop, and that rule still holds.</p>
+<p>So the signal goroutine does one thing that is safe from any goroutine: it cancels a context. The loop already checks that context before every event, as step 03 built it. When it sees the cancellation, it stops, and <code>Run</code>, still on the loop's goroutine, ends the open calls and writes the report. Follow one Ctrl-C through the two goroutines, as <code>TestCtrlCStopsTheRun</code> sends it during a 5,000-request burst:</p>
+<figure class="lab" data-figure="ctrlc"></figure>
+<details class="checkpoint"><summary>Predict: Ctrl-C arrives while the burst row is sending its requests. How many of the 5,000 calls are open when the run stops?</summary>
+<div><p>All 5,000. The row is one event, and the loop checks the context only between events, so the row finishes first. The run stops before anything else happens at 0 ms, and every call ends as interrupted: <code>interrupted after 0 ms: 0 of 5000 calls succeeded, 5000 in flight at most</code>. A run never stops inside an event, which is what keeps the world consistent. It also means one huge event delays the stop, which is one reason the specification allows a burst to be split into batches, with a check between them.</p></div>
+</details>
+
+<h3 id="step-11-code">Catching Ctrl-C</h3>
+<p>Add <code>interrupt.go</code> beside <code>cli.go</code>:</p>
+<pre class="listing" data-src="11-interrupt/cmd/dendrite/interrupt.go"></pre>
+<p>The order inside the <code>case</code> matters. <code>signal.Stop</code> comes first, so a second Ctrl-C is no longer caught and ends the process at once: the way out if a run seems stuck. <code>cancel</code> comes before the line on stderr, so whoever reads that line knows the run has already been told to stop. The tests rely on that. The second <code>case</code> lets the goroutine end when the command finishes without a Ctrl-C.</p>
+<p>Then replace <code>main</code> in <code>main.go</code>, and add a line to the package comment:</p>
+<pre class="listing" data-src="11-interrupt/cmd/dendrite/main.go" data-decl="main"></pre>
+<p><code>stop</code> is called before <code>os.Exit</code>, not deferred: <code>os.Exit</code> ends the process without running deferred calls. <code>cli</code> is unchanged. It already took a context, and step 10's <code>exitCode</code> already turns an interrupted report into 130.</p>
+<details class="detour" id="detour-signals"><summary><small>Go detour</small><b>Signals and goroutines</b><span>os/signal · Notify · Stop · a goroutine · channels · cancelling a context</span></summary>
+<div class="detour-body">
+<p>A program catches a signal by asking Go to deliver it on a channel, and something has to wait on that channel while the main work goes on. Here is the same pattern as <code>interruptible</code>, with a program that sends Ctrl-C to itself so its output is the same on every run:</p>
+<pre class="listing" data-src="detours/signals/main.go"></pre>
+<pre class="run" data-detour data-cmd="go run ./signals"></pre>
+<ul>
+<li><strong><code>signal.Notify</code> turns a signal into a value on a channel.</strong> Without it, SIGINT kills the program. The channel has room for one value because Go never waits to deliver a signal: if nobody is ready and there is no room, the signal is dropped.</li>
+<li><strong><code>go func() { … }()</code> starts a <a data-term="goroutine">goroutine</a>.</strong> It runs alongside <code>main</code> and blocks on <code>&lt;-sigs</code> until the signal comes. It prints its line while the loop is still inside step 2.</li>
+<li><strong>The loop stops between steps, never inside one.</strong> <code>loop: step 2 still finishes</code> comes after the cancel, and the loop stops before step 3, as the engine stops before its next event.</li>
+<li><strong>The goroutine changes only the context.</strong> A context is safe to cancel from any goroutine. The loop's own state is touched by the loop alone, the <a data-term="one-owner">one-owner</a> rule.</li>
+<li><strong><code>signal.Stop</code> undoes <code>Notify</code>.</strong> Once no channel wants SIGINT, the default comes back and the next one ends the program. <code>TestSecondCtrlCQuits</code> shows that on the real command.</li>
+</ul>
+</div>
+</details>
+
+<h3 id="step-11-tests">Testing a real Ctrl-C</h3>
+<p>Step 10's tests call <code>cli</code> with a cancelled context, but that skips the signal and the goroutine. To test them, a test must start the command as a process of its own and send it a real SIGINT. Two things make that reliable.</p>
+<ul>
+<li><strong>The test binary plays the command.</strong> <code>TestMain</code> runs before any test. When the variable <code>DENDRITE_MAIN</code> is set, it runs <code>main</code> instead of the tests. A test starts its own binary, <code>os.Args[0]</code>, with that variable set and the arguments <code>run DIR</code>. Nothing has to be built first.</li>
+<li><strong>The run can't finish before the signal lands.</strong> The project's burst prints far more than a pipe holds. The test reads one line, sends SIGINT and stops reading. Once the pipe is full, the loop waits inside its event. The test then waits for the handler's line on stderr, which comes after <code>cancel</code>. Only then does it read the rest. Without that handshake the test would depend on timing.</li>
+</ul>
+<pre class="listing" data-src="11-interrupt/cmd/dendrite/interrupt_test.go" data-full data-summary="Show cmd/dendrite/interrupt_test.go · two real Ctrl-Cs"></pre>
+<p>The first line of the file, <code>//go:build unix</code>, builds these tests only on Unix-like systems such as Linux and macOS. Windows cannot send <code>os.Interrupt</code> to another process.</p>
+
+<h3 id="step-11-check">Check it</h3>
+<pre class="run" data-cmd="go test -race -run Ctrl -v ./cmd/dendrite"></pre>
+<pre class="run" data-cmd="go test ./..."></pre>
+<p>To try it by hand, build the command and give it something long to do. Run the burst test project from <code>interrupt_test.go</code>, press Ctrl-C, then type <code>echo $?</code>. The last line on stdout is the summary above, and the code is 130.</p>
+<div class="recap"><small>The command is finished</small>
+<ul>
+<li><code>dendrite validate DIR</code> loads and builds a project without running it. <code>dendrite run DIR</code> prints every event, then one line for the run. <code>dendrite test DIR [--json]</code> prints what the run proved, or the whole report as JSON.</li>
+<li>Exit codes: 0 passed, 1 an assertion failed, 2 bad usage or a project that cannot run, 3 Dendrite itself failed, 130 interrupted. Interruption is checked first.</li>
+<li>Results go to stdout and diagnostics to stderr. A failing command leaves stdout empty, except an interrupted run, which still prints its report.</li>
+<li>The first Ctrl-C cancels the run's context, and the run stops before its next event, ends its open calls and reports. A second Ctrl-C ends the process at once.</li>
+</ul>
+</div>
+<div class="callout"><small>In the specification</small>
+<p>The <a href="../../spec/dendrite.html#api-cli">CLI section</a> asks for exit 130 on interruption and says never to report an interrupted test as passed. <a href="../../spec/dendrite.html#kernel-scheduler-2">Loop and cancellation</a> checks cancellation between events, and <a href="../../spec/dendrite.html#kernel-world-3">resource ownership on exit</a> closes unresolved calls as unfinished for the report.</p>
+<p><em>Simplified for now:</em> the specification lets a large workload row emit its requests in batches of at most 256, checking for cancellation between batches, so a stop never waits for a whole burst. Here a row is one event. Only Ctrl-C is caught; SIGTERM, which a service manager sends, still kills the process. On Windows the command catches Ctrl-C, but these tests do not build there.</p>
+</div>
+<p class="runnote">Part 9 is finished: the command is done, and no later step changes it. Part 10 adds no packages, only evidence that the whole program keeps its promises.</p>
+</section>
+
+<!-- ================================================================ step 12 · part 10 · evidence -->
+<section id="step-12" class="chapter step" data-step="12-burst" data-part="Part 10 · evidence" data-title="A burst of 5,000">
+<span class="stepno">Part 10 · evidence · Step 12</span>
+<h2 id="step-12-q">How many requests are in flight at once?</h2>
+<figure class="chartbox where" data-draw="where" data-upto="12" data-alt="Every package is built. This part adds example projects and tests only."></figure>
+<p>Every package is finished. This last part adds no code to any of them, only example projects and tests that check what the whole program does. This step answers the native path's question about load: when one service sends another 5,000 requests at once, how many calls are open together, and where do they all go?</p>
+
+<h3 id="step-12-why-inflight">What does "in flight" mean?</h3>
+<p>A call is <a data-term="in-flight">in flight</a> from the moment it is accepted until it ends, whatever it is doing meanwhile: crossing a link, waiting in a mailbox or being processed. It is not the same as being worked on. B has one core, so it works on one request at a time, but thousands can be in flight. What in flight measures is what the simulator must hold. Each open call is a row in the table of calls and a deadline waiting in the event queue, so the peak says whether a run fits in your machine's memory and within the engine's <a data-term="host-limit">limits</a>.</p>
+
+<h3 id="step-12-why-burst">Why a burst?</h3>
+<p>How many calls are in flight depends on how fast they arrive and how long each one takes. In a steady flow, 5,000 calls a second that each take 100 ms keep about 500 in flight. Holding 5,000 in flight at that speed would take 50,000 calls a second. The design gives this arithmetic and then warns that a burst behaves differently.</p>
+<div class="scroll table" tabindex="0"><table class="versus">
+<thead><tr><th>To put 5,000 calls in flight</th><th>What it costs</th></tr></thead>
+<tbody>
+<tr><td>A steady rate</td><td>About 50,000 calls a second at 100 ms each, and workload modes this guide does not have</td></tr>
+<tr><td>Slow calls</td><td>Long links or slow services, and a run that takes a long virtual time to fill up</td></tr>
+<tr class="chosen"><td>A <a data-term="burst">burst</a>: 5,000 requests at the same instant ✓</td><td>One workload row puts all 5,000 in flight at 0 ms; what follows is a sudden rush, not a steady state</td></tr>
+</tbody></table></div>
+
+<h3 id="step-12-burst">The burst</h3>
+<p>Add two examples. The first is the minimal pair with one workload row changed: <code>burst: 5000</code> and a 2 s timeout. Its assertion checks that all 5,000 calls are pending at 0 ms.</p>
+<pre class="commands">mkdir -p examples/burst examples/roomy</pre>
+<pre class="listing" data-src="12-burst/examples/burst/project.yaml"></pre>
+<p>A flow mapping in YAML can continue on the next line, so the long row is split in two.</p>
+<details class="checkpoint"><summary>Predict: B has one core, 1 ms of work per request and room for 100 waiting. How many of the 5,000 calls succeed?</summary>
+<div><p>None. B takes 101: one on its core, 100 in its mailbox. It turns the other 4,899 away at once, each with a failure answer, and they reach A at 2 ms. A also has one core and spends 1 ms on every answer, failures included, in the order they arrived. So A works through failures, one each millisecond, while B's 101 replies wait behind them. At 2 s, 1,997 calls have failed, and every other call times out, the 101 that B answered among them.</p></div>
+</details>
+<pre class="run" data-cmd="go run ./cmd/dendrite test examples/burst"></pre>
+<p>The assertion holds: 5,000 calls in flight at 0 ms. Not one call succeeded, and the command exits 0, because the assertion is all the project asked about. Follow the calls through the run, then give B room for every request:</p>
+<figure class="lab" data-figure="burst" data-record="go run ./cmd/dendrite test examples/burst --json; go run ./cmd/dendrite test examples/roomy --json"></figure>
+
+<h3 id="step-12-roomy">More room</h3>
+<p>The second example changes one thing: B's mailbox holds 6,000.</p>
+<pre class="listing" data-src="12-burst/examples/roomy/project.yaml"></pre>
+<pre class="run" data-cmd="go run ./cmd/dendrite test examples/roomy"></pre>
+<p>Now B refuses nothing, and 1,996 calls succeed. B finishes one request each millisecond and A finishes each reply 2 ms later, from 4 ms to 1,999 ms. The 2 s deadline ends the other 3,004. Room in B's mailbox turned fast failures into slow successes and timeouts. Neither run settles a single call after 2 s, because every call has the same deadline. Both reach the same peak, 5,000, because the peak is set by the burst, not by how B copes with it.</p>
+<p>Both runs also do work that helps nobody. With room for all, B keeps serving requests until 5,001 ms, and its 3,003 later replies are dropped when they reach A. With the default mailbox, A spends until 5,002 ms on answers whose calls have already timed out, and the report counts them as wasted: 3,003.</p>
+<div class="side"><small>On the side · where this guide differs from the specification</small>
+<p>The specification removes an answer from the queue when its call's deadline passes while it waits for a core, and lets one that is already running finish without effect. Since step 06, this guide runs every answer that passed <code>Check</code> on arrival, and counts the wasted work when it finishes. The burst is where the difference shows. Under the specification's rule, A's queue would empty at 2 s and A's core would rest. Only the answer A was working on at 2 s would be wasted, not 3,003. The numbers of successes, failures and timeouts would not change, because nothing settles after the deadline either way. That is a prediction from the rule, not a run: the fourth guide, <em>The failure laboratory</em>, adds the rule along with stale completions.</p>
+</div>
+
+<h3 id="step-12-tests">The tests</h3>
+<p>Add <code>examples/examples_test.go</code>. It runs both examples and checks every number this step gives, so a change anywhere in the program that moves one of them fails a test. <code>TestCallsOverTime</code> replaces the project's assertions with its own, checking A's calls at each instant the lab shows.</p>
+<pre class="listing" data-src="12-burst/examples/examples_test.go" data-full data-summary="Show examples/examples_test.go · the burst's numbers"></pre>
+<p>The folder holds only a test file, which is enough for <code>go test</code>. Its package, <code>examples_test</code>, uses <code>project</code> and <code>run</code> as the command does. One line deserves a second look: <code>report</code> takes an <code>io.Writer</code>, not a <code>*bytes.Buffer</code>. A nil <code>*bytes.Buffer</code> stored in an <a data-term="interface">interface</a> makes an interface that is not nil, so <code>Run</code> would try to write to it and panic.</p>
+
+<h3 id="step-12-check">Check it</h3>
+<pre class="run" data-cmd="go test -v ./examples"></pre>
+<pre class="run" data-cmd="go test ./..."></pre>
+<div class="callout"><small>In the specification</small>
+<p><a href="../../spec/dendrite.html#load-what-to-measure">What to measure</a> defines concurrent requests as accepted root calls awaiting an outcome, gives the steady-flow arithmetic and asks that every attempt be accounted for. The <a href="../../spec/dendrite.html#load-workload-editor-and-project-rows">workload rows</a> include bursts with a timeout, as here. <a href="../../spec/dendrite.html#kernel-calls-2">Settlement and deadlines</a> has the rule for queued answers that this guide simplifies, and <a href="../../spec/dendrite.html#load-capacity-and-correctness">capacity and correctness</a> separates a simulated rejection, such as B's full mailbox, from the host running out of room.</p>
+<p><em>Simplified for now:</em> the specification's load experiment holds 5,000 calls through a load balancer and four servers with a cache and a database; the third guide, <em>The application path</em>, builds those services. Rates, steps and windowed measurements of load arrive in the fourth guide. The report here counts outcomes but keeps no latency distribution.</p>
+</div>
+<p class="runnote">One step is left: tests that build the real command and hold the native path to every promise it made.</p>
+</section>
+
+<!-- ================================================================ step 13 · part 10 · evidence -->
+<section id="step-13" class="chapter step" data-step="13-acceptance" data-part="Part 10 · evidence" data-title="Acceptance">
+<span class="stepno">Part 10 · evidence · Step 13</span>
+<h2 id="step-13-q">Does the native path do what it promised?</h2>
+<figure class="chartbox where" data-draw="where" data-upto="13" data-alt="The finished program: nine packages, each built in its own part."></figure>
+<p>Every package has its own tests, and each one tests its piece with the others held still. None of them runs the program the way you do: build it, point it at a folder, read what it prints and the code it leaves behind. This last step does, once for each promise the native path made.</p>
+
+<h3 id="step-13-why">Why test the built program?</h3>
+<p>Package tests call functions. They can all pass while <code>main</code> forgets to catch Ctrl-C, or the command reads <code>--json</code> wrongly, or an error goes to stdout and breaks a script's JSON. Those are mistakes in how the pieces are joined, and only the joined program shows them. An <a data-term="acceptance-test">acceptance test</a> runs the program itself.</p>
+<div class="scroll table" tabindex="0"><table class="versus">
+<thead><tr><th>Evidence</th><th>What it costs</th></tr></thead>
+<tbody>
+<tr><td>Package tests only</td><td>Fast and precise, but blind to how the program is put together</td></tr>
+<tr><td>Trying the command by hand</td><td>Slow, forgotten after the first time, and it proves nothing to anyone else</td></tr>
+<tr class="chosen"><td>Tests that build the command and run it ✓</td><td>A build per test run, about a second, and a failure says less about where the fault is. So keep them few: one for each promise</td></tr>
+</tbody></table></div>
+
+<h3 id="step-13-promises">The promises</h3>
+<div class="scroll table" tabindex="0"><table>
+<thead><tr><th>Promise</th><th>Test</th><th>How it checks</th></tr></thead>
+<tbody>
+<tr><td>The first message keeps its timeline, and its call succeeds at 4 ms</td><td><code>TestFirstMessage</code></td><td><code>run examples/pair</code> prints the timeline from the start of this guide, line for line</td></tr>
+<tr><td>With 3 ms links, the call succeeds at 8 ms</td><td><code>TestLongerLinks</code></td><td>The pair with one edit: <code>latency: 3ms</code></td></tr>
+<tr><td>Without a workload, nothing is sent</td><td><code>TestNoWorkloadNoMessages</code></td><td>The pair with <code>workloads: []</code> prints only its assertion and summary</td></tr>
+<tr><td>A send to a service with no link is refused</td><td><code>TestUnconnectedSendIsRefused</code></td><td>A calls a third service, C. The log says so, and the report counts 1 refused and 0 started</td></tr>
+<tr><td>Exit codes 0, 1, 2 and 3 each happen when they should</td><td><code>TestExitCodes</code></td><td>The examples from step 10, no arguments, and a burst too big for the engine</td></tr>
+<tr><td>Ctrl-C stops a run, which reports and exits 130</td><td><code>TestCtrlCExits130</code></td><td>Step 11's handshake, on the built command</td></tr>
+<tr><td>A burst of 5,000 puts 5,000 calls in flight, and the report says so</td><td><code>TestBurstPeak</code></td><td><code>test examples/burst --json</code></td></tr>
+</tbody></table></div>
+
+<h3 id="step-13-tests">The acceptance tests</h3>
+<p>Create the folder and the file:</p>
+<pre class="commands">mkdir -p acceptance</pre>
+<pre class="listing" data-src="13-acceptance/acceptance/acceptance_test.go" data-full data-summary="Show acceptance/acceptance_test.go · one test for each promise"></pre>
+<p><code>TestMain</code> builds the command once into a temporary folder, runs every test against that binary and removes the folder. Each test then runs the binary as a script would: a project folder in, an exit code and two streams out.</p>
+<pre class="listing" data-src="13-acceptance/acceptance/acceptance_test.go" data-decl="TestMain"></pre>
+<p>Most promises need a project slightly different from an example. <code>pair</code> copies the minimal pair into a folder of the test's own, with edits, and fails if an edit doesn't match exactly once, so a change to the example can't quietly turn a test into a test of nothing. Exit 3 needs Dendrite itself to fail. A burst of 300,000 requests does it: every open call keeps at least two events waiting, so the engine passes its <a data-term="host-limit">limit of 500,000 pending events</a> while the burst is still sending. That is a host limit, not a simulated failure, so nothing about the model is reported:</p>
+<pre class="listing" data-src="13-acceptance/acceptance/acceptance_test.go" data-decl="TestExitCodes"></pre>
+
+<h3 id="step-13-check">Check it</h3>
+<pre class="run" data-cmd="go test -v ./acceptance"></pre>
+<pre class="run" data-cmd="go test ./..."></pre>
+
+<h3 id="step-13-done">What you have built</h3>
+<p>Your repository now holds the native path: nine packages, each built in its own part and finished there, and a command on top. A project file describes services, links, workloads and assertions. <code>dendrite</code> checks it, runs it in virtual time on one loop, and explains the result. The timeline line by line, with <code>run</code>. What it proved, with <code>test</code>. And with its exit code, for a script.</p>
+<div class="scroll table" tabindex="0"><table>
+<thead><tr><th>Package</th><th>What it gives the rest</th></tr></thead>
+<tbody>
+<tr><td><code>model</code></td><td>Virtual time as whole nanoseconds, with checked arithmetic</td></tr>
+<tr><td><code>engine</code></td><td>Events in a total order of time, phase and sequence, run one at a time on one loop, with limits and cancellation</td></tr>
+<tr><td><code>resources</code></td><td>Cores and a FIFO mailbox: who works now, who waits, who is turned away</td></tr>
+<tr><td><code>network</code></td><td>Links between neighbours, with latency and bandwidth</td></tr>
+<tr><td><code>calls</code></td><td>Calls that end exactly once, by answer, failure, deadline or interruption</td></tr>
+<tr><td><code>entity</code></td><td>Services that run handlers on their cores and answer over the network</td></tr>
+<tr><td><code>project</code></td><td>A project file read strictly, with every mistake reported before anything runs</td></tr>
+<tr><td><code>run</code></td><td>One experiment: build, run to the end or to Ctrl-C, report</td></tr>
+<tr><td><code>cmd/dendrite</code></td><td>Three commands, two streams, five exit codes and a clean Ctrl-C</td></tr>
+</tbody></table></div>
+<h3 id="step-13-next">The next experiment</h3>
+<p>Go back to the burst. Give its calls 10 s instead of 2 s, and before you run it, predict from step 12's timeline how many calls succeed, how many fail, and when A's core falls idle. Then put the timeout back and give A two cores instead (<code>config: {cores: 2}</code>), and predict again. In each case, say which event in the timeline your prediction rests on, and use <code>dendrite run</code> to find it when the report disagrees.</p>
+<div class="callout"><small>In the specification</small>
+<p>The <a href="../../spec/dendrite.html#load-release-evidence">release evidence</a> for load and the <a href="../../spec/dendrite.html#api-cli">CLI section</a> set out what must be shown before a version is trusted. The milestone this guide builds asks for the first message's timeline, unconnected sends that fail, and a recorded peak for a 5,000-request burst. The tests above check each one, plus the exit codes and Ctrl-C.</p>
+<p><em>Simplified for now:</em> the specification's evidence also asks for repeated runs and measurements of the host, such as memory and how fast virtual time passes. Those belong with the larger experiments of the third and fourth guides.</p>
+</div>
+<p class="runnote">The native path is finished. The second guide, <em>The isolation trial</em>, runs handlers as WebAssembly and stops one that misbehaves without harming the rest. It starts from the tree you have now. <a href="../index.html#the-guides">All the guides</a>.</p>
 </section>
 
 <section id="glossary" class="chapter" data-title="Words used in this guide">

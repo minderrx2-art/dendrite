@@ -1,0 +1,15 @@
+# The minimal pair with two mistakes. Both are reported, and nothing runs:
+# the workload calls a service that does not exist, and the assertion is
+# after the run ends.
+version: 1
+run: {mode: fixed, duration: 10ms, seed: 42, speed: 1}
+entities:
+  - {id: A, type: compute}
+  - {id: B, type: compute}
+links:
+  - {id: ab, from: A, to: B, latency: 1ms}
+workloads:
+  - {at: 0ms, from: A, to: C, op: echo, payload: {text: hello}}
+scenario: []
+assertions:
+  - {entity: B, at: 12ms, property: status, expected: running}

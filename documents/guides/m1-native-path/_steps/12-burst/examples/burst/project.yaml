@@ -1,0 +1,16 @@
+# 5,000 requests from A to B at the same instant, each with 2 s to be
+# answered. Both services have the defaults: one core, 1 ms of work per
+# message and a mailbox of 100.
+version: 1
+run: {mode: fixed, duration: 10s, seed: 42, speed: 1}
+entities:
+  - {id: A, type: compute}
+  - {id: B, type: compute}
+links:
+  - {id: ab, from: A, to: B, latency: 1ms}
+workloads:
+  - {at: 0ms, from: A, to: B, op: echo, payload: {text: hello},
+     timeout: 2s, burst: 5000}
+scenario: []
+assertions:
+  - {entity: A, at: 0ms, property: pending, expected: 5000}

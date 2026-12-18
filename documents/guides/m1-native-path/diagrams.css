@@ -248,3 +248,64 @@
   .lab .tableview summary,.chartbox .tableview summary {display:none}
   .pkg-graph {height:384px}
 }
+/* Step 08 · the project loader */
+.loader {display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;align-items:start}
+.yaml-file {margin:0;padding:8px 0 8px 2.6em;background:#0b1a2c;border-radius:8px;font:13px/1.6 var(--mono);color:var(--quiet);overflow-x:auto}
+.yaml-file li {padding-right:10px;white-space:pre}
+.yaml-file li::marker {color:#5c7897}
+.yaml-file code {font:inherit;color:inherit;background:none;padding:0}
+.yaml-file .bad {background:#4a2030;color:var(--text);box-shadow:inset 3px 0 var(--red)}
+.yaml-file .changed {background:#183a52;color:var(--text);box-shadow:inset 3px 0 var(--ice)}
+.stages>div {display:grid;grid-template-columns:1.6em 1fr;gap:2px 8px;padding:9px 0;border-top:1px solid var(--rule);font-size:14px}
+.stages>div:first-child {border-top:0;padding-top:0}
+.stages>div.now>b:nth-child(2) {color:var(--orange)}
+.stages>div.later {color:var(--quiet)}
+.stages>div>b:first-child {grid-column:1;grid-row:1}
+.stages>div>b:nth-child(2) {grid-column:2;grid-row:1}
+.stages span {grid-column:2;grid-row:2;overflow-wrap:anywhere}
+.stages .pass {color:var(--mint)}
+.stages .fail {color:var(--red)}
+.stages .notrun {color:var(--quiet)}
+@container (max-width:675px) {
+  .loader {grid-template-columns:1fr;gap:12px}
+  .yaml-file {font-size:12px}
+}
+/* Step 09 · the observe phase */
+.race>div.now>b {color:var(--orange)}
+.race>div.later {color:var(--quiet)}
+.check-read {margin-top:12px;padding:9px 12px;background:var(--panel);border-radius:8px;font-size:14px}
+.check-read .success {color:var(--mint)}
+.check-read .failure {color:var(--red)}
+/* Step 10 · exit codes */
+.produced {padding:10px 12px;background:#0b1a2c;border-radius:8px;font-size:14px}
+.produced .pairs {display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;margin:8px 0}
+.produced .pairs span {color:var(--quiet)}
+.produced .pairs code {overflow-wrap:anywhere}
+.produced p {margin:0;color:var(--quiet)}
+/* Step 11 · Ctrl-C on two goroutines */
+.lanes {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 12px;font-size:14px}
+.lane-heads {display:contents}
+.lane-heads b {padding-bottom:6px;border-bottom:2px solid var(--rule);color:var(--quiet)}
+.lane-heads b.now {color:var(--orange);border-color:var(--orange)}
+.lane-row {grid-column:var(--lane);grid-row:var(--row);padding:7px 10px;background:#0b1a2c;border-radius:8px}
+.lane-row b {display:block}
+.lane-row span {display:block;margin-top:2px;overflow-wrap:anywhere}
+.lane-row small {display:none}
+.lane-row.now {box-shadow:inset 3px 0 var(--orange)}
+.lane-row.now b {color:var(--orange)}
+.lane-row.later {color:var(--quiet);background:none;border:1px dashed var(--rule)}
+@container (max-width:675px) {
+  .lanes {grid-template-columns:1fr}
+  .lane-heads {display:none}
+  .lane-row {grid-column:1;grid-row:auto}
+  .lane-row small {display:block;color:var(--quiet);margin-top:2px}
+}
+/* Step 12 · the burst */
+.callbar {display:flex;height:26px;margin:10px 0;border-radius:6px;overflow:hidden;background:#0b1a2c}
+.callbar span {display:block;height:100%}
+.callbar .pending, .callkey .pending i {background:var(--ice)}
+.callbar .succeeded, .callkey .succeeded i {background:var(--mint)}
+.callbar .failed, .callkey .failed i {background:var(--red)}
+.callbar .timedout, .callkey .timedout i {background:var(--orange)}
+.callkey {display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin-bottom:6px}
+.callkey i {display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
