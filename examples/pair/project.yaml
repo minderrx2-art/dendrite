@@ -1,0 +1,12 @@
+version: 1
+run: {mode: fixed, duration: 10ms, seed: 42, speed: 1}
+entities:
+  - {id: A, type: compute}
+  - {id: B, type: compute}
+links:
+  - {id: ab, from: A, to: B, latency: 1ms}
+workloads:
+  - {at: 0ms, from: A, to: B, op: echo, payload: {text: hello}}
+scenario: []
+assertions:
+  - {entity: B, at: 4ms, property: status, expected: running}

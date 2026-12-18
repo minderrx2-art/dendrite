@@ -1,0 +1,14 @@
+# The minimal pair, asserting too early. A's call succeeds at 4 ms, so at
+# 3 ms A has no succeeded call yet: the assertion fails, and the run exits 1.
+version: 1
+run: {mode: fixed, duration: 10ms, seed: 42, speed: 1}
+entities:
+  - {id: A, type: compute}
+  - {id: B, type: compute}
+links:
+  - {id: ab, from: A, to: B, latency: 1ms}
+workloads:
+  - {at: 0ms, from: A, to: B, op: echo, payload: {text: hello}}
+scenario: []
+assertions:
+  - {entity: A, at: 3ms, property: succeeded, expected: 1}
