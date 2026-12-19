@@ -22,8 +22,8 @@ func main() {
 	show("b", b) // b still has 99: c has an array of its own
 	show("c", c)
 
-	// Shortening a slice erases nothing. The element stays in the array,
-	// and re-slicing up to the capacity can reach it again.
+	// Shortening a slice erases nothing: re-slicing can reach the element
+	// again.
 	events := []*string{ptr("m1"), ptr("m2"), ptr("m3")}
 	last := events[len(events)-1]
 	events = events[:len(events)-1]

@@ -5,17 +5,16 @@ import "fmt"
 // Phase is a small integer type with named values, as in step 02.
 type Phase uint8
 
-// iota is 0 on the first line of the block, so PhaseScenario is 1. A bare
-// name repeats the line above with the next iota: 2, then 3.
+// iota is 0 on the first line, so PhaseScenario is 1. A bare name repeats
+// the line above with the next iota.
 const (
 	PhaseScenario Phase = iota + 1
 	PhaseExpire
 	PhaseComplete
 )
 
-// String makes Phase a fmt.Stringer, so fmt prints its name. [...] lets the
-// compiler count the array's length. Index 0 is "?", so a phase that was
-// never set stands out.
+// String makes Phase a fmt.Stringer, so fmt prints its name. Index 0 is "?",
+// so a phase that was never set stands out.
 func (p Phase) String() string {
 	names := [...]string{"?", "scenario", "expire", "complete"}
 	if int(p) < len(names) {

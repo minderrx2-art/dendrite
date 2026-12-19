@@ -1,6 +1,5 @@
-# 5,000 requests from A to B at the same instant, each with 2 s to be
-# answered. Both services have the defaults: one core, 1 ms of work per
-# message and a mailbox of 100.
+# 5,000 requests at the same instant, each with 2 s to be answered. Both
+# services have the defaults: one core, 1 ms per message, a mailbox of 100.
 version: 1
 run: {mode: fixed, duration: 10s, seed: 42, speed: 1}
 entities:

@@ -19,7 +19,6 @@ const usage = "usage: dendrite validate DIR | run DIR | test DIR [--json]"
 
 // cli runs one command and returns its exit code. Results go to stdout and
 // diagnostics to stderr, so a script can read one without the other.
-// Cancelling ctx stops a run between two events.
 func cli(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		fmt.Fprintln(stderr, usage)
@@ -47,8 +46,8 @@ func cli(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	return exitCode(rep, err)
 }
 
-// parseArgs reads one project directory and, for test only, --json. The
-// flag may come before or after the directory, as in "test DIR --json".
+// parseArgs reads one project directory and, for test only, --json, in
+// either order.
 func parseArgs(cmd string, args []string) (
 	dir string, jsonOut bool, err error,
 ) {
@@ -71,8 +70,8 @@ func parseArgs(cmd string, args []string) (
 	return dir, jsonOut, nil
 }
 
-// execute loads the project in dir and does cmd with it, writing results
-// to stdout. An interrupted run still writes what it has.
+// execute does cmd with the project in dir. An interrupted run still writes
+// what it has.
 func execute(ctx context.Context, cmd, dir string, jsonOut bool,
 	stdout io.Writer,
 ) (run.Report, error) {

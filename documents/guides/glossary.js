@@ -1,22 +1,14 @@
-/* Dendrite guides · concepts.
- *
- * Every guide loads this file after ../assets/guide.js. A page marks a concept
- * with <a data-term="heap">binary heap</a>; hovering it opens the entry below,
- * and holding still locks the panel so the terms inside it can be hovered too.
- * Every page also lists the entries it uses under "Words used in this guide".
+/* Dendrite guides · concepts, shared by every guide. Load after guide.js.
  *
  * Write each entry why-first:
- *   why   one or two sentences: the problem this concept solves, or what goes
- *         wrong without it. Shown first, in bold.
- *   body  what it is and how Dendrite uses it, in a few sentences. May mark other
- *         terms with <a data-term="…">. Numbers must match a cited rule or a test.
+ *   why   the problem this concept solves, or what goes wrong without it.
+ *   body  what it is and how Dendrite uses it. May mark other terms with
+ *         <a data-term="…">. Numbers must match a cited rule or a test.
  *   step  optional 'guide-slug#section-id': where a guide builds it.
  *   spec  optional [anchor, label]: the specification section that defines it.
  *   go    optional 'guide-slug#detour-id': the Go detour that refreshes it.
  *
- * tools/check-figures.mjs checks every entry; guidegen check fails on a page
- * that marks a term with no entry here. Keep entries in the order a reader
- * meets them.
+ * Keep entries in the order a reader meets them.
  */
 'use strict';
 (function () {

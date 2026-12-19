@@ -5,8 +5,8 @@ import (
 	"fmt"
 )
 
-// ints implements heap.Interface. Nothing says so: having the five methods
-// is enough. Go interfaces are satisfied implicitly.
+// ints implements heap.Interface implicitly: having the five methods is
+// enough.
 type ints []int
 
 func (h ints) Len() int           { return len(h) }
@@ -21,8 +21,7 @@ func (h *ints) Pop() any {
 	return x
 }
 
-// A compile-time check: the build fails here if *ints ever stops
-// satisfying heap.Interface.
+// A compile-time check that *ints satisfies heap.Interface.
 var _ heap.Interface = (*ints)(nil)
 
 func main() {
@@ -38,7 +37,7 @@ func main() {
 	}
 	fmt.Println()
 
-	// any can hold a value of any type. A type assertion gets it back out.
+	// any holds a value of any type. A type assertion gets it back out.
 	var v any = 42
 	n := v.(int)        // this form panics if v does not hold an int
 	s, ok := v.(string) // the comma-ok form reports instead of panicking

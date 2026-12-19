@@ -51,8 +51,7 @@ func TestFormat(t *testing.T) {
 }
 
 // BenchmarkSleep1ms measures what virtual time avoids: how late a real
-// one-millisecond sleep wakes up on this machine. go test ./... never runs
-// benchmarks; run this one with
+// one-millisecond sleep wakes up.
 //
 //	go test -run '^$' -bench Sleep -benchtime 200x ./internal/model
 func BenchmarkSleep1ms(b *testing.B) {

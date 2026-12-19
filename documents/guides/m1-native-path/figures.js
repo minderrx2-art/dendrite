@@ -8,8 +8,8 @@ const list = names => names.join(', ') || 'none';
 const pick = (id, label, cls = '') => '<button class="' + cls + '" data-pick="' + esc(id) + '">' + label + '</button>';
 const seek = (i, active, body) => '<button data-seek="' + i + '" aria-pressed="' + active + '">' + body + '</button>';
 
-// The package map uses the same direct imports for its lines, inspector and table.
-// Packages built after the last written step would show as planned.
+// Must match the direct Go imports; check-native-figures.mjs compares them.
+// Packages after step WRITTEN show as planned.
 const WRITTEN = '13';
 const packages = [
   ['model', ['01'], 'Represent time and check duration arithmetic.', []],
@@ -30,7 +30,7 @@ const positions = {
   'cmd/dendrite': [50, 0], run: [50, 1], project: [12, 2], entity: [57, 2],
   resources: [32, 3], network: [57, 3], calls: [82, 3], engine: [43, 4], model: [57, 5]
 };
-// Extra paths round the outside keep the longer imports clear of intervening nodes.
+// Routes that keep the longer imports clear of intervening nodes.
 const routes = {
   'entity-engine': 'H 22 V 272 H 43', 'entity-model': 'H 98 V 340 H 57',
   'calls-model': 'V 339 H 57', 'network-model': 'V 339', 'project-model': 'V 339 H 57',
@@ -79,7 +79,6 @@ Book.draw('where', el => {
     table: table(['Package', 'Built in', 'Status', 'Direct project imports', 'Responsibility'], rows) };
 });
 
-// Two independent questions lead to the same working exchange.
 Book.draw('why', () => {
   const branches = [
     ['Can we repeat the run?', [
@@ -108,7 +107,6 @@ Book.draw('why', () => {
     '<br/><a href="#step-08">08–11</a> · a project file, runs and the command line · <a href="#step-12">12–13</a> · the evidence</div>'), table: table(['Question', 'Idea', 'Step'], rows) };
 });
 
-// The same four intervals drive the static overview and its replay.
 const journey = [
   ['A sends m1', 'A starts the call. Sending is an event at 0 ms and takes no CPU time.'],
   ['m1 travels', 'm1 travels from A to B. B receives it at 1 ms.'],
@@ -137,7 +135,7 @@ Book.figure('e1', {
   }
 });
 
-// In this first model each service starts work as soon as the message arrives.
+// Each service starts work as soon as the message arrives.
 Book.figure('clock', {
   title: 'The clock jumps', fields: [['Propagation each way', ['1 ms', '3 ms']]],
   build([prop]) {
@@ -179,7 +177,7 @@ Book.draw('wiring', () => ({
   table: table(['Time', 'Hand-off', 'Module', 'Why'], WIRING.map(([t, from, to, what, mod, why]) => [t, from === to ? from + ': ' + what : from + ' → ' + to + ': ' + what, mod, why]))
 }));
 
-// Read the same files the learner has at this point. Never open deliver's solution.
+// Snippets come from the gap files, and never show deliver's solution.
 const handoffs = [
   ['entity', 'World.Call', 'return w.Calls.Start', 1],
   ['entity', 'Service.send', 'size := int64', 3],
@@ -211,8 +209,8 @@ Book.figure('trace', {
   }
 });
 
-// The same sift-down as the Go heap. The optional snapshots exclude the
-// outgoing event in the last slot and never change which child wins.
+// The same sift-down as the Go heap. Snapshots never change which child
+// wins.
 const RULES = {
   'time only': (a, b) => a.at < b.at,
   'time, then phase': (a, b) => a.at !== b.at ? a.at < b.at : a.ph < b.ph,
@@ -264,8 +262,6 @@ Book.figure('tie', {
         ' · phase ' + e.ph + ' (' + PH[e.ph] + ') · scheduled ' + ['first', 'second', 'third', 'fourth', 'fifth'][i] };
     });
     function snapshot(q, note, swap) {
-      // The earlier child is a useful comparison with the root. When the rule
-      // is incomplete it can also show that the keys are indistinguishable.
       const a = swap ? q[swap[1]] : q[0];
       const b = swap ? q[swap[0]] : q[2] && less(q[2], q[1]) ? q[2] : q[1];
       const [key, why] = b ? decision(a, b, rule) : ['', a ? 'One event left.' : 'All five events have run.'];
@@ -309,8 +305,8 @@ Book.figure('tie', {
   }
 });
 
-// All jobs in this experiment need one millisecond. Keep a record after
-// completion so a reader can still select a job and reconstruct its wait.
+// Every job needs 1 ms. Records outlive completion, so a reader can still
+// select a job.
 const burst = '6 at 0 ms', priority = '2 at 0 ms + 3 replies';
 const arrivals = {
   [burst]: [6], '3 every ms, from 0 to 3 ms': [3, 3, 3, 3],
@@ -399,8 +395,7 @@ Book.figure('mailbox', {
   }
 });
 
-// One scale for all the rows in a frame. A mark denotes an instant, a bar
-// denotes elapsed time. The short labels fit even at ten ticks on a phone.
+// A mark is an instant, a bar is elapsed time, on one scale per frame.
 function timeline(rows, now, end, deadline) {
   const pos = n => (100 * n / end) + '%';
   const ticks = Array.from({ length: end + 1 }, (_, t) => '<span class="' + (now === t ? 'now' : '') + '">' + t + '</span>').join('');
@@ -457,8 +452,7 @@ Book.figure('link', {
   }
 });
 
-// One frame per instant. Within it, resolve expiry, completions and arrivals
-// in that order. Each frame owns a snapshot of the call and its elapsed work.
+// One frame per instant, resolving expiry, completions, then arrivals.
 Book.figure('deadline', {
   title: 'Who ends the call?', range: { field: 0, min: 2, initial: 10 },
   fields: [['Timeout', Array.from({ length: 9 }, (_, i) => ms(i + 2))],
@@ -528,8 +522,8 @@ Book.figure('deadline', {
     return frames;
   }
 });
-// The same edits and messages as TestEachMistakeIsNamed and
-// TestUnlinkedWorkloadIsValid in project_test.go. Lines count from 1.
+// Follows TestEachMistakeIsNamed and TestUnlinkedWorkloadIsValid in
+// project_test.go.
 const PAIR = `version: 1
 run: {mode: fixed, duration: 10ms, seed: 42, speed: 1}
 entities:
@@ -590,8 +584,7 @@ Book.figure('project', {
     });
   }
 });
-// The first message by phase. Values follow TestAssertionSeesTheWholeInstant
-// in run_test.go, which runs the real project.
+// Follows TestAssertionSeesTheWholeInstant in run_test.go.
 const PAIR_EVENTS = [
   [0, 4, 'The workload sends m1. Call m1 opens.'],
   [1, 4, 'm1 arrives at B.'], [1, 5, 'B starts on m1.'],
@@ -641,8 +634,8 @@ Book.figure('observe', {
     });
   }
 });
-// What a command can produce, and the exit code it gets. The cases and codes
-// follow TestExitCodes in cmd/dendrite/cli_test.go; the rungs follow exitCode.
+// Cases and codes follow TestExitCodes in cli_test.go; the rungs follow
+// exitCode.
 const OUTCOMES = {
   'Passed': ['passed', 'nil', 'dendrite test examples/pair'],
   'An assertion failed': ['failed', 'nil', 'dendrite test examples/early'],
@@ -687,8 +680,8 @@ Book.figure('exits', {
     });
   }
 });
-// Ctrl-C during the burst row, as TestCtrlCStopsTheRun drives it. The quoted
-// lines are checked against interrupt.go and interrupt_test.go.
+// Follows TestCtrlCStopsTheRun. The quoted lines are checked against
+// interrupt.go and interrupt_test.go.
 const HANDSHAKE = 'dendrite: interrupted; stopping at the next event, Ctrl-C again to quit at once';
 const STOPPED = 'interrupted after 0 ms: 0 of 5000 calls succeeded, 5000 in flight at most';
 const CTRLC = [
@@ -718,8 +711,8 @@ Book.figure('ctrlc', {
     });
   }
 });
-// A's calls at each instant: pending, succeeded, failed, timed out. The
-// same rows as the instants table in examples_test.go.
+// Pending, succeeded, failed, timed out: the instants table in
+// examples_test.go.
 const BURST_ROWS = [
   ['burst', '0ms', 5000, 0, 0, 0], ['burst', '1ms', 5000, 0, 0, 0], ['burst', '2ms', 5000, 0, 0, 0],
   ['burst', '3ms', 4999, 0, 1, 0], ['burst', '1999ms', 3003, 0, 1997, 0], ['burst', '2000ms', 0, 0, 1997, 3003],
@@ -728,9 +721,8 @@ const BURST_ROWS = [
 ];
 const BURST_SEEN = {};
 for (const [dir, at, pending, succeeded, failed, timedout] of BURST_ROWS) (BURST_SEEN[dir] ||= {})[at] = { pending, succeeded, failed, timedout };
-// The 5,000-request burst, instant by instant. A's counts follow
-// TestCallsOverTime in examples_test.go; the result reads each example's
-// recorded report.
+// Counts follow TestCallsOverTime; the result reads each example's recorded
+// report.
 const BURSTS = {
   '100 places (the default)': ['burst', [
     ['0ms', 'The burst row is one event. It sends 5,000 requests, and 5,000 calls open: every one is in flight.'],
@@ -759,7 +751,6 @@ Book.figure('burst', {
     const rep = Book.record(BURST_RECORDS[dir]);
     const n = v => Number(v).toLocaleString('en-US');
     const steps = moments.map(([at, note]) => ({ at, note, counts: null }));
-    // Counts at each instant, as the Go test observes them.
     const seen = BURST_SEEN[dir];
     for (const st of steps) st.counts = seen[st.at];
     const c = rep.calls;

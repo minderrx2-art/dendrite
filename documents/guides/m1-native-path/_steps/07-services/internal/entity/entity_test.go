@@ -22,8 +22,8 @@ const (
 	hello = `{"text":"hello"}`
 )
 
-// world is a set of services on a fresh engine, with a log of everything
-// that happens to their messages: "3 ms m2 arrives at A".
+// world is a set of services on a fresh engine, with a log such as "3 ms m2
+// arrives at A".
 type world struct {
 	t   *testing.T
 	w   *entity.World
@@ -38,7 +38,7 @@ func newWorld(t *testing.T) *world {
 	return x
 }
 
-// add creates services of type compute, with the defaults unless c is given.
+// add creates compute services, with the defaults unless c is given.
 func (x *world) add(c entity.Config, names ...string) {
 	x.t.Helper()
 	for _, n := range names {
@@ -55,7 +55,7 @@ func (x *world) link(a, b string, latency time.Duration) {
 	}
 }
 
-// call schedules an echo request in the arrival phase, just like a workload.
+// call schedules an echo request in the arrive phase, as a workload does.
 func (x *world) call(at time.Duration, from, to string, timeout time.Duration) {
 	x.t.Helper()
 	err := x.w.Engine.Schedule(at, engine.PhaseArrive, from+" calls "+to, func() error {
@@ -150,8 +150,8 @@ func TestReplyReservesLinkBeforeNewWorkload(t *testing.T) {
 	x.call(3*ms, "B", "A", time.Second)
 	x.run(10 * ms)
 
-	// At 3 ms both sends need B's transmitter. The reply (complete)
-	// goes first, even though we scheduled the workload (arrive) first.
+	// At 3 ms both sends need B's transmitter. The reply (complete) goes first,
+	// even though the workload (arrive) was scheduled first.
 	x.expectEnded("B's reply must take the wire from 3 to 4 ms, before the new request. "+
 		"If the workload runs in the scenario phase, the reply loses a millisecond and misses its deadline.",
 		"m1 succeeded after 6 ms", "m3 succeeded after 7 ms")
@@ -216,9 +216,9 @@ func TestFullServiceTurnsRequestsAway(t *testing.T) {
 	}
 }
 
-// busy is a world where A is full when B's answer arrives: A has one core,
-// a mailbox of one, and 2 ms of work per operation, and C sends it three
-// requests that arrive at 2 ms.
+// busy is a world where A is full when B's answer arrives: A has one core, a
+// mailbox of one and 2 ms of work per operation, and C sends it three
+// requests.
 func busy(t *testing.T) *world {
 	x := newWorld(t)
 	x.add(entity.Config{Cores: 1, Mailbox: 1, Cost: 2 * ms}, "A")
@@ -316,7 +316,6 @@ func TestTypesAreListed(t *testing.T) {
 	}
 }
 
-// The first message, with each line's trace.
 func ExampleWorld() {
 	w := entity.NewWorld(engine.New(engine.Limits{}))
 	w.Log = func(at model.Time, trace, line string) {

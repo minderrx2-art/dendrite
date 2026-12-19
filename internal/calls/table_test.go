@@ -15,8 +15,8 @@ import (
 
 const ms = time.Millisecond
 
-// world is a table on a fresh engine, with a log of how calls ended and
-// what became of answers: "4 ms m1 succeeded", "12 ms m2 dropped: late".
+// world is a table on a fresh engine, with a log such as "4 ms m1 succeeded"
+// and "12 ms m2 dropped: late".
 type world struct {
 	t   *testing.T
 	eng *engine.Engine
@@ -33,8 +33,8 @@ func (w *world) note(s string) {
 	w.log = append(w.log, model.Format(w.eng.Now())+" "+s)
 }
 
-// call makes from call to, now, and returns the request. Requests go
-// nowhere: each test delivers the answers it wants by hand.
+// call makes from call to, now. Requests go nowhere: each test delivers its
+// answers by hand.
 func (w *world) call(from, to string, timeout time.Duration) calls.Message {
 	w.t.Helper()
 	var req calls.Message
@@ -56,8 +56,8 @@ func (w *world) reply(req calls.Message) calls.Message {
 	return m
 }
 
-// answer delivers m at the instant at, as a service handles it: checked on
-// arrival, then 1 ms of processing, then settled.
+// answer delivers m at the instant at: checked on arrival, processed for 1
+// ms, then settled.
 func (w *world) answer(at time.Duration, m calls.Message) {
 	w.t.Helper()
 	err := w.eng.Schedule(at, engine.PhaseArrive, m.ID+" arrives", func() error {
@@ -140,7 +140,7 @@ func TestLateAnswerIsDropped(t *testing.T) {
 func TestDeadlineWinsATie(t *testing.T) {
 	w := newWorld(t)
 	m1 := w.call("A", "B", 10*ms)
-	w.answer(9*ms, w.reply(m1)) // arrives in time, but is processed by 10 ms: the deadline
+	w.answer(9*ms, w.reply(m1)) // arrives in time, but is only processed at the deadline
 	w.run()
 	w.expect("A finishes processing the answer at 10 ms, the deadline itself. Deadlines run first at an instant, so the call has timed out and the work on the answer was wasted.",
 		"10 ms m1 timed out", "10 ms m2 wasted: late")
@@ -282,8 +282,7 @@ func TestCallsAreChecked(t *testing.T) {
 	}
 }
 
-// A calls B, which replies. The reply arrives at 3 ms, and A finishes
-// processing it at 4 ms.
+// B's reply arrives at 3 ms, and A finishes processing it at 4 ms.
 func ExampleTable() {
 	e := engine.New(engine.Limits{})
 	t := calls.New(e)

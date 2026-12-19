@@ -2,8 +2,8 @@ package tables
 
 import "testing"
 
-// TestClamp is table-driven: one loop runs every case, and each case is a
-// named subtest, so a failure says which case broke.
+// TestClamp is table-driven: each case is a named subtest, so a failure says
+// which case broke.
 func TestClamp(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -25,8 +25,8 @@ func TestClamp(t *testing.T) {
 	}
 }
 
-// BenchmarkClamp times Clamp. b.Loop runs the body as many times as it
-// takes to measure it reliably; go test runs benchmarks only with -bench.
+// BenchmarkClamp runs only with -bench. b.Loop repeats the body as often as
+// a reliable measurement needs.
 func BenchmarkClamp(b *testing.B) {
 	for b.Loop() {
 		Clamp(42, 0, 10)

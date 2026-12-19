@@ -1,5 +1,5 @@
-// A program is package main with a func main. It imports shapes by its
-// import path: the module path, detours, then the folder, packages/shapes.
+// A program is package main with a func main. An import path is the module
+// path, detours, then the folder, packages/shapes.
 package main
 
 import (

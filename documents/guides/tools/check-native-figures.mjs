@@ -1,5 +1,5 @@
-// Check the teaching examples against the timelines in the Go tests. Markup
-// validation alone cannot catch a missed deadline or a reversed pair of events.
+// Check the figures against the timelines in the Go tests: valid markup can
+// still show a missed deadline or a reversed pair of events.
 import assert from 'node:assert/strict';
 
 export function checkNativeFigures(book) {
@@ -56,8 +56,8 @@ export function checkNativeFigures(book) {
   assert.equal(priority.at(-1).time, 5);
   assert.match(priority.at(-1).items.r2.text, /Waited 4 ms/);
 
-  // The return direction owns a different transmitter. Unlimited bandwidth
-  // removes transmission and waiting while preserving propagation.
+  // Each direction has its own transmitter. Unlimited bandwidth removes
+  // transmission, not propagation.
   for (const bw of link.fields[0][1]) for (const p of link.fields[1][1]) for (const dir of link.fields[2][1]) {
     const tx = { '1,000,000 B/s': 1, '500,000 B/s': 2, unlimited: 0 }[bw];
     const end = link.build([bw, p, dir]).at(-1);
@@ -82,8 +82,7 @@ export function checkNativeFigures(book) {
     }
   }
 
-  // Every lab diagnostic is one that TestEachMistakeIsNamed expects, and
-  // only the two clean projects run.
+  // TestEachMistakeIsNamed must expect every lab diagnostic.
   const tests = book.gen.sources['08-projects/internal/project/project_test.go'];
   for (const mistake of project.fields[0][1]) {
     const frames = project.build([mistake]);
@@ -94,8 +93,7 @@ export function checkNativeFigures(book) {
     assert.ok(failed, mistake + ': no diagnostic in the lab matches project_test.go');
   }
 
-  // The observe lab reads what TestAssertionSeesTheWholeInstant expects of
-  // the real run, row for row.
+  // The observe lab matches TestAssertionSeesTheWholeInstant, row for row.
   const runTests = book.gen.sources['09-runs/internal/run/run_test.go'];
   const rows = [...runTests.matchAll(/\{"(\d+)ms", "(\w+)", "(\w+)"\}/g)];
   assert.ok(rows.length >= 8);
@@ -106,8 +104,7 @@ export function checkNativeFigures(book) {
   // Run first at 4 ms, the check misses the settlement.
   assert.equal(observe.build(['4 ms', 'succeeded', 'first at its instant'])[0].state.Observed, '0');
 
-  // The exits lab gives each outcome the code TestExitCodes expects of
-  // exitCode, with the cases named alike.
+  // The exits lab matches TestExitCodes, with the cases named alike.
   const exitSrc = book.gen.sources['10-command/cmd/dendrite/exit.go'];
   const codes = Object.fromEntries([...exitSrc.matchAll(/(exit\w+)\s+= (\d+)/g)].map(m => [m[1], m[2]]));
   const cliTests = book.gen.sources['10-command/cmd/dendrite/cli_test.go'];
@@ -123,8 +120,7 @@ export function checkNativeFigures(book) {
     assert.equal(end.state.Exit, want[what.toLowerCase()], what);
   }
 
-  // The Ctrl-C figure quotes the handler's line and the interrupted run's
-  // summary exactly as the code prints and the test expects them.
+  // The Ctrl-C figure quotes the code and its test exactly.
   const frames = ctrlc.build([]).map(f => f.note).join(' ');
   const handshake = 'dendrite: interrupted; stopping at the next event, Ctrl-C again to quit at once';
   const stopped = 'interrupted after 0 ms: 0 of 5000 calls succeeded, 5000 in flight at most';
@@ -132,8 +128,8 @@ export function checkNativeFigures(book) {
   assert.ok(joined('11-interrupt/cmd/dendrite/interrupt_test.go').includes('"' + stopped + '"'));
   assert.ok(frames.includes(handshake) && frames.includes(stopped));
 
-  // The burst lab shows, instant by instant, what TestCallsOverTime observes
-  // in the real runs, and ends with each example's recorded report.
+  // The burst lab matches TestCallsOverTime, and ends with each example's
+  // recorded report.
   const burstTests = book.gen.sources['12-burst/examples/examples_test.go'];
   const observed = [...burstTests.matchAll(/\{"(burst|roomy)", "(\d+)ms", "(\d+)", "(\d+)", "(\d+)", "(\d+)"\}/g)];
   assert.equal(observed.length, 11);

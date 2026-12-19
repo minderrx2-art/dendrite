@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// ceil divides and rounds up, for positive numbers, the way the network
-// rounds a transmission time: any remainder costs one more nanosecond.
+// ceil divides and rounds up, for positive numbers, as the network rounds a
+// transmission time.
 func ceil(a, b int64) int64 {
 	q := a / b
 	if a%b != 0 {
@@ -22,12 +22,11 @@ func main() {
 	// Integer division drops the fraction: towards zero, both signs.
 	fmt.Println("7/2 =", 7/2, " -7/2 =", -7/2, " 7%2 =", 7%2)
 
-	// 1 byte at 3 bytes a second: a third of a second, in nanoseconds.
+	// A third of a second, in nanoseconds.
 	sec := int64(time.Second)
 	fmt.Println("rounded down:", sec/3, " rounded up:", ceil(sec, 3))
 
-	// The usual trick, (a + b - 1) / b, adds before it divides, and the
-	// sum can overflow where the division alone would not.
+	// The usual trick, (a + b - 1) / b, can overflow where division would not.
 	a, b := int64(math.MaxInt64-1), int64(3)
 	fmt.Println("trick:", (a+b-1)/b, " ceil:", ceil(a, b))
 

@@ -77,8 +77,8 @@ func TestPairReport(t *testing.T) {
 	}
 }
 
-// The check runs in the observe phase, after everything else at its
-// instant. These rows are the lab's, checked against the real run.
+// The check runs in the observe phase, after everything else at its instant.
+// The guide's observe lab is checked against these rows.
 func TestAssertionSeesTheWholeInstant(t *testing.T) {
 	for _, c := range []struct{ at, property, observed string }{
 		{"0ms", "pending", "1"},
@@ -214,7 +214,6 @@ func TestSameProjectSameReport(t *testing.T) {
 	}
 }
 
-// ExampleRun runs the example project and prints its log, then its status.
 func ExampleRun() {
 	p, err := project.Load(os.DirFS("../../examples/pair"))
 	if err != nil {

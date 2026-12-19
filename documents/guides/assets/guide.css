@@ -171,7 +171,6 @@ svg [data-tip]:focus .hit{stroke:#ffb476;stroke-width:2;stroke-dasharray:3 3}
 .shelf{display:grid;gap:14px;margin:24px 0}
 .shelf .volume{display:grid;grid-template-columns:1fr auto;gap:4px 18px;align-items:start;padding:18px 20px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);text-decoration:none}
 .shelf a.volume:hover{border-color:var(--accent);box-shadow:0 4px 14px #142c4b10}
-/* "Guide 1" is an eyebrow above the title, like a step's "Part 5 · calls · Step 06" */
 .shelf .volume em{grid-row:1;grid-column:1;font:700 12px/1.6 var(--mono);letter-spacing:1.2px;text-transform:uppercase;color:var(--accent);font-style:normal}
 .shelf .volume b{grid-column:1;font:500 22px/1.3 var(--reading)}
 .shelf .volume span{font-size:14px;color:var(--fade);grid-column:1}
@@ -245,9 +244,7 @@ a.term:hover,a.term[aria-expanded]{background:color-mix(in srgb,var(--accent) 12
 /* why before how: the comparison tables */
 .versus td:first-child{font-weight:600;min-width:9em}.versus tr.chosen td{background:color-mix(in srgb,#73e3cb 14%,transparent)}
 @media print{.tt{display:none!important}a.term{text-decoration:none}.glossary{columns:2}}
-/* Go detours: optional refreshers on a Go feature. As written, and without
-   JavaScript, a collapsed box in the step; guide.js turns each into a card that
-   opens the detour in a tab of its own (the rules after these). */
+/* Go detours without JavaScript: a collapsed box. guide.js turns each into a card and a tab. */
 details.detour{margin:22px 0;border:1px solid var(--line);border-left:4px solid #00a3cc;border-radius:10px;background:var(--card)}
 details.detour>summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:12px 18px;cursor:pointer;list-style:none}
 details.detour>summary::-webkit-details-marker{display:none}
@@ -272,10 +269,8 @@ a.detour-card .go{margin-left:auto;font-size:14px;font-weight:600;color:#00799a;
 a.detour-card:hover .go{text-decoration:underline}
 a.detour-card .at{display:none}
 /* the tabs under the header: Guide, then one per open detour */
-/* Links land below the sticky header. The offset sits on the targets, not on
-   the page as scroll-padding: there it also covers the header itself, and
-   Chrome then scrolls the page on every keystroke in the search box to keep
-   the caret "out from under" the header. */
+/* The offset sits on the targets, not on the page as scroll-padding: there
+   Chrome scrolls the page on every keystroke in the sticky search box. */
 :where(article[id],article [id]){scroll-margin-top:var(--head)}
 html.tabbed{--head:122px}
 #tabs{display:flex;align-items:flex-end;gap:3px;width:min(92%,980px);margin:auto;overflow-x:auto;scrollbar-width:none}

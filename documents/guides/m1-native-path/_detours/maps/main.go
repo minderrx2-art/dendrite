@@ -30,8 +30,7 @@ func main() {
 	ms, ok := links[key("A", "C")]
 	fmt.Println("A–C with comma-ok:", ms, ok)
 
-	// Go leaves the order unspecified. How many different orders will
-	// we see in 100 passes over the same map?
+	// Go leaves the order unspecified.
 	names := map[string]bool{"A": true, "B": true, "C": true, "D": true}
 	orders := map[string]bool{}
 	for range 100 {
@@ -43,6 +42,6 @@ func main() {
 	}
 	fmt.Println("more than one order in 100 loops:", len(orders) > 1)
 
-	// When order matters, sort the keys first. Same answer every time.
+	// When order matters, sort the keys first.
 	fmt.Println("sorted:", slices.Sorted(maps.Keys(names)))
 }

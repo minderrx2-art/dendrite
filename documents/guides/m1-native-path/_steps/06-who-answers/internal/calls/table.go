@@ -10,8 +10,7 @@ import (
 	"dendrite/internal/model"
 )
 
-// Status is where a call is in its life. Every call starts Pending and
-// leaves that state exactly once.
+// Status is where a call is in its life. It leaves Pending exactly once.
 type Status uint8
 
 const (
@@ -38,13 +37,12 @@ func (s Status) String() string {
 	return "Status(" + strconv.Itoa(int(s)) + ")"
 }
 
-// Call is the caller's record of one request: who must answer, and by when.
-// Its ID is the ID of its request message, which is what an answer's
-// Correlation names.
+// Call is the caller's record of one request. It shares its request's ID,
+// which is what an answer's Correlation names.
 type Call struct {
 	ID       string
 	Trace    string
-	Parent   string // the call this one was made for; "" for a root call
+	Parent   string // "" for a root call
 	Caller   string
 	Target   string // the only service whose answer can end it
 	Op       string
@@ -57,7 +55,7 @@ type Call struct {
 	done func(Call) error
 }
 
-// Latency is how long the call was pending. It is 0 while it still is.
+// Latency is how long the call was pending, or 0 while it still is.
 func (c Call) Latency() time.Duration {
 	if c.Status == Pending {
 		return 0
@@ -65,23 +63,23 @@ func (c Call) Latency() time.Duration {
 	return c.Ended - c.Start
 }
 
-// Ask describes a call to make: what the caller asks, of whom, and how long it will wait.
+// Ask describes a call to make.
 type Ask struct {
 	From, To    string
 	Op, Payload string
-	Parent      string           // the call this one is made for; "" for a root call
-	Timeout     time.Duration    // how long the caller waits; must be positive
-	Done        func(Call) error // runs once, when the call stops being pending; may be nil
+	Parent      string           // "" for a root call
+	Timeout     time.Duration    // must be positive
+	Done        func(Call) error // runs once, when the call ends; may be nil
 }
 
 // Verdict is what an answer can do.
 type Verdict uint8
 
 const (
-	Settles   Verdict = iota + 1 // it matches a pending call at the time of this check
-	Late                         // its call has already timed out or been interrupted
+	Settles   Verdict = iota + 1 // its call is pending
+	Late                         // its call has timed out or been interrupted
 	Duplicate                    // its call has already been answered
-	Orphan                       // it answers no call this table holds, from its sender to its receiver
+	Orphan                       // no call matches its correlation, sender and receiver
 )
 
 func (v Verdict) String() string {
@@ -105,21 +103,17 @@ type Stats struct {
 	Late, Duplicate, Orphan uint64 // answers that ended nothing
 	Wasted                  uint64 // of those, answers processed before they were found out
 
-	PeakPending int // the most calls pending at once
-	PeakRoots   int // the most root calls pending at once
+	PeakPending int
+	PeakRoots   int
 }
 
 var (
-	// ErrTimeout means a call that would wait no time at all.
-	ErrTimeout = errors.New("calls: a call needs a positive timeout")
-	// ErrParent means a call made for a call this table does not hold.
-	ErrParent = errors.New("calls: unknown parent call")
-	// ErrNotRequest means an answer to something that is not a request.
+	ErrTimeout    = errors.New("calls: a call needs a positive timeout")
+	ErrParent     = errors.New("calls: unknown parent call")
 	ErrNotRequest = errors.New("calls: only a request can be answered")
 )
 
-// Table numbers every message of a run and keeps every call. Like
-// everything built on the engine, it is used only from inside events.
+// Table numbers every message of a run and keeps every call.
 type Table struct {
 	eng    *engine.Engine
 	ids    uint64 // the last message number handed out
@@ -131,7 +125,6 @@ type Table struct {
 	stats          Stats
 }
 
-// New returns an empty table.
 func New(e *engine.Engine) *Table {
 	return &Table{eng: e, calls: map[string]*Call{}}
 }
@@ -141,10 +134,9 @@ func (t *Table) next() string {
 	return "m" + strconv.FormatUint(t.ids, 10)
 }
 
-// Start makes the request r asks for, hands it to send to put it on its
-// way, and opens the call that waits for its answer. It returns a copy of
-// the new call: only the table changes the record itself. If send refuses
-// the request, nothing changes: no call is opened, and no number is taken.
+// Start makes the request r asks for, hands it to send, and opens the call
+// that waits for its answer. It returns a copy: only the table changes the
+// record. If send refuses, no call is opened and no number is taken.
 func (t *Table) Start(r Ask, send func(Message) error) (Call, error) {
 	if r.Timeout <= 0 {
 		return Call{}, fmt.Errorf("%w: %s → %s %s: %s", ErrTimeout, r.From, r.To, r.Op, r.Timeout)
@@ -191,12 +183,12 @@ func (t *Table) Start(r Ask, send func(Message) error) (Call, error) {
 	return *c, nil
 }
 
-// Reply makes the answer to req, from the service req was sent to.
+// Reply makes a successful answer to req.
 func (t *Table) Reply(req Message, payload string) (Message, error) {
 	return t.answer(req, Reply, payload, "")
 }
 
-// Fail makes a failure answering req, saying why.
+// Fail makes a failure answering req.
 func (t *Table) Fail(req Message, reason string) (Message, error) {
 	return t.answer(req, Failure, "", reason)
 }
@@ -215,9 +207,9 @@ func (t *Table) answer(
 	}, nil
 }
 
-// Check runs when an answer arrives at its caller, before any work is spent
-// on it. If the answer can no longer end its call, Check records it as a
-// stray, and the caller drops it.
+// Check runs when an answer arrives, before any work is spent on it. If the
+// answer can no longer end its call, Check records it as a stray, and the
+// caller drops it.
 func (t *Table) Check(m Message) Verdict {
 	_, v := t.match(m)
 	if v != Settles {
@@ -226,10 +218,9 @@ func (t *Table) Check(m Message) Verdict {
 	return v
 }
 
-// Settle runs when the caller has finished processing an answer. If the
-// answer's call is still pending, the answer ends it. If something else
-// ended it in the meantime, such as its deadline, the answer is a stray,
-// and the work spent on it was wasted.
+// Settle runs when the caller has finished processing an answer, and ends
+// the call if it is still pending. If something else ended it in the
+// meantime, such as its deadline, the work on the answer was wasted.
 func (t *Table) Settle(m Message) (Verdict, error) {
 	c, v := t.match(m)
 	if v != Settles {
@@ -245,11 +236,11 @@ func (t *Table) Settle(m Message) (Verdict, error) {
 	return v, t.end(c, s)
 }
 
-// match finds the call an answer is for, and decides what the answer can
-// do. A correlation alone proves nothing: the answer must also come from
-// the call's target and go to its caller, or it is an orphan. Only a
-// pending call can be settled. An answer to a call that has timed out or
-// been interrupted is late; one to a call already answered is a duplicate.
+// match finds the call an answer is for, and decides what the answer can do.
+// A correlation alone proves nothing: the answer must also come from the
+// call's target and go to its caller, or it is an orphan. An answer to a
+// call that has timed out or been interrupted is late; one to a call already
+// answered is a duplicate.
 func (t *Table) match(m Message) (*Call, Verdict) {
 	c, ok := t.calls[m.Correlation]
 	switch {
@@ -264,8 +255,8 @@ func (t *Table) match(m Message) (*Call, Verdict) {
 	}
 }
 
-// expire runs at a call's deadline. If an answer has ended the call
-// already, this timer is stale and does nothing.
+// expire runs at a call's deadline. If the call has already ended, the timer
+// is stale and does nothing.
 func (t *Table) expire(c *Call) error {
 	if c.Status != Pending {
 		return nil
@@ -273,9 +264,8 @@ func (t *Table) expire(c *Call) error {
 	return t.end(c, TimedOut)
 }
 
-// Interrupt ends every pending call as interrupted, in the order they
-// started. A run that stops early calls it, so that no call is left
-// pending without a reason.
+// Interrupt ends every pending call, in the order they started, so a run
+// that stops early leaves none pending without a reason.
 func (t *Table) Interrupt() error {
 	for _, c := range t.order {
 		if c.Status == Pending {
@@ -287,9 +277,8 @@ func (t *Table) Interrupt() error {
 	return nil
 }
 
-// end moves c out of Pending and runs its Done with a copy of the ended
-// call. Every caller checks first that c is pending, so this happens once
-// per call.
+// end moves c out of Pending and runs its Done with a copy. Every caller
+// checks first that c is pending, so this happens once per call.
 func (t *Table) end(c *Call, s Status) error {
 	c.Status, c.Ended = s, t.eng.Now()
 	t.pending--
@@ -323,10 +312,8 @@ func (t *Table) stray(v Verdict) {
 	}
 }
 
-// Pending is the number of calls waiting for an answer.
 func (t *Table) Pending() int { return t.pending }
 
-// Lookup returns a copy of the call with this ID.
 func (t *Table) Lookup(id string) (Call, bool) {
 	c, ok := t.calls[id]
 	if !ok {
@@ -344,5 +331,4 @@ func (t *Table) Calls() []Call {
 	return out
 }
 
-// Stats reports what the table has seen so far.
 func (t *Table) Stats() Stats { return t.stats }

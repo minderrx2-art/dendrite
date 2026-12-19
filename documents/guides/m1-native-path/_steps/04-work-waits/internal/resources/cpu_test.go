@@ -15,8 +15,8 @@ import (
 
 const ms = time.Millisecond
 
-// world is one CPU, called B, on a fresh engine, with a log of what
-// happened to its jobs: "1 ms r1 done", "0 ms r5 rejected".
+// world is one CPU, called B, on a fresh engine, with a log such as "1 ms r1
+// done" and "0 ms r5 rejected".
 type world struct {
 	t   *testing.T
 	eng *engine.Engine
@@ -38,7 +38,6 @@ func (w *world) note(label, what string) {
 	w.log = append(w.log, model.Format(w.eng.Now())+" "+label+" "+what)
 }
 
-// job costs cost and logs when it finishes or is turned away.
 func (w *world) job(label string, cost time.Duration) resources.Job {
 	return resources.Job{
 		Label:  label,
@@ -48,8 +47,8 @@ func (w *world) job(label string, cost time.Duration) resources.Job {
 	}
 }
 
-// request makes a new request arrive at the instant at, as a message
-// would: in the arrive phase.
+// request makes a request arrive at the instant at, in the arrive phase as a
+// message would.
 func (w *world) request(at time.Duration, label string, cost time.Duration) {
 	w.t.Helper()
 	err := w.eng.Schedule(at, engine.PhaseArrive, label+" arrives", func() error {
@@ -60,8 +59,7 @@ func (w *world) request(at time.Duration, label string, cost time.Duration) {
 	}
 }
 
-// reply makes a continuation arrive at the instant at, as the reply to a
-// call the service made would.
+// reply makes a continuation arrive at the instant at.
 func (w *world) reply(at time.Duration, label string, cost time.Duration) {
 	w.t.Helper()
 	err := w.eng.Schedule(at, engine.PhaseArrive, label+" arrives", func() error {
@@ -176,8 +174,8 @@ func TestConfigIsChecked(t *testing.T) {
 	}
 }
 
-// A burst of six requests reaches a service with two cores and two places
-// in its mailbox. Each request takes 1 ms of work.
+// Six requests of 1 ms each reach a service with two cores and a mailbox of
+// two.
 func ExampleCPU() {
 	e := engine.New(engine.Limits{})
 	e.Trace = func(at model.Time, p engine.Phase, label string) {

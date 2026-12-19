@@ -14,7 +14,7 @@ func logf(w io.Writer, at, line string) {
 }
 
 // watcher is a bytes.Buffer that also notices one line. Embedding gives it
-// every method of Buffer; declaring its own Write replaces that one.
+// every method of Buffer; its own Write replaces that one.
 type watcher struct {
 	bytes.Buffer
 	line string

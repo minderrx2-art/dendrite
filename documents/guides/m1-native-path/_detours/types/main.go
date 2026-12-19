@@ -27,8 +27,7 @@ func main() {
 	const n = 3
 	fmt.Println("n * time.Millisecond =", n*time.Millisecond)
 
-	// A variable already has a type. k * time.Millisecond would not compile:
-	// int and time.Duration are different types. Convert first.
+	// A variable already has a type, so k * time.Millisecond would not compile.
 	k := 3
 	fmt.Println("time.Duration(k) * time.Millisecond =",
 		time.Duration(k)*time.Millisecond)

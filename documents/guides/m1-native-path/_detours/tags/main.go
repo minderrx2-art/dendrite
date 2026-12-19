@@ -10,8 +10,8 @@ import (
 // Duration must be written with a unit, as in a project file.
 type Duration time.Duration
 
-// UnmarshalJSON is found by the decoder because Duration has it: nothing
-// registers it. It sees the raw text of the value, quotes included.
+// UnmarshalJSON is found by the decoder because Duration has it. It sees the
+// raw text of the value, quotes included.
 func (d *Duration) UnmarshalJSON(b []byte) error {
 	t, err := time.ParseDuration(strings.Trim(string(b), `"`))
 	if err != nil {

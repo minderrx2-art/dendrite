@@ -11,8 +11,8 @@ type Call struct {
 }
 
 func main() {
-	// The table keeps one *Call, reachable by ID through a map and in
-	// start order through a slice. Both hold the same pointer.
+	// The table keeps one *Call, reachable by ID through a map and in start
+	// order through a slice.
 	byID := map[string]*Call{}
 	var order []*Call
 	for _, id := range []string{"m1", "m3"} {

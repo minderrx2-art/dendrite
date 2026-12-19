@@ -1,14 +1,9 @@
-// check-figures runs every plate, lab and drawing of every guide in Node,
-// without a browser, and fails if one throws or produces broken output.
+// check-figures runs every figure of every guide in Node, with every
+// combination of its fields (up to 400), and fails on an exception or broken
+// output. It also checks every entry and link in ../glossary.js.
 //
 //   node guides/tools/check-figures.mjs                    # every guide
 //   node guides/tools/check-figures.mjs m1-native-path     # one guide
-//
-// For each figure it tries every combination of its fields (up to 400), builds
-// the frames, and checks that each frame has a note and well-formed SVG or HTML with no
-// NaN or undefined in it. Snippets must point at real declarations.
-// It also checks every concept in ../glossary.js: a title, a why and a body of
-// well-formed HTML, nested terms that exist, and spec and step links that resolve.
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -20,7 +15,6 @@ const targets = process.argv.slice(2).map(a => a.replace(/^\/+|\/+$/g, '').repla
 let failures = 0, checked = 0;
 const fail = (where, msg) => { failures++; console.log('✗ ' + where + ': ' + msg) };
 
-// A tiny well-formedness check for the SVG strings the figures produce.
 function wellFormed(svg) {
   const stack = [], re = /<(\/?)([a-zA-Z][\w:-]*)([^<>]*?)(\/?)>/g;
   let m;
@@ -75,7 +69,7 @@ const assets = path.join(guides, 'assets', 'guide.js'), glossary = path.join(gui
 for (const g of fs.readdirSync(guides)) {
   const dir = path.join(guides, g);
   if (!fs.statSync(dir).isDirectory() || (targets.length && !targets.includes(g))) continue;
-  // A guide is a folder whose index.html says data-page="guide", as guidegen decides.
+  // Must match how guidegen recognises a guide.
   const page = path.join(dir, 'index.html');
   if (!fs.existsSync(page) || !fs.readFileSync(page, 'utf8').includes('data-page="guide"')) continue;
   const where = g, figs = path.join(dir, 'figures.js');

@@ -7,7 +7,7 @@ import "fmt"
 type job struct{ name string }
 
 // pop removes and returns the first job, as the CPU's pop does. It clears
-// the slot first: the slice stops reaching it, but the array would not.
+// the slot, which the array would otherwise keep alive.
 func pop(q *[]*job) *job {
 	j := (*q)[0]
 	(*q)[0] = nil
@@ -36,13 +36,11 @@ func main() {
 	show("popped "+first.name, q)
 	fmt.Println("the array's first slot is empty:", array[0] == nil)
 
-	// The front of the array is behind the queue now, so the room is
-	// all at the back: one free slot.
+	// The front of the array is out of reach now: one free slot, at the back.
 	q = append(q, &job{"r4"})
 	show("pushed r4", q)
 
-	// No room left: append copies the queue to a new array. The old one,
-	// with its empty first slot, is garbage.
+	// No room left: append copies the queue to a new array.
 	q = append(q, &job{"r5"})
 	show("pushed r5", q)
 	fmt.Println("same array as before:", &q[0] == &array[1])

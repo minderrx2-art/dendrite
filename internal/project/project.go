@@ -1,6 +1,5 @@
 // Package project reads a project folder and checks it, so that a mistake
 // stops the run before its first event instead of spoiling it halfway.
-// It knows files and names, and nothing about simulation.
 package project
 
 import (
@@ -23,12 +22,12 @@ import (
 // File is the project definition inside a project folder.
 const File = "project.yaml"
 
-// ErrInvalid means the project cannot run as written. The *Error that
-// wraps it lists every problem found.
+// ErrInvalid means the project cannot run as written. The *Error that wraps
+// it lists every problem.
 var ErrInvalid = errors.New("invalid project")
 
-// Types are the entity types a project may name. This guide builds only
-// compute; the run refuses the others before the first event.
+// Types are the entity types a project may name. Only compute is built so
+// far; the run refuses the others before the first event.
 var Types = []string{
 	"cache", "client", "compute", "database", "load_balancer", "queue",
 }
@@ -38,8 +37,7 @@ var Properties = []string{
 	"status", "pending", "succeeded", "failed", "timed_out",
 }
 
-// Project is a saved experiment: the services, the links between them, the
-// requests to make and the checks to run, as project.yaml spells them.
+// Project is a saved experiment, as project.yaml spells it.
 type Project struct {
 	Version    int              `yaml:"version"`
 	Run        Run              `yaml:"run"`
@@ -50,9 +48,8 @@ type Project struct {
 	Assertions []Assertion      `yaml:"assertions"`
 }
 
-// Run says how long to run. Every run here is unpaced: it goes as fast as
-// the host allows, so Speed is read but not used, and nothing is random
-// yet, so neither is Seed.
+// Run says how long to run. Speed and Seed are read but not used yet: every
+// run is unpaced, and nothing is random.
 type Run struct {
 	Mode     string   `yaml:"mode"` // only "fixed": stop at Duration
 	Duration Duration `yaml:"duration"`
@@ -68,7 +65,7 @@ type Entity struct {
 }
 
 // Config overrides a service's defaults. A nil field was not written, and
-// keeps the default: one core, 100 waiting places, 1 ms per operation.
+// keeps the default.
 type Config struct {
 	Cores   *int      `yaml:"cores"`
 	Mailbox *int      `yaml:"mailbox"`
@@ -84,8 +81,7 @@ type Link struct {
 	Bandwidth int64    `yaml:"bandwidth"` // bytes per second; 0: unlimited
 }
 
-// Workload makes root calls at one instant: Burst requests from From to
-// To, each with its own ID.
+// Workload makes Burst root calls at one instant, each with its own ID.
 type Workload struct {
 	At      Duration       `yaml:"at"`
 	From    string         `yaml:"from"`
@@ -110,9 +106,9 @@ type Assertion struct {
 // Duration is a length of virtual time written with a unit, such as 1ms.
 type Duration time.Duration
 
-// UnmarshalYAML reads a Duration with model.ParseDuration, so a bare 5 is
-// an error and not 5 nanoseconds. Returning a *yaml.TypeError lets the
-// decoder carry on and report every unreadable value, not just this one.
+// UnmarshalYAML requires a unit, so a bare 5 is an error and not 5 ns.
+// Returning a *yaml.TypeError lets the decoder carry on and report every
+// unreadable value.
 func (d *Duration) UnmarshalYAML(n *yaml.Node) error {
 	t, err := model.ParseDuration(n.Value)
 	if err != nil {
@@ -123,8 +119,8 @@ func (d *Duration) UnmarshalYAML(n *yaml.Node) error {
 	return nil
 }
 
-// Diagnostic is one problem and where it is: a path such as
-// workloads[0].to, or a line number from the decoder.
+// Diagnostic is one problem. Path, such as workloads[0].to, is empty for a
+// problem found while reading the file.
 type Diagnostic struct {
 	Path    string
 	Message string
@@ -152,9 +148,9 @@ func (e *Error) Error() string {
 
 func (e *Error) Unwrap() error { return ErrInvalid }
 
-// Load reads File from fsys, the project folder, and checks it. It returns
-// the project, or an *Error listing every problem found. Any other error
-// means the folder could not be read at all.
+// Load reads File from fsys, the project folder, and checks it. An *Error
+// lists every problem found; any other error means the folder could not be
+// read.
 func Load(fsys fs.FS) (*Project, error) {
 	src, err := fs.ReadFile(fsys, File)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -174,9 +170,8 @@ func Load(fsys fs.FS) (*Project, error) {
 	return p, nil
 }
 
-// decode reads the file strictly. An unknown field, a repeated key or a
-// value of the wrong kind is an error, never quietly ignored. A file that
-// is not YAML at all stops at its first broken line.
+// decode reads the file strictly: an unknown field, a repeated key or a
+// value of the wrong kind is an error.
 func decode(src []byte) (*Project, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(src))
 	dec.KnownFields(true)
@@ -214,7 +209,7 @@ func (c *checker) addf(path, format string, args ...any) {
 }
 
 // check finds every problem in a project that decoded, in file order. It
-// also encodes each workload's payload as JSON, once.
+// also encodes each workload's payload as JSON.
 func (p *Project) check() []Diagnostic {
 	c := &checker{ids: map[string]bool{}, end: time.Duration(p.Run.Duration)}
 	if p.Version != 1 {
@@ -282,8 +277,7 @@ func (p *Project) check() []Diagnostic {
 	return c.found
 }
 
-// links checks each link's names and numbers, and that no pair of entities
-// is linked twice, in either direction.
+// links also checks that no pair is linked twice, in either direction.
 func (c *checker) links(links []Link) {
 	ids, pairs := map[string]bool{}, map[[2]string]bool{}
 	for i, l := range links {
@@ -339,7 +333,7 @@ func (c *checker) within(path string, d Duration) {
 }
 
 // json encodes a payload. encoding/json sorts map keys, so the same payload
-// always gives the same bytes, and the same size on the wire.
+// always has the same size on the wire.
 func (c *checker) json(path string, payload map[string]any) string {
 	if payload == nil {
 		return "{}"

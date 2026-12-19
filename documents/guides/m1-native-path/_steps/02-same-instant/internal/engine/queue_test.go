@@ -11,8 +11,8 @@ import (
 
 const ms = time.Millisecond
 
-// drain pushes events in the given order and pops them all, returning their
-// labels in the order the queue gives them back.
+// drain pushes events in the given order and returns their labels in the
+// order they come out.
 func drain(events ...*Event) string {
 	var q queue
 	for _, e := range events {
@@ -36,7 +36,6 @@ func TestEarlierTimeRunsFirst(t *testing.T) {
 	}
 }
 
-// A timeout and a reply completion at the same instant: the timeout wins.
 func TestTimeoutWinsATieWithAReply(t *testing.T) {
 	got := drain(
 		&Event{At: 20 * ms, Phase: PhaseComplete, Seq: 1, Label: "reply"},
@@ -74,10 +73,10 @@ func TestSequenceBreaksTheLastTie(t *testing.T) {
 	}
 }
 
-// TestMatchesASortedList is the property behind every case above: whatever
-// order events are pushed in, they come out sorted by (At, Phase, Seq).
+// The property behind every case above: whatever order events are pushed in,
+// they come out sorted by (At, Phase, Seq).
 func TestMatchesASortedList(t *testing.T) {
-	r := rand.New(rand.NewPCG(42, 0)) // a fixed seed: a failure here repeats exactly
+	r := rand.New(rand.NewPCG(42, 0)) // a fixed seed, so a failure repeats
 	var events []*Event
 	for i := range 1000 {
 		events = append(events, &Event{

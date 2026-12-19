@@ -1,5 +1,4 @@
-/* Diagram text stays in the document so the same controls work with a
-   keyboard, a touch screen and a narrow column. SVG supplies the connectors. */
+/* Diagram text is HTML, for keyboards, touch and narrow columns. SVG draws only the connectors. */
 .lab, .chartbox {
   --night:#102239; --panel:#1d3854; --rule:#405d7b; --text:#edf6ff;
   --quiet:#b7cde3; --ice:#8acbff; --mint:#73e3cb; --orange:#ffb476; --red:#ff939d;
@@ -97,7 +96,7 @@
 .story .snippet pre {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
 .sequence {padding:12px 16px;border:1px solid var(--line);border-radius:9px;font-size:15px}
 .sequence .chartbox {margin-bottom:4px}
-/* The heap shape remains visible while the next event and run order change. */
+/* The heap */
 .heap-view {display:grid;grid-template-columns:3fr 1fr;gap:16px}
 .heap-view>div>b,.cpu-grid>div>b {display:block;color:var(--quiet);font-size:13px;margin-bottom:8px}
 .heap-view>div+div button {width:100%;font-size:13px;padding:5px;text-align:left;margin-bottom:4px}
@@ -132,7 +131,7 @@
 .job-log {display:flex;align-items:center;flex-wrap:wrap;gap:6px;color:var(--quiet);font-size:14px}
 .job-log+.job-log {margin-top:5px}
 .cpu-counts {font-size:14px;color:var(--quiet);margin:12px 0}
-/* Proportional timing bars. Use each bar's width to pick a legible label. */
+/* Timing bars: each bar's width picks a legible label */
 .track-head b {color:var(--orange);font-size:17px}
 .track-head span {font-size:14px;color:var(--quiet)}
 .track-head b.failure,.track-head .deadline-label {color:var(--red)}

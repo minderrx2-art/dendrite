@@ -16,8 +16,8 @@ import (
 
 const ms = time.Millisecond
 
-// world is a network on a fresh engine, with every hop it planned and a
-// log of arrivals: "3 ms m1 arrives at B".
+// world is a network on a fresh engine, with every hop it planned and a log
+// such as "3 ms m1 arrives at B".
 type world struct {
 	t    *testing.T
 	eng  *engine.Engine
@@ -39,7 +39,6 @@ func (w *world) connect(a, b string, c network.Config) {
 	}
 }
 
-// send makes from send a message of the given size at the instant at.
 func (w *world) send(at time.Duration, from, to, label string, bytes int64) {
 	w.t.Helper()
 	err := w.eng.Schedule(at, engine.PhaseArrive, label+" is sent", func() error {
@@ -217,7 +216,6 @@ func TestTimeCannotOverflow(t *testing.T) {
 	}
 }
 
-// Two messages leave A for B at the same instant, and one leaves B for A.
 // The link carries 1,000,000 bytes a second each way and takes 2 ms to
 // cross. Every message is 1,000 bytes.
 func ExampleNetwork() {

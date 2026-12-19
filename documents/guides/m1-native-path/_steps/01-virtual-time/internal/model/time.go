@@ -1,5 +1,5 @@
-// Package model holds the plain values every other package shares, starting
-// with virtual time. It imports only the standard library.
+// Package model holds the values every other package shares, starting with
+// virtual time.
 package model
 
 import (
@@ -11,22 +11,19 @@ import (
 	"time"
 )
 
-// Time is a virtual instant: how long after the start of a run something
-// happens. A run starts at 0. Time is a time.Duration, an int64 count of
-// nanoseconds, so 4 ms is exactly 4,000,000 and instants compare exactly.
-// Nothing in the simulator reads the wall clock or sleeps.
+// Time is a virtual instant, counted from the start of the run. Integer
+// nanoseconds compare exactly. Nothing in the simulator reads the wall clock
+// or sleeps.
 type Time = time.Duration
 
-// Errors from time arithmetic. The engine refuses to schedule with them, so a
-// bad configuration stops a run instead of bending its clock.
+// Time arithmetic errors stop a run instead of bending its clock.
 var (
 	ErrNegative = errors.New("duration is negative")
 	ErrOverflow = errors.New("time overflows int64 nanoseconds (about 292 years)")
 )
 
-// Add returns now + d. It rejects a negative d, which would schedule into the
-// past, and a sum too large for an int64, which would wrap round to a negative
-// instant instead of failing.
+// Add returns now + d. It rejects a negative d, which would schedule into
+// the past, and a sum that would wrap round to a negative instant.
 func Add(now Time, d time.Duration) (Time, error) {
 	if d < 0 {
 		return 0, fmt.Errorf("%w: %s", ErrNegative, d)
@@ -37,8 +34,8 @@ func Add(now Time, d time.Duration) (Time, error) {
 	return now + d, nil
 }
 
-// ParseDuration reads a non-negative duration from a project file.
-// Go accepts zero without a unit. Projects use explicit units even for zero.
+// ParseDuration reads a non-negative duration from a project file. Unlike
+// Go, it requires a unit even for zero.
 func ParseDuration(s string) (time.Duration, error) {
 	s = strings.TrimSpace(s)
 	if s == "" {
@@ -57,11 +54,10 @@ func ParseDuration(s string) (time.Duration, error) {
 	return d, nil
 }
 
-// Format shows t in milliseconds, the unit people read, without rounding:
-// 4 ms, 1.5 ms, 0.000001 ms for one nanosecond. Integer arithmetic keeps it
-// exact.
+// Format shows t in milliseconds without rounding: 4 ms, 1.5 ms, 0.000001
+// ms.
 func Format(t Time) string {
-	// Split first. Negating the smallest int64 directly would overflow.
+	// Split before negating: negating the smallest int64 would overflow.
 	whole, frac := int64(t/time.Millisecond), int64(t%time.Millisecond)
 	sign := ""
 	if t < 0 {

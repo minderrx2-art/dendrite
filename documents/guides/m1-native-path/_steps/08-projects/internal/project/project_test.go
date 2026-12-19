@@ -14,8 +14,8 @@ import (
 	"dendrite/internal/project"
 )
 
-// pair is the specification's minimal pair, line for line. The line
-// numbers in the expected messages below count from its first line.
+// pair is the specification's minimal pair, line for line. Line numbers in
+// the expected messages count from its first line.
 const pair = `version: 1
 run: {mode: fixed, duration: 10ms, seed: 42, speed: 1}
 entities:
@@ -36,7 +36,6 @@ func load(src string) (*project.Project, error) {
 	return project.Load(folder)
 }
 
-// problems returns the diagnostics in err, one string each.
 func problems(t *testing.T, err error) []string {
 	t.Helper()
 	var pe *project.Error
@@ -82,8 +81,8 @@ func TestMinimalPairLoads(t *testing.T) {
 	}
 }
 
-// Each change below makes one mistake in the minimal pair, and expects the
-// one diagnostic that names it.
+// Each change makes one mistake in the minimal pair, and expects the one
+// diagnostic that names it.
 func TestEachMistakeIsNamed(t *testing.T) {
 	for _, c := range []struct{ name, from, to, want string }{
 		{"misspelt field", "latency: 1ms", "latncy: 1ms",
@@ -224,7 +223,6 @@ func TestMissingFileIsInvalid(t *testing.T) {
 	}
 }
 
-// ExampleLoad reads the example project from disk, as the command will.
 func ExampleLoad() {
 	p, err := project.Load(os.DirFS("../../examples/pair"))
 	if err != nil {

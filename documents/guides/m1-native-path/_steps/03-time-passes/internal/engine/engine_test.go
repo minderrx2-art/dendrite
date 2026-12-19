@@ -40,8 +40,8 @@ func TestTheClockJumpsToEachEvent(t *testing.T) {
 	}
 }
 
-// TestEventsScheduleEvents runs the first message by hand: each event schedules the next,
-// and the call settles at 4 ms although nothing ever waits.
+// The first message by hand: each event schedules the next, and nothing ever
+// waits.
 func TestEventsScheduleEvents(t *testing.T) {
 	e := New(Limits{})
 	got := trace(e)
@@ -142,8 +142,8 @@ func TestLimitsStopRunawayRuns(t *testing.T) {
 		t.Errorf("third event with Pending: 2: err = %v, want ErrLimit", err)
 	}
 
-	// An event that reschedules itself with no delay would hold the clock
-	// still for ever. The instant limit turns that into an error.
+	// An event that reschedules itself with no delay would hold the clock still
+	// for ever.
 	e = New(Limits{Instant: 100})
 	var again func() error
 	again = func() error { return e.After(0, PhaseArrive, "again", again) }

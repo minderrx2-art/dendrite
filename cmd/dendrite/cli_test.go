@@ -14,7 +14,6 @@ import (
 	"dendrite/internal/run"
 )
 
-// TestExitCodes checks exitCode on each thing a command can produce.
 func TestExitCodes(t *testing.T) {
 	_, invalid := project.Load(fstest.MapFS{}) // no project.yaml
 	limit := fmt.Errorf("%w: 500000 pending events", engine.ErrLimit)
@@ -66,8 +65,8 @@ func dendrite(ctx context.Context, args ...string) (
 	return code, out.String(), errs.String()
 }
 
-// TestUsage checks that every mistake in a command line exits 2 and
-// explains itself on stderr, leaving stdout empty.
+// Every mistake in a command line exits 2 and explains itself on stderr,
+// leaving stdout empty.
 func TestUsage(t *testing.T) {
 	ctx := context.Background()
 	for _, args := range [][]string{
@@ -91,8 +90,6 @@ func TestUsage(t *testing.T) {
 	}
 }
 
-// TestCommands runs each command on the examples and checks the exit
-// code and where each line went.
 func TestCommands(t *testing.T) {
 	ctx := context.Background()
 	cases := []struct {
@@ -129,8 +126,7 @@ func TestCommands(t *testing.T) {
 	}
 }
 
-// TestRunPrintsTheTimeline checks that run shows every event, and test
-// only the results.
+// run shows every event, and test only the results.
 func TestRunPrintsTheTimeline(t *testing.T) {
 	ctx := context.Background()
 	_, stdout, _ := dendrite(ctx, "run", "../../examples/pair")
@@ -146,8 +142,8 @@ func TestRunPrintsTheTimeline(t *testing.T) {
 	}
 }
 
-// TestJSONIsTheReport checks that test --json prints the report and
-// nothing else, so a script can parse stdout.
+// test --json prints the report and nothing else, so a script can parse
+// stdout.
 func TestJSONIsTheReport(t *testing.T) {
 	ctx := context.Background()
 	code, stdout, stderr := dendrite(ctx,
@@ -162,8 +158,8 @@ func TestJSONIsTheReport(t *testing.T) {
 	}
 }
 
-// TestCancelledRunExits130 runs with a context that is already cancelled,
-// as if Ctrl-C came before the first event.
+// A context that is already cancelled stands for a Ctrl-C before the first
+// event.
 func TestCancelledRunExits130(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

@@ -24,9 +24,8 @@ func main() {
 	}
 	fmt.Println()
 
-	// Go 1.22: every loop iteration has its own copy of the loop variable,
-	// so closures made in a loop see different values. Before Go 1.22 this
-	// loop printed 3 3 3, because all three closures shared one i.
+	// Go 1.22: every loop iteration has its own copy of the loop variable.
+	// Before, the closures shared one i and this loop printed 3 3 3.
 	var later []func() int
 	for i := 0; i < 3; i++ {
 		later = append(later, func() int { return i })
@@ -34,14 +33,12 @@ func main() {
 	fmt.Println("closures made in a loop:",
 		later[0](), later[1](), later[2]())
 
-	// Go 1.22: math/rand/v2. A generator with a fixed seed gives the same
-	// numbers on every run, which keeps step 02's shuffled test repeatable.
+	// Go 1.22: math/rand/v2. A fixed seed gives the same numbers on every run.
 	r := rand.New(rand.NewPCG(42, 0))
 	fmt.Println("seeded random numbers:",
 		r.IntN(100), r.IntN(100), r.IntN(100))
 
-	// Go 1.23: range over a function, an iterator. maps.Keys returns one,
-	// and slices.Sorted collects it into a sorted slice.
+	// Go 1.23: range over a function, an iterator, such as maps.Keys returns.
 	cost := map[string]int{"read": 5, "echo": 1, "link": 1}
 	fmt.Println("sorted keys:", slices.Sorted(maps.Keys(cost)))
 }

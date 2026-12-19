@@ -6,8 +6,8 @@ import (
 	"fmt"
 )
 
-// work does five steps and checks between steps whether it should stop.
-// cancel is passed in only so this example can cancel itself midway.
+// work checks between steps whether it should stop. It takes cancel only so
+// this example can cancel itself midway.
 func work(ctx context.Context, cancel context.CancelFunc) error {
 	for i := range 5 {
 		if err := ctx.Err(); err != nil {

@@ -1,6 +1,6 @@
-// Package run turns a checked project into one run of the simulator, and
-// the run into a report. It knows projects and services, and nothing about
-// terminals: the command, the tests and any later server share it.
+// Package run turns a checked project into one run of the simulator, and the
+// run into a report. It knows nothing about terminals, so the command, the
+// tests and any later server can share it.
 package run
 
 import (
@@ -27,8 +27,8 @@ const (
 	Interrupted = "interrupted" // it stopped early, so nothing was proved
 )
 
-// Report is what one run produced. Its JSON is what dendrite test --json
-// prints. Times are virtual nanoseconds.
+// Report is what one run produced, and what dendrite test --json prints.
+// Times are virtual nanoseconds.
 type Report struct {
 	Status     string        `json:"status"`
 	Duration   time.Duration `json:"duration_ns"` // how long it was to run
@@ -62,7 +62,6 @@ type Result struct {
 	Passed   bool          `json:"passed"`
 }
 
-// runner is one run while it is being built and run.
 type runner struct {
 	world  *entity.World
 	log    io.Writer
@@ -70,11 +69,10 @@ type runner struct {
 }
 
 // Run builds the world p describes, runs it to its end and reports what
-// happened. log, if not nil, gets a line for everything that happens to a
-// message. If ctx is cancelled, Run stops between events, ends every
-// pending call as interrupted and returns the report so far with ctx's
-// error. A project this guide cannot build returns an error that wraps
-// project.ErrInvalid; any other error means the run itself broke.
+// happened. log, if not nil, gets a line for everything that happens. If ctx
+// is cancelled, Run stops between events, interrupts every pending call and
+// returns the report so far with ctx's error. A project it cannot build
+// returns an error that wraps project.ErrInvalid.
 func Run(ctx context.Context, p *project.Project, log io.Writer) (
 	Report, error,
 ) {
@@ -107,15 +105,15 @@ func Run(ctx context.Context, p *project.Project, log io.Writer) (
 	return r.report, err
 }
 
-// Check builds the world p describes without running it, to find what the
-// loader cannot: a type this guide has no handler for yet.
+// Check builds the world without running it, to find what the loader cannot:
+// a type with no handler yet.
 func Check(p *project.Project) error {
 	_, err := build(p, nil)
 	return err
 }
 
-// build makes the world, then schedules every workload and assertion. A
-// type with no handler yet is reported like any other project mistake.
+// build makes the world, then schedules every workload and assertion. A type
+// with no handler yet is reported as a project mistake.
 func build(p *project.Project, log io.Writer) (*runner, error) {
 	w := entity.NewWorld(engine.New(engine.Limits{}))
 	r := &runner{world: w, log: log, report: Report{
@@ -165,7 +163,6 @@ func build(p *project.Project, log io.Writer) (*runner, error) {
 	return r, nil
 }
 
-// config starts from the defaults and applies what the project wrote.
 func config(c project.Config) entity.Config {
 	cfg := entity.Defaults()
 	if c.Cores != nil {
@@ -180,7 +177,7 @@ func config(c project.Config) entity.Config {
 	return cfg
 }
 
-// workload schedules one event that makes a row's calls, in order, in the
+// workload schedules one event that makes all of a row's calls, in the
 // arrive phase. A send the network refuses is a result of the model, not a
 // broken run: it is counted and the run goes on.
 func (r *runner) workload(wl project.Workload) error {
@@ -214,8 +211,8 @@ func (r *runner) workload(wl project.Workload) error {
 	})
 }
 
-// assertion schedules a check in the observe phase, the last of its
-// instant, so it sees everything that happens at that instant.
+// assertion schedules a check in the observe phase, the last of its instant,
+// so it sees everything that happens at that instant.
 func (r *runner) assertion(i int, a project.Assertion) error {
 	at := time.Duration(a.At)
 	r.report.Assertions[i] = Result{
@@ -243,8 +240,8 @@ var statuses = map[string]calls.Status{
 	"failed": calls.Failed, "timed_out": calls.TimedOut,
 }
 
-// observe reads one property of one entity now. Every service here is
-// running: nothing in this guide can stop one.
+// observe reads one property of one entity now. Nothing can stop a service
+// yet, so every one is running.
 func (r *runner) observe(id, property string) string {
 	if property == "status" {
 		return "running"

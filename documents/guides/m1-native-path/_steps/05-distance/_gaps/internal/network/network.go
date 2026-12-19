@@ -1,7 +1,6 @@
-// Package network models the links between services: which services may
-// talk to each other directly, and how long a message takes to cross. It
-// knows nothing about messages or services. It moves a number of bytes from
-// one name to another, and runs a function when the last byte arrives.
+// Package network models the links between services: who may talk to whom,
+// and how long a message takes to cross. It moves bytes between names, and
+// knows nothing about messages or services.
 package network
 
 import (
@@ -15,7 +14,7 @@ import (
 	"dendrite/internal/model"
 )
 
-// Config sets one link's timing. Both directions share it.
+// Config sets one link's timing, shared by both directions.
 type Config struct {
 	Latency   time.Duration // propagation, each way; must be positive
 	Bandwidth int64         // bytes per second, each way; 0 means unlimited
@@ -23,30 +22,28 @@ type Config struct {
 
 // Hop is the plan for one message crossing one link, fixed when it is sent.
 type Hop struct {
-	Sent   model.Time // when the sender handed it over
-	Start  model.Time // when its first byte went onto the wire
-	Finish model.Time // when its last byte went onto the wire
-	Arrive model.Time // when its last byte reached the far end
+	Sent   model.Time // the sender handed it over
+	Start  model.Time // its first byte went onto the wire
+	Finish model.Time // its last byte went onto the wire
+	Arrive model.Time // its last byte reached the far end
 }
 
 // Stats counts what a network has carried so far.
 type Stats struct {
-	Sent     uint64 // messages accepted onto a link
-	Bytes    uint64 // their bytes
-	Rejected uint64 // sends refused because the services are not neighbours
+	Sent     uint64
+	Bytes    uint64
+	Rejected uint64 // sends to a service that is not a neighbour
 }
 
 var (
-	// ErrLink means a link the network cannot model.
-	ErrLink = errors.New("network: invalid link")
-	// ErrNotNeighbour means a send between services with no link between them.
+	ErrLink         = errors.New("network: invalid link")
 	ErrNotNeighbour = errors.New("network: not a neighbour")
 )
 
-// direction is one way along a link: a transmitter that puts one message
-// on the wire at a time, in the order they were sent.
+// direction is one way along a link: a transmitter that puts one message on
+// the wire at a time, in sending order.
 type direction struct {
-	free model.Time // when it finishes putting its last message on the wire
+	free model.Time // when its last message is all on the wire
 }
 
 type link struct {
@@ -54,8 +51,8 @@ type link struct {
 	ab, ba direction // ab carries messages from the link's first end
 }
 
-// pair names a link by its two ends in a fixed order, so that A–B and B–A
-// are the same key.
+// pair names a link by its two ends in a fixed order, so A–B and B–A are the
+// same key.
 type pair struct{ a, b string }
 
 func key(x, y string) pair {
@@ -65,24 +62,21 @@ func key(x, y string) pair {
 	return pair{x, y}
 }
 
-// Network is the links of one run. Like everything built on the engine, it
-// is used only from inside events, so it needs no lock.
+// Network is the links of one run.
 type Network struct {
 	eng   *engine.Engine
 	links map[pair]*link
 	stats Stats
 }
 
-// New returns a network with no links.
 func New(e *engine.Engine) *Network {
 	return &Network{eng: e, links: map[pair]*link{}}
 }
 
-// Stats reports what the network has carried so far.
 func (n *Network) Stats() Stats { return n.stats }
 
-// Connect adds a link between the services a and b. There is at most one
-// link per pair, and none from a service to itself.
+// Connect adds a link between a and b: at most one per pair, and none from a
+// service to itself.
 func (n *Network) Connect(a, b string, c Config) error {
 	switch {
 	case a == "" || b == "":
@@ -119,8 +113,7 @@ func (n *Network) Neighbours(name string) []string {
 
 // Send puts bytes on the link from one service to another and runs deliver
 // when the last byte arrives, in the arrive phase. A send to a service that
-// is not a neighbour is refused at once: it reserves nothing and schedules
-// nothing.
+// is not a neighbour is refused, and reserves nothing.
 func (n *Network) Send(from, to string, bytes int64, label string, deliver func() error) (Hop, error) {
 	k := key(from, to)
 	l, ok := n.links[k]
@@ -151,9 +144,9 @@ func (n *Network) Send(from, to string, bytes int64, label string, deliver func(
 	return h, nil
 }
 
-// transmission is how long bytes take to go onto a wire that carries
-// bytesPerSecond, rounded up to a whole nanosecond: a message never takes
-// less time than its size needs. A bandwidth of 0 means unlimited.
+// transmission is how long bytes take to go onto the wire, rounded up so
+// that a message never takes less time than its size needs. A bandwidth of 0
+// means unlimited.
 func transmission(bytes, bytesPerSecond int64) (time.Duration, error) {
 	if bytesPerSecond == 0 {
 		return 0, nil
@@ -164,16 +157,15 @@ func transmission(bytes, bytesPerSecond int64) (time.Duration, error) {
 	scaled := bytes * int64(time.Second)
 	ns := scaled / bytesPerSecond
 	if scaled%bytesPerSecond != 0 {
-		ns++ // part of a nanosecond still occupies the wire
+		ns++
 	}
 	return time.Duration(ns), nil
 }
 
 // reserve books this transmitter for a message handed over at now, which
-// needs tx on the wire and prop to cross. The message starts once both it
-// and the transmitter are ready. The transmitter is free again when the
-// last byte is on the wire: propagation does not hold it, so messages
-// travel the link side by side.
+// needs tx on the wire and prop to cross. The message starts once the
+// transmitter is free. Propagation does not hold the transmitter, so
+// messages travel the link side by side.
 //
 // TODO(you): write reserve. About a dozen lines. Work out when the message
 // starts, when its last byte is on the wire and when it arrives; use

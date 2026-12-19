@@ -14,8 +14,8 @@ import (
 	"testing"
 )
 
-// TestMain lets a test run this binary as the dendrite command: with
-// DENDRITE_MAIN set, the test binary runs main instead of the tests.
+// TestMain lets a test run this binary as the dendrite command, by setting
+// DENDRITE_MAIN.
 func TestMain(m *testing.M) {
 	if os.Getenv("DENDRITE_MAIN") == "1" {
 		main()
@@ -44,9 +44,9 @@ type child struct {
 	stderr *bufio.Reader
 }
 
-// start runs "dendrite run" on the busy project and waits for its first
-// line. The test then stops reading stdout, so once the pipe is full the
-// run waits inside an event: it cannot finish before the signal lands.
+// start runs the busy project and waits for its first line. Nothing reads
+// stdout after that, so once the pipe is full the run waits inside an event:
+// it cannot finish before the signal lands.
 func start(t *testing.T) *child {
 	t.Helper()
 	dir := t.TempDir()
@@ -75,8 +75,8 @@ func start(t *testing.T) *child {
 	return c
 }
 
-// interrupt sends Ctrl-C and waits until the child says it heard it. The
-// child cancels the run before it says so.
+// interrupt sends Ctrl-C and waits until the child says it heard it, which
+// it does only after cancelling the run.
 func (c *child) interrupt(t *testing.T) {
 	t.Helper()
 	if err := c.cmd.Process.Signal(os.Interrupt); err != nil {
@@ -96,9 +96,8 @@ func (c *child) finish() (stdout, stderr string, err error) {
 	return string(out), string(errs), c.cmd.Wait()
 }
 
-// TestCtrlCStopsTheRun sends one Ctrl-C while the burst row is sending.
-// The row is one event, so the run finishes it, then stops before the next
-// event: every call is open, and every one is interrupted.
+// The burst row is one event, so the run finishes it, then stops before the
+// next: every call is open, and every one is interrupted.
 func TestCtrlCStopsTheRun(t *testing.T) {
 	c := start(t)
 	c.interrupt(t)
@@ -119,8 +118,8 @@ func TestCtrlCStopsTheRun(t *testing.T) {
 	}
 }
 
-// TestSecondCtrlCQuits sends a second Ctrl-C while the run is still stuck
-// on a full pipe. The default action ends the process at once.
+// The run is still stuck on a full pipe when the second Ctrl-C ends the
+// process.
 func TestSecondCtrlCQuits(t *testing.T) {
 	c := start(t)
 	c.interrupt(t)

@@ -12,7 +12,6 @@ var ErrNegative = errors.New("duration is negative")
 // add returns its result and an error. Exactly one of them is meaningful.
 func add(now, d time.Duration) (time.Duration, error) {
 	if d < 0 {
-		// Wrap the sentinel, adding detail.
 		return 0, fmt.Errorf("%w: %s", ErrNegative, d)
 	}
 	return now + d, nil

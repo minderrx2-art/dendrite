@@ -9,14 +9,13 @@ type stack []int
 func (s stack) Len() int { return len(s) }
 
 // swap writes through the copied header to the shared array, so a value
-// receiver works here too.
+// receiver works too.
 func (s stack) swap(i, j int) { s[i], s[j] = s[j], s[i] }
 
 // pushCopy appends to its own copy of the header: the caller never sees it.
 func (s stack) pushCopy(x int) { s = append(s, x) }
 
-// push receives a pointer to the caller's variable, and stores the new
-// header there.
+// push stores the new header in the caller's variable.
 func (s *stack) push(x int) { *s = append(*s, x) }
 
 func main() {
@@ -29,8 +28,7 @@ func main() {
 	s.swap(0, 1)
 	fmt.Println("after swap(0, 1):", s)
 
-	// s.push(3) works because s is a variable, so Go takes its address for
-	// you. Written out, it is (&s).push(3).
+	// s.push(3) works because s is a variable: Go takes its address for you.
 	(&s).push(3)
 	fmt.Println("after (&s).push(3):", s)
 }

@@ -1,5 +1,5 @@
-// Package acceptance_test holds the native path to its promises. It builds
-// the dendrite command once and runs it as a person or a script would.
+// Package acceptance_test holds the native path to its promises, running the
+// built dendrite command as a person or a script would.
 package acceptance_test
 
 import (
@@ -19,8 +19,7 @@ import (
 
 var dendrite string // the built command
 
-// TestMain builds the command into a temporary folder, runs the tests,
-// then removes the folder.
+// TestMain builds the command once for every test.
 func TestMain(m *testing.M) {
 	dir, err := os.MkdirTemp("", "dendrite-acceptance")
 	if err != nil {
@@ -59,8 +58,8 @@ func command(t *testing.T, args ...string) (code int, stdout, stderr string) {
 	return code, out.String(), errs.String()
 }
 
-// pair writes the minimal pair, changed by each old, new pair of edits, to
-// a folder of its own and returns the folder.
+// pair writes the minimal pair, changed by each old, new pair of edits, to a
+// new folder and returns the folder.
 func pair(t *testing.T, edits ...string) string {
 	t.Helper()
 	b, err := os.ReadFile("../examples/pair/project.yaml")
@@ -87,8 +86,7 @@ func pair(t *testing.T, edits ...string) string {
 const workload = "  - {at: 0ms, from: A, to: B, op: echo, " +
 	"payload: {text: hello}}\n"
 
-// TestFirstMessage: the first message keeps its timeline. The call
-// succeeds at 4 ms.
+// The first message keeps its timeline: the call succeeds at 4 ms.
 func TestFirstMessage(t *testing.T) {
 	code, stdout, _ := command(t, "run", "../examples/pair")
 	want := `0 ms  t1  A sends m1 to B · echo request
@@ -107,8 +105,7 @@ passed after 10 ms: 1 of 1 calls succeeded, 1 in flight at most
 	}
 }
 
-// TestLongerLinks: with 3 ms links, each crossing takes 3 ms, and the call
-// succeeds at 3 + 1 + 3 + 1 = 8 ms.
+// Each crossing takes 3 ms, so the call succeeds at 3 + 1 + 3 + 1 = 8 ms.
 func TestLongerLinks(t *testing.T) {
 	dir := pair(t, "latency: 1ms", "latency: 3ms")
 	_, stdout, _ := command(t, "run", dir)
@@ -118,7 +115,6 @@ func TestLongerLinks(t *testing.T) {
 	}
 }
 
-// TestNoWorkloadNoMessages: without its workload, the pair is silent.
 func TestNoWorkloadNoMessages(t *testing.T) {
 	dir := pair(t, "workloads:\n"+workload, "workloads: []\n")
 	_, stdout, _ := command(t, "run", dir)
@@ -129,8 +125,7 @@ func TestNoWorkloadNoMessages(t *testing.T) {
 	}
 }
 
-// TestUnconnectedSendIsRefused: A can only send over a link, so a send to a
-// service it is not linked to is refused, and no call starts.
+// A send to a service with no link to it is refused, and no call starts.
 func TestUnconnectedSendIsRefused(t *testing.T) {
 	dir := pair(t,
 		"  - {id: B, type: compute}\n",
@@ -151,8 +146,8 @@ func TestUnconnectedSendIsRefused(t *testing.T) {
 	}
 }
 
-// TestExitCodes: each code happens when it should, and a failure explains
-// itself on stderr only.
+// Each code happens when it should, and a failure explains itself on stderr
+// only.
 func TestExitCodes(t *testing.T) {
 	huge := pair(t, workload, "  - {at: 0ms, from: A, to: B, op: echo, "+
 		"burst: 300000}\n")
@@ -184,8 +179,7 @@ func TestExitCodes(t *testing.T) {
 	}
 }
 
-// TestCtrlCExits130: one Ctrl-C during a run stops it at its next event,
-// and the command reports and exits 130. The run cannot finish first: the
+// One Ctrl-C stops a run at its next event. The run cannot finish first: the
 // test stops reading stdout until the command says it heard Ctrl-C.
 func TestCtrlCExits130(t *testing.T) {
 	if runtime.GOOS == "windows" {
@@ -229,8 +223,7 @@ func TestCtrlCExits130(t *testing.T) {
 	}
 }
 
-// TestBurstPeak: a burst of 5,000 requests puts 5,000 root calls in flight
-// at once, and the report says so.
+// A burst of 5,000 requests puts 5,000 root calls in flight at once.
 func TestBurstPeak(t *testing.T) {
 	code, stdout, _ := command(t, "test", "../examples/burst", "--json")
 	var rep struct {

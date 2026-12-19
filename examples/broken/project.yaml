@@ -1,6 +1,5 @@
-# The minimal pair with two mistakes. Both are reported, and nothing runs:
-# the workload calls a service that does not exist, and the assertion is
-# after the run ends.
+# The minimal pair with two mistakes: the workload calls a service that does
+# not exist, and the assertion is after the run ends.
 version: 1
 run: {mode: fixed, duration: 10ms, seed: 42, speed: 1}
 entities:

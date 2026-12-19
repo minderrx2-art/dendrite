@@ -34,15 +34,14 @@ func main() {
 	}
 
 	// A function that returns a function builds a chain, as
-	// TestEventsScheduleEvents does: each step runs, then calls the next.
+	// TestEventsScheduleEvents does.
 	then := func(label string, next action) action {
 		return func() error { fmt.Println(label); return next() }
 	}
 	done := func() error { return nil }
 	then("send", then("arrive", then("reply", done)))()
 
-	// A closure that calls itself must be declared before it is assigned,
-	// so its body can refer to its own name.
+	// A closure that calls itself must be declared before it is assigned.
 	var countdown func(n int)
 	countdown = func(n int) {
 		if n == 0 {

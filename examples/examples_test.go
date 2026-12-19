@@ -1,5 +1,5 @@
-// Package examples_test runs the burst examples and checks every number the
-// guide gives for them.
+// Package examples_test checks every number the guide gives for the burst
+// examples.
 package examples_test
 
 import (
@@ -24,8 +24,8 @@ func load(t *testing.T, dir string) *project.Project {
 	return p
 }
 
-// report runs p. log is an io.Writer, not a *bytes.Buffer: a nil
-// *bytes.Buffer in an io.Writer is not a nil writer, and Run would use it.
+// report runs p. log is an io.Writer because a nil *bytes.Buffer in an
+// io.Writer is not a nil writer, and Run would use it.
 func report(t *testing.T, p *project.Project, log io.Writer) run.Report {
 	t.Helper()
 	rep, err := run.Run(context.Background(), p, log)
@@ -35,8 +35,8 @@ func report(t *testing.T, p *project.Project, log io.Writer) run.Report {
 	return rep
 }
 
-// TestBurstPeak is the native path's evidence under load: one burst row
-// puts 5,000 root calls in flight at once, however B copes with them.
+// One burst row puts 5,000 root calls in flight at once, however B copes
+// with them.
 func TestBurstPeak(t *testing.T) {
 	for _, dir := range []string{"burst", "roomy"} {
 		rep := report(t, load(t, dir), nil)
@@ -48,8 +48,8 @@ func TestBurstPeak(t *testing.T) {
 	}
 }
 
-// TestBurstOutcomes checks how the 5,000 calls end. Every call that starts
-// ends exactly one way, so the outcomes add up to 5,000.
+// Every call that starts ends exactly one way, so the outcomes add up to
+// 5,000.
 func TestBurstOutcomes(t *testing.T) {
 	cases := []struct {
 		dir  string
@@ -76,7 +76,7 @@ func TestBurstOutcomes(t *testing.T) {
 	}
 }
 
-// TestBurstLog counts lines of the run's log that the guide quotes.
+// The guide quotes these lines of the run's log.
 func TestBurstLog(t *testing.T) {
 	cases := []struct {
 		dir, line string
@@ -100,8 +100,7 @@ func TestBurstLog(t *testing.T) {
 	}
 }
 
-// instants is what A's calls look like at each instant of the two runs:
-// pending, succeeded, failed and timed out.
+// instants is what A's calls look like at each instant of the two runs.
 var instants = []struct {
 	dir, at                              string
 	pending, succeeded, failed, timedOut string
@@ -119,8 +118,7 @@ var instants = []struct {
 	{"roomy", "2000ms", "0", "1996", "0", "3004"},
 }
 
-// TestCallsOverTime checks A's calls at each instant of the table above,
-// with assertions in place of the project's own.
+// The table above becomes assertions, in place of the project's own.
 func TestCallsOverTime(t *testing.T) {
 	for _, dir := range []string{"burst", "roomy"} {
 		p := load(t, dir)

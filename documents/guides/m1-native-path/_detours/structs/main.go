@@ -8,8 +8,7 @@ type Limits struct {
 	Instant int
 }
 
-// Engine's fields are unexported: code outside this package cannot touch
-// them.
+// Engine's fields are unexported: other packages cannot touch them.
 type Engine struct {
 	limits Limits
 	now    int64
@@ -34,8 +33,7 @@ func main() {
 	two := New(Limits{Pending: 2})
 	fmt.Printf("New: Pending 2      %+v\n", two.limits)
 
-	// &Engine{...} builds a struct and returns its address. Copying the
-	// pointer copies the address, not the engine.
+	// Copying the pointer copies the address, not the engine.
 	e := New(Limits{})
 	same := e
 	same.now = 5

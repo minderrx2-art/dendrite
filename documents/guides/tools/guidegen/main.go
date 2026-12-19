@@ -4,34 +4,18 @@
 //	go run ./guides/tools/guidegen check [guide ...]
 //	go run ./guides/tools/guidegen assemble GUIDE -through NN [-gaps] -out DIR
 //
-// Run it from anywhere inside documents/, the module root. A guide is a folder
-// under guides/ whose index.html has data-page="guide". A guide name may be
-// shortened to its prefix: m1 for m1-native-path.
+// Run it from anywhere inside documents/. A guide name may be shortened to
+// its prefix: m1 for m1-native-path. guides/AUTHORING.md describes the page
+// markup, the step overlays and the gaps.
 //
-// A guide's reference code lives in _steps/NN-slug/. Each step folder holds
-// the files that step adds or replaces, at their paths in the reader's
-// repository. The tree after step N is steps 01 to N copied over each other
-// in order. A step may also hold _gaps/<path>: the same file with the
-// reader's exercise bodies emptied, each marked TODO(you) in its doc comment.
-// guides/AUTHORING.md describes the page markup.
+// build writes generated.js: every source file, the line ranges of its
+// declarations, and the captured output of every command on the page.
 //
-// build writes generated.js: every source file under _steps, the line ranges
-// of its Go declarations, and the captured output of every data-cmd and
-// data-record on the page, each run in the tree assembled through the step
-// whose <section data-step> encloses it. A data-cmd marked data-gaps runs in
-// that tree with the step's gap files in place, to show what the reader sees
-// before filling them in.
+// check fails if generated.js is stale, a listing, figure, term or link is
+// broken, or a step does not stand on its own.
 //
-// check fails if generated.js is stale or incomplete, a listing names a
-// missing file or declaration, a figure is not registered, a link or anchor
-// is broken, or a step does not stand on its own. For every step N the
-// assembled tree must be gofmt-clean, pass go vet and pass go test -race. Each
-// gap file must differ from the reference only in its TODO(you) bodies,
-// compile, and make its package's tests fail.
-//
-// assemble writes the tree after step N to DIR, so a reader can compare their
-// repository with the reference. With -gaps it writes the reader's starting
-// point instead: the gap files in place of the reference.
+// assemble writes the reference tree after step NN to DIR, or the reader's
+// starting point with -gaps.
 package main
 
 import (
@@ -217,9 +201,8 @@ func findGuides(root string, names []string) ([]guide, error) {
 // ---------------------------------------------------------------- assembling a step
 
 // assemble copies steps 0..n of g into dst, each over the ones before it.
-// Gap files are skipped. When gaps is set, step n's gap files are written in
-// place of the reference: the reader filled in every earlier step's gaps
-// before reaching step n.
+// With gaps, step n's gap files replace its reference files; earlier gaps
+// count as filled in.
 func assemble(g guide, n int, dst string, gaps bool) error {
 	for i, step := range g.Steps[:n+1] {
 		base := filepath.Join(g.Dir, "_steps", step)
@@ -260,8 +243,7 @@ func copyFile(from, to string) error {
 	return os.WriteFile(to, b, 0o644)
 }
 
-// trees assembles each step at most once per guidegen run, with or without
-// its gap files in place.
+// trees assembles each step at most once per run.
 type trees struct {
 	g   guide
 	tmp string
@@ -273,9 +255,9 @@ func newTrees(g guide) (*trees, error) {
 	if err != nil {
 		return nil, err
 	}
-	// On macOS the temporary directory is reached through a symlink, /var to
-	// /private/var. The go command resolves its working directory, so -overlay
-	// keys must use the resolved path or they silently match nothing.
+	// On macOS the temporary directory is a symlink. The go command resolves
+	// its working directory, so -overlay keys must use the resolved path or
+	// they silently match nothing.
 	if real, err := filepath.EvalSymlinks(tmp); err == nil {
 		tmp = real
 	}
@@ -302,7 +284,7 @@ func (t *trees) through(step string, gaps bool) (string, error) {
 	return d, nil
 }
 
-// detours copies the guide's _detours module, its standalone Go examples, once.
+// detours copies the guide's _detours module once.
 func (t *trees) detours() (string, error) {
 	if d, ok := t.dir["detours"]; ok {
 		return d, nil
@@ -341,7 +323,6 @@ type run struct {
 	Volatile bool   `json:"volatile,omitempty"`
 }
 
-// request is one data-cmd or data-record found in a guide page.
 type request struct {
 	Kind     string // cmd or record
 	Step     string // the enclosing <section data-step>
@@ -351,9 +332,9 @@ type request struct {
 	Volatile bool
 }
 
-// key is how guide.js finds the captured output. The same command can appear
-// in several steps with different output, so commands are keyed by step.
-// Figures look recordings up by command alone, so those must be unique.
+// key is how guide.js finds the captured output. Commands are keyed by step,
+// since the same one can give different output in each. Figures look
+// recordings up by command alone, so those must be unique.
 func (r request) key() string {
 	if r.Kind == "record" {
 		return r.Value
@@ -602,8 +583,7 @@ func build(root string, g guide) error {
 	return writeJS(filepath.Join(g.Dir, "generated.js"), "Book.setGenerated", gen)
 }
 
-// goEnv keeps every go command offline and repeatable: modules come from the
-// local cache only, go.mod and go.sum are never rewritten, and tests always run.
+// goEnv keeps every go command offline and repeatable.
 func goEnv() []string {
 	return append(os.Environ(), "GOFLAGS=-mod=readonly -count=1", "GOPROXY=off", "GOWORK=off", "GOTOOLCHAIN=local")
 }
@@ -718,8 +698,7 @@ func writeJS(path, fn string, v any) error {
 	buf.WriteString(fn + "(")
 	buf.Write(b)
 	buf.WriteString(");\n")
-	// Write a temporary file and rename it, so a page or a concurrent build
-	// never reads a half-written file.
+	// Rename into place, so nothing reads a half-written file.
 	tmp := fmt.Sprintf("%s.%d.tmp", path, os.Getpid())
 	if err := os.WriteFile(tmp, buf.Bytes(), 0o644); err != nil {
 		return err
@@ -760,7 +739,6 @@ func check(root string, g guide) []string {
 			add("index.html: every <h2> needs an id (%s)", m[0])
 		}
 	}
-	// Every step folder has exactly one section, and every section names a step.
 	sections := map[string]int{}
 	for _, m := range stepAttr.FindAllStringSubmatch(page, -1) {
 		sections[m[1]]++
@@ -773,7 +751,6 @@ func check(root string, g guide) []string {
 			add("_steps/%s needs exactly one <section data-step=%q> (found %d)", s, s, sections[s])
 		}
 	}
-	// generated.js must be fresh and hold every command on the page.
 	src, err := sources(g)
 	if err != nil {
 		return append(problems, err.Error())
@@ -800,7 +777,6 @@ func check(root string, g guide) []string {
 			}
 		}
 	}
-	// Listings must name real files and declarations.
 	decls, declProblems := declsOf(src)
 	problems = append(problems, declProblems...)
 	for _, tag := range startTag.FindAllString(page, -1) {
@@ -824,7 +800,6 @@ func check(root string, g guide) []string {
 			}
 		}
 	}
-	// Figures and drawings must be registered in figures.js.
 	figs, _ := os.ReadFile(filepath.Join(g.Dir, "figures.js"))
 	defined := map[string]bool{}
 	for _, m := range figureDef.FindAllStringSubmatch(string(figs), -1) {
@@ -843,8 +818,6 @@ func check(root string, g guide) []string {
 			add("data-draw=%q is not registered with Book.draw in figures.js", m[1])
 		}
 	}
-	// Concepts: every marked term has an entry in guides/glossary.js, and the
-	// page loads the glossary and lists the terms it uses.
 	gloss, err := os.ReadFile(filepath.Join(root, "guides", "glossary.js"))
 	if err != nil {
 		add("guides/glossary.js: %v", err)
@@ -864,13 +837,11 @@ func check(root string, g guide) []string {
 	if !strings.Contains(page, `<section id="glossary"`) || !strings.Contains(page, "data-glossary") {
 		add(`index.html needs <section id="glossary"> holding a [data-glossary] element`)
 	}
-	// Go detours: each needs an id, for the list of detours and for links.
 	for _, tag := range startTag.FindAllString(page, -1) {
 		if strings.HasPrefix(tag, "<details") && strings.Contains(tag, `class="detour"`) && !detourID.MatchString(tag) {
 			add(`a Go detour needs an id="detour-…": %s`, tag)
 		}
 	}
-	// Every step stands on its own.
 	t, err := newTrees(g)
 	if err != nil {
 		return append(problems, err.Error())
@@ -891,8 +862,7 @@ func check(root string, g guide) []string {
 	return problems
 }
 
-// checkDetours checks the guide's standalone Go examples the way a step is
-// checked: formatted, vetted, and every test passing.
+// checkDetours formats, vets and tests the _detours module.
 func checkDetours(t *trees) []string {
 	dir, err := t.detours()
 	if err != nil {
@@ -911,7 +881,7 @@ func checkDetours(t *trees) []string {
 	return problems
 }
 
-// checkStep builds the tree after one step and runs the reader's checks on it.
+// checkStep runs the reader's checks on the tree after one step.
 func checkStep(t *trees, step string) []string {
 	var problems []string
 	add := func(format string, args ...any) { problems = append(problems, fmt.Sprintf(format, args...)) }
@@ -944,6 +914,8 @@ func checkStep(t *trees, step string) []string {
 	return problems
 }
 
+// checkGap verifies that a gap file matches the reference except in its
+// TODO(you) bodies, compiles, and fails its package's tests.
 // checkGap verifies the promises a gap file makes: it matches the reference
 // except in its TODO(you) bodies, it compiles, and its package's tests fail
 // until the reader fills it in.
@@ -989,6 +961,8 @@ func checkGap(dir, rel, gapPath string) []string {
 	return problems
 }
 
+// splice returns the gap source with its TODO(you) bodies and imports taken
+// from the reference. It also lists any other declaration that differs.
 // splice returns the gap source with every TODO(you) function body replaced by
 // the reference body and its import block replaced by the reference's. It also
 // lists declarations, other than gaps and imports, whose text differs.
@@ -1066,8 +1040,7 @@ func slice(fset *token.FileSet, src string, from, to token.Pos) string {
 	return src[fset.Position(from).Offset:fset.Position(to).Offset]
 }
 
-// checkLinks validates the relative links and #anchors in pages. Linked pages
-// such as the specification are only read for their ids.
+// checkLinks validates the relative links and #anchors in pages.
 func checkLinks(root string, pages []string) []string {
 	ids := map[string]map[string]bool{}
 	idsOf := func(p string) map[string]bool {

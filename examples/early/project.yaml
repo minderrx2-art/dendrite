@@ -1,5 +1,5 @@
-# The minimal pair, asserting too early. A's call succeeds at 4 ms, so at
-# 3 ms A has no succeeded call yet: the assertion fails, and the run exits 1.
+# The minimal pair, asserting too early: A's call succeeds at 4 ms, so the
+# assertion fails and the run exits 1.
 version: 1
 run: {mode: fixed, duration: 10ms, seed: 42, speed: 1}
 entities:
