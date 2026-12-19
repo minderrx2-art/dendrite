@@ -40,12 +40,14 @@ type Event struct {
 // less reports whether a must run before b: earlier time first, then lower
 // phase, then lower sequence number. No two events share a Seq, so for any
 // two different events exactly one of less(a, b) and less(b, a) is true.
-//
-// TODO(you): write the body, about seven lines. Compare the times; only if
-// they are equal, compare the phases; only if those are equal too, compare
-// the sequence numbers. Each test in queue_test.go names the rule it checks.
 func less(a, b *Event) bool {
-	return false
+	if a.At != b.At {
+		return a.At < b.At
+	}
+	if a.Phase != b.Phase {
+		return a.Phase < b.Phase
+	}
+	return a.Seq < b.Seq
 }
 
 // queue is a binary min-heap of events ordered by less: the next event to

@@ -174,11 +174,16 @@ func transmission(bytes, bytesPerSecond int64) (time.Duration, error) {
 // and the transmitter are ready. The transmitter is free again when the
 // last byte is on the wire: propagation does not hold it, so messages
 // travel the link side by side.
-//
-// TODO(you): write reserve. About a dozen lines. Work out when the message
-// starts, when its last byte is on the wire and when it arrives; use
-// model.Add for both sums, which refuses to overflow. Record when the
-// transmitter is free again in d.free, and return the plan.
 func (d *direction) reserve(now model.Time, tx, prop time.Duration) (Hop, error) {
-	return Hop{}, nil
+	start := max(now, d.free)
+	finish, err := model.Add(start, tx)
+	if err != nil {
+		return Hop{}, err
+	}
+	arrive, err := model.Add(finish, prop)
+	if err != nil {
+		return Hop{}, err
+	}
+	d.free = finish // only now: a plan that overflows books nothing
+	return Hop{Sent: now, Start: start, Finish: finish, Arrive: arrive}, nil
 }

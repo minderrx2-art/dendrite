@@ -211,12 +211,23 @@ func (s *Service) send(m calls.Message) error {
 // An answer is checked first. If it can no longer end its call, it is
 // dropped, and costs nothing. Otherwise it goes before every request, is
 // never turned away, and can settle its call if still pending at completion.
-//
-// TODO(you): write deliver. About fifteen lines, and every piece exists:
-// s.cpu.Request and s.cpu.Continue take a resources.Job, w.Calls.Check
-// judges an answer, and serve, refuse, drop and settle (below) do the rest.
 func (w *World) deliver(s *Service, m calls.Message) error {
-	return nil
+	if m.Kind == calls.Request {
+		return s.cpu.Request(resources.Job{
+			Label:  m.ID,
+			Cost:   s.cfg.Cost,
+			Done:   func() error { return s.serve(m) },
+			Reject: func() error { return s.refuse(m) },
+		})
+	}
+	if v := w.Calls.Check(m); v != calls.Settles {
+		return w.drop(m, v)
+	}
+	return s.cpu.Continue(resources.Job{
+		Label: m.ID,
+		Cost:  s.cfg.Cost,
+		Done:  func() error { return s.settle(m) },
+	})
 }
 
 // serve runs s's handler on a request it has finished processing.

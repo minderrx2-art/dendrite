@@ -1,6 +1,9 @@
 package main
 
 import (
+	"errors"
+
+	"dendrite/internal/project"
 	"dendrite/internal/run"
 )
 
@@ -18,10 +21,16 @@ const (
 // interrupted run proved nothing, whatever else went wrong, so that comes
 // first. An error means there are no results to judge. Only a run that
 // reached its end has assertions to count.
-//
-// TODO(you): return one of the five codes above. The tests in
-// cli_test.go name each case. Order matters: an interrupted run also
-// returns an error, and a project's error wraps project.ErrInvalid.
 func exitCode(rep run.Report, err error) int {
+	switch {
+	case rep.Status == run.Interrupted:
+		return exitInterrupted
+	case errors.Is(err, project.ErrInvalid):
+		return exitUsage
+	case err != nil:
+		return exitInfra
+	case rep.Status == run.Failed:
+		return exitAssertion
+	}
 	return exitOK
 }

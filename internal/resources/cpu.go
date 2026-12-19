@@ -138,12 +138,33 @@ func (c *CPU) wake() error {
 // An arrival that finds no free core waits in the mailbox if it has room,
 // and is rejected if not. So when too many arrive at once, the last to
 // arrive are the ones turned away.
-//
-// TODO(you): write admit. About twenty lines: three loops, or two loops and
-// a switch. Use c.start(j) to give j a core, append to c.mailbox to make it
-// wait, and c.reject(j) to turn it away. pop(&c.ready) and pop(&c.mailbox)
-// take the oldest job. Return the first error any of them returns.
 func (c *CPU) admit(arrived []Job) error {
+	for c.busy < c.cfg.Cores && len(c.ready) > 0 {
+		if err := c.start(pop(&c.ready)); err != nil {
+			return err
+		}
+	}
+	for c.busy < c.cfg.Cores && len(c.mailbox) > 0 {
+		if err := c.start(pop(&c.mailbox)); err != nil {
+			return err
+		}
+	}
+	// A core still free here means the mailbox is empty, so an arrival that
+	// starts at once overtakes nobody.
+	for _, j := range arrived {
+		var err error
+		switch {
+		case c.busy < c.cfg.Cores:
+			err = c.start(j)
+		case len(c.mailbox) < c.cfg.Mailbox:
+			c.mailbox = append(c.mailbox, j)
+		default:
+			err = c.reject(j)
+		}
+		if err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

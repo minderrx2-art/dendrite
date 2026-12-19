@@ -250,12 +250,19 @@ func (t *Table) Settle(m Message) (Verdict, error) {
 // the call's target and go to its caller, or it is an orphan. Only a
 // pending call can be settled. An answer to a call that has timed out or
 // been interrupted is late; one to a call already answered is a duplicate.
-//
-// TODO(you): write match. About a dozen lines: look the call up in t.calls
-// by the answer's Correlation, then one switch with four cases, one per
-// verdict. Return the call with every verdict but Orphan.
+// The call comes back with every verdict but Orphan.
 func (t *Table) match(m Message) (*Call, Verdict) {
-	return nil, Orphan
+	c, ok := t.calls[m.Correlation]
+	switch {
+	case !ok || m.Kind == Request || m.From != c.Target || m.To != c.Caller:
+		return nil, Orphan
+	case c.Status == Pending:
+		return c, Settles
+	case c.Status == TimedOut || c.Status == Interrupted:
+		return c, Late
+	default: // Succeeded or Failed: an earlier answer ended it
+		return c, Duplicate
+	}
 }
 
 // expire runs at a call's deadline. If an answer has ended the call
