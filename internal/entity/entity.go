@@ -142,7 +142,7 @@ func (w *World) Call(a calls.Ask) (calls.Call, error) {
 	}
 	done := a.Done
 	a.Done = func(c calls.Call) error {
-		w.logf(c.Trace, "%s ends %s: %s after %s", c.Caller, c.ID, c.Status, model.Format(c.Latency()))
+		w.logf(c.Trace, "%s ends %s call (%s): %s after %s", c.Caller, c.Op, c.ID, c.Status, model.Format(c.Latency()))
 		if done == nil {
 			return nil
 		}
@@ -176,15 +176,24 @@ func (s *Service) send(m calls.Message) error {
 	_, err := w.Network.Send(m.From, m.To, size, label, func() error {
 		r := w.services[m.To]
 		r.stats.Received++
-		w.logf(m.Trace, "%s arrives at %s", m.ID, r.Name)
+		w.logf(m.Trace, "%s arrives at %s", describe(m), r.Name)
 		return w.deliver(r, m)
 	})
 	if err != nil {
 		return err
 	}
 	s.stats.Sent++
-	w.logf(m.Trace, "%s sends %s to %s · %s %s", m.From, m.ID, m.To, m.Op, m.Kind)
+	what := describe(m)
+	if m.Correlation != "" {
+		what = fmt.Sprintf("%s %s (%s, answers %s)", m.Op, m.Kind, m.ID, m.Correlation)
+	}
+	w.logf(m.Trace, "%s sends %s to %s", m.From, what, m.To)
 	return nil
+}
+
+// describe names m in the log by what it is, then its ID: "echo request (m1)".
+func describe(m calls.Message) string {
+	return fmt.Sprintf("%s %s (%s)", m.Op, m.Kind, m.ID)
 }
 
 // deliver runs when m arrives at s. A request asks s's cores for time: once
@@ -212,18 +221,18 @@ func (w *World) deliver(s *Service, m calls.Message) error {
 }
 
 func (s *Service) serve(req calls.Message) error {
-	s.world.logf(req.Trace, "%s finishes %s", s.Name, req.ID)
+	s.world.logf(req.Trace, "%s finishes %s", s.Name, describe(req))
 	return s.handle(s, req)
 }
 
 func (s *Service) refuse(req calls.Message) error {
 	s.stats.Overloaded++
-	s.world.logf(req.Trace, "%s turns %s away: overloaded", s.Name, req.ID)
+	s.world.logf(req.Trace, "%s turns %s away: overloaded", s.Name, describe(req))
 	return s.Fail(req, "overloaded")
 }
 
 func (w *World) drop(m calls.Message, v calls.Verdict) error {
-	w.logf(m.Trace, "%s is %s: dropped", m.ID, v)
+	w.logf(m.Trace, "%s is %s: dropped", describe(m), v)
 	return nil
 }
 
@@ -231,10 +240,10 @@ func (w *World) drop(m calls.Message, v calls.Verdict) error {
 // the call ended in the meantime, the work was wasted.
 func (s *Service) settle(m calls.Message) error {
 	w := s.world
-	w.logf(m.Trace, "%s finishes %s", s.Name, m.ID)
+	w.logf(m.Trace, "%s finishes %s", s.Name, describe(m))
 	v, err := w.Calls.Settle(m)
 	if err == nil && v != calls.Settles {
-		w.logf(m.Trace, "%s was %s: the work on it is wasted", m.ID, v)
+		w.logf(m.Trace, "%s was %s: the work on it is wasted", describe(m), v)
 	}
 	return err
 }

@@ -264,8 +264,14 @@ func (r *runner) failed() bool {
 	return false
 }
 
+// logf writes one line. A trace's ID, such as "t1", is spelled out as
+// "trace 1"; "-" marks a line that belongs to no trace.
 func (r *runner) logf(at model.Time, trace, line string) {
-	if r.log != nil {
-		fmt.Fprintf(r.log, "%-5s %s  %s\n", model.Format(at), trace, line)
+	if r.log == nil {
+		return
 	}
+	if n, ok := strings.CutPrefix(trace, "t"); ok {
+		trace = "trace " + n
+	}
+	fmt.Fprintf(r.log, "%-5s %-7s  %s\n", model.Format(at), trace, line)
 }

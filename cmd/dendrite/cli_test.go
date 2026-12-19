@@ -130,7 +130,7 @@ func TestCommands(t *testing.T) {
 func TestRunPrintsTheTimeline(t *testing.T) {
 	ctx := context.Background()
 	_, stdout, _ := dendrite(ctx, "run", "../../examples/pair")
-	if want := "4 ms  t1  A ends m1: succeeded after 4 ms\n"; !strings.
+	if want := "4 ms  trace 1  A ends echo call (m1): succeeded after 4 ms\n"; !strings.
 		Contains(stdout, want) {
 		t.Errorf("run printed:\n%s\nwant a line %q", stdout, want)
 	}

@@ -89,14 +89,14 @@ const workload = "  - {at: 0ms, from: A, to: B, op: echo, " +
 // The first message keeps its timeline: the call succeeds at 4 ms.
 func TestFirstMessage(t *testing.T) {
 	code, stdout, _ := command(t, "run", "../examples/pair")
-	want := `0 ms  t1  A sends m1 to B · echo request
-1 ms  t1  m1 arrives at B
-2 ms  t1  B finishes m1
-2 ms  t1  B sends m2 to A · echo reply
-3 ms  t1  m2 arrives at A
-4 ms  t1  A finishes m2
-4 ms  t1  A ends m1: succeeded after 4 ms
-4 ms  -  B status is running: held
+	want := `0 ms  trace 1  A sends echo request (m1) to B
+1 ms  trace 1  echo request (m1) arrives at B
+2 ms  trace 1  B finishes echo request (m1)
+2 ms  trace 1  B sends echo reply (m2, answers m1) to A
+3 ms  trace 1  echo reply (m2) arrives at A
+4 ms  trace 1  A finishes echo reply (m2)
+4 ms  trace 1  A ends echo call (m1): succeeded after 4 ms
+4 ms  -        B status is running: held
 passed after 10 ms: 1 of 1 calls succeeded, 1 in flight at most
 `
 	if code != 0 || stdout != want {
@@ -109,7 +109,7 @@ passed after 10 ms: 1 of 1 calls succeeded, 1 in flight at most
 func TestLongerLinks(t *testing.T) {
 	dir := pair(t, "latency: 1ms", "latency: 3ms")
 	_, stdout, _ := command(t, "run", dir)
-	if want := "8 ms  t1  A ends m1: succeeded after 8 ms\n"; !strings.
+	if want := "8 ms  trace 1  A ends echo call (m1): succeeded after 8 ms\n"; !strings.
 		Contains(stdout, want) {
 		t.Errorf("stdout:\n%s\nwant a line %q", stdout, want)
 	}
@@ -118,7 +118,7 @@ func TestLongerLinks(t *testing.T) {
 func TestNoWorkloadNoMessages(t *testing.T) {
 	dir := pair(t, "workloads:\n"+workload, "workloads: []\n")
 	_, stdout, _ := command(t, "run", dir)
-	want := "4 ms  -  B status is running: held\n" +
+	want := "4 ms  -        B status is running: held\n" +
 		"passed after 10 ms: 0 of 0 calls succeeded, 0 in flight at most\n"
 	if stdout != want {
 		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
@@ -132,7 +132,7 @@ func TestUnconnectedSendIsRefused(t *testing.T) {
 		"  - {id: B, type: compute}\n  - {id: C, type: compute}\n",
 		"to: B, op: echo", "to: C, op: echo")
 	_, stdout, _ := command(t, "run", dir)
-	if want := "0 ms  -  A cannot send to C: no link\n"; !strings.
+	if want := "0 ms  -        A cannot send to C: no link\n"; !strings.
 		Contains(stdout, want) {
 		t.Errorf("stdout:\n%s\nwant a line %q", stdout, want)
 	}

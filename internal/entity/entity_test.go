@@ -22,8 +22,8 @@ const (
 	hello = `{"text":"hello"}`
 )
 
-// world is a set of services on a fresh engine, with a log such as "3 ms m2
-// arrives at A".
+// world is a set of services on a fresh engine, with a log such as "3 ms
+// echo reply (m2) arrives at A".
 type world struct {
 	t   *testing.T
 	w   *entity.World
@@ -112,13 +112,13 @@ func TestFirstMessage(t *testing.T) {
 	x.call(0, "A", "B", time.Second)
 	x.run(10 * ms)
 	x.expect("The first message: 1 ms on the link each way, and 1 ms of work at each end.",
-		"0 ms A sends m1 to B · echo request",
-		"1 ms m1 arrives at B",
-		"2 ms B finishes m1",
-		"2 ms B sends m2 to A · echo reply",
-		"3 ms m2 arrives at A",
-		"4 ms A finishes m2",
-		"4 ms A ends m1: succeeded after 4 ms",
+		"0 ms A sends echo request (m1) to B",
+		"1 ms echo request (m1) arrives at B",
+		"2 ms B finishes echo request (m1)",
+		"2 ms B sends echo reply (m2, answers m1) to A",
+		"3 ms echo reply (m2) arrives at A",
+		"4 ms A finishes echo reply (m2)",
+		"4 ms A ends echo call (m1): succeeded after 4 ms",
 	)
 	c, _ := x.w.Calls.Lookup("m1")
 	if c.Answer.Payload != hello {
@@ -196,20 +196,20 @@ func TestFullServiceTurnsRequestsAway(t *testing.T) {
 	x.call(0, "A", "B", time.Second)
 	x.run(10 * ms)
 	x.expect("B has one core and no mailbox. m1 takes the core, and B turns m2 away with a failure, which ends A's call at once instead of at its deadline.",
-		"0 ms A sends m1 to B · echo request",
-		"0 ms A sends m2 to B · echo request",
-		"1 ms m1 arrives at B",
-		"1 ms m2 arrives at B",
-		"1 ms B turns m2 away: overloaded",
-		"1 ms B sends m3 to A · echo failure",
-		"2 ms B finishes m1",
-		"2 ms B sends m4 to A · echo reply",
-		"2 ms m3 arrives at A",
-		"3 ms A finishes m3",
-		"3 ms A ends m2: failed after 3 ms",
-		"3 ms m4 arrives at A",
-		"4 ms A finishes m4",
-		"4 ms A ends m1: succeeded after 4 ms",
+		"0 ms A sends echo request (m1) to B",
+		"0 ms A sends echo request (m2) to B",
+		"1 ms echo request (m1) arrives at B",
+		"1 ms echo request (m2) arrives at B",
+		"1 ms B turns echo request (m2) away: overloaded",
+		"1 ms B sends echo failure (m3, answers m2) to A",
+		"2 ms B finishes echo request (m1)",
+		"2 ms B sends echo reply (m4, answers m1) to A",
+		"2 ms echo failure (m3) arrives at A",
+		"3 ms A finishes echo failure (m3)",
+		"3 ms A ends echo call (m2): failed after 3 ms",
+		"3 ms echo reply (m4) arrives at A",
+		"4 ms A finishes echo reply (m4)",
+		"4 ms A ends echo call (m1): succeeded after 4 ms",
 	)
 	if c, _ := x.w.Calls.Lookup("m2"); c.Answer.Error != "overloaded" {
 		t.Errorf("m2 was answered with %+v, want a failure saying overloaded", c.Answer)
@@ -257,13 +257,13 @@ func TestLateAnswersCostNothing(t *testing.T) {
 	x.call(0, "A", "B", 2*ms)
 	x.run(10 * ms)
 	x.expect("A gives up at 2 ms. B's answer arrives at 3 ms: it can end nothing, so A drops it without spending a core on it.",
-		"0 ms A sends m1 to B · echo request",
-		"1 ms m1 arrives at B",
-		"2 ms A ends m1: timed out after 2 ms",
-		"2 ms B finishes m1",
-		"2 ms B sends m2 to A · echo reply",
-		"3 ms m2 arrives at A",
-		"3 ms m2 is late: dropped",
+		"0 ms A sends echo request (m1) to B",
+		"1 ms echo request (m1) arrives at B",
+		"2 ms A ends echo call (m1): timed out after 2 ms",
+		"2 ms B finishes echo request (m1)",
+		"2 ms B sends echo reply (m2, answers m1) to A",
+		"3 ms echo reply (m2) arrives at A",
+		"3 ms echo reply (m2) is late: dropped",
 	)
 	a, _ := x.w.Service("A")
 	if a.CPU().Started != 0 {
@@ -333,11 +333,11 @@ func ExampleWorld() {
 	})
 	w.Engine.Run(context.Background(), 10*time.Millisecond)
 	// Output:
-	// 0 ms  t1  A sends m1 to B · echo request
-	// 1 ms  t1  m1 arrives at B
-	// 2 ms  t1  B finishes m1
-	// 2 ms  t1  B sends m2 to A · echo reply
-	// 3 ms  t1  m2 arrives at A
-	// 4 ms  t1  A finishes m2
-	// 4 ms  t1  A ends m1: succeeded after 4 ms
+	// 0 ms  t1  A sends echo request (m1) to B
+	// 1 ms  t1  echo request (m1) arrives at B
+	// 2 ms  t1  B finishes echo request (m1)
+	// 2 ms  t1  B sends echo reply (m2, answers m1) to A
+	// 3 ms  t1  echo reply (m2) arrives at A
+	// 4 ms  t1  A finishes echo reply (m2)
+	// 4 ms  t1  A ends echo call (m1): succeeded after 4 ms
 }

@@ -71,8 +71,8 @@ func TestPairReport(t *testing.T) {
 	if !reflect.DeepEqual(rep, want) {
 		t.Errorf("report =\n%+v\nwant\n%+v", rep, want)
 	}
-	if !strings.Contains(log, "4 ms  t1  A ends m1: succeeded after 4 ms\n"+
-		"4 ms  -  B status is running: held\n") {
+	if !strings.Contains(log, "4 ms  trace 1  A ends echo call (m1): succeeded after 4 ms\n"+
+		"4 ms  -        B status is running: held\n") {
 		t.Errorf("log =\n%s\nwant the call to end at 4 ms, then the check", log)
 	}
 }
@@ -110,7 +110,7 @@ func TestFailedAssertionFailsTheRun(t *testing.T) {
 		t.Errorf("status = %s, want failed: at 3 ms m2 has arrived but A "+
 			"has not processed it, so nothing has succeeded yet", rep.Status)
 	}
-	if !strings.Contains(log, "3 ms  -  A succeeded is 0: expected 1\n") {
+	if !strings.Contains(log, "3 ms  -        A succeeded is 0: expected 1\n") {
 		t.Errorf("log =\n%s\nwant the failed check at 3 ms", log)
 	}
 }
@@ -124,7 +124,7 @@ func TestRefusedSendIsCounted(t *testing.T) {
 		t.Errorf("report = %+v, want passed, 1 refused and no call "+
 			"started: a send with no link is a result, not an error", rep)
 	}
-	if !strings.Contains(log, "0 ms  -  A cannot send to C: no link\n") {
+	if !strings.Contains(log, "0 ms  -        A cannot send to C: no link\n") {
 		t.Errorf("log =\n%s\nwant the refusal at 0 ms", log)
 	}
 }
@@ -169,7 +169,7 @@ func (s *stopAt) Write(b []byte) (int, error) {
 func TestInterruptedRunNeverPasses(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	log := &stopAt{line: "m2 arrives at A", cancel: cancel}
+	log := &stopAt{line: "echo reply (m2) arrives at A", cancel: cancel}
 	rep, err := run.Run(ctx, load(t, pair), log)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want context.Canceled", err)
@@ -183,7 +183,7 @@ func TestInterruptedRunNeverPasses(t *testing.T) {
 		t.Errorf("assertion = %+v, want not passed and no samples: "+
 			"the run never reached 4 ms", a)
 	}
-	end := "3 ms  t1  A ends m1: interrupted after 3 ms\n"
+	end := "3 ms  trace 1  A ends echo call (m1): interrupted after 3 ms\n"
 	if !strings.HasSuffix(log.String(), end) {
 		t.Errorf("log =\n%s\nwant m1 to end as interrupted", log.String())
 	}
@@ -192,7 +192,7 @@ func TestInterruptedRunNeverPasses(t *testing.T) {
 func TestBurstIsNumberedInOrder(t *testing.T) {
 	rep, log := do(t, edit("op: echo,", "op: echo, burst: 3,"))
 	for i, id := range []string{"m1", "m2", "m3"} {
-		line := fmt.Sprintf("0 ms  t%d  A sends %s to B", i+1, id)
+		line := fmt.Sprintf("0 ms  trace %d  A sends echo request (%s) to B", i+1, id)
 		if !strings.Contains(log, line) {
 			t.Errorf("log =\n%s\nwant %q: each request in a burst gets "+
 				"its own ID and trace, in order", log, line)
@@ -229,13 +229,13 @@ func ExampleRun() {
 		rep.Status, rep.Calls.Succeeded, rep.Calls.Started,
 		rep.Calls.PeakInFlight)
 	// Output:
-	// 0 ms  t1  A sends m1 to B · echo request
-	// 1 ms  t1  m1 arrives at B
-	// 2 ms  t1  B finishes m1
-	// 2 ms  t1  B sends m2 to A · echo reply
-	// 3 ms  t1  m2 arrives at A
-	// 4 ms  t1  A finishes m2
-	// 4 ms  t1  A ends m1: succeeded after 4 ms
-	// 4 ms  -  B status is running: held
+	// 0 ms  trace 1  A sends echo request (m1) to B
+	// 1 ms  trace 1  echo request (m1) arrives at B
+	// 2 ms  trace 1  B finishes echo request (m1)
+	// 2 ms  trace 1  B sends echo reply (m2, answers m1) to A
+	// 3 ms  trace 1  echo reply (m2) arrives at A
+	// 4 ms  trace 1  A finishes echo reply (m2)
+	// 4 ms  trace 1  A ends echo call (m1): succeeded after 4 ms
+	// 4 ms  -        B status is running: held
 	// passed: 1 of 1 calls succeeded, 1 in flight at most
 }

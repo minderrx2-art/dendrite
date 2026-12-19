@@ -83,12 +83,12 @@ func TestBurstLog(t *testing.T) {
 		want      int
 		what      string
 	}{
-		{"burst", "B turns m", 4899, "requests B refuses"},
+		{"burst", "B turns echo request (m", 4899, "requests B refuses"},
 		{"burst", "is late: dropped", 0, "answers after 2 s"},
-		{"burst", "5002 ms t101  A finishes m10000", 1, "A's last answer"},
-		{"roomy", "B turns m", 0, "requests B refuses"},
+		{"burst", "5002 ms trace 101  A finishes echo reply (m10000)", 1, "A's last answer"},
+		{"roomy", "B turns echo request (m", 0, "requests B refuses"},
 		{"roomy", "is late: dropped", 3003, "answers after 2 s"},
-		{"roomy", "5001 ms t5000  B finishes m5000", 1, "B's last request"},
+		{"roomy", "5001 ms trace 5000  B finishes echo request (m5000)", 1, "B's last request"},
 	}
 	for _, c := range cases {
 		var log bytes.Buffer
